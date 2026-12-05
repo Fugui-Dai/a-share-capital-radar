@@ -5,9 +5,11 @@ import { isAShareTradingSession } from './ashare-time';
  */
 export function codeToTsCode(code6: string): string {
   const c = code6.trim();
-  if (c.startsWith('6')) return `${c}.SH`;
-  if (c.startsWith('8') || c.startsWith('4') || c.startsWith('9')) {
+  if (c.startsWith('8') || c.startsWith('4') || c.startsWith('92')) {
     return `${c}.BJ`;
+  }
+  if (c.startsWith('6') || c.startsWith('5') || c.startsWith('9')) {
+    return `${c}.SH`;
   }
   return `${c}.SZ`;
 }

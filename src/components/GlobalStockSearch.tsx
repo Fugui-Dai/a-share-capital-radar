@@ -12,6 +12,7 @@ export default function GlobalStockSearch({
   onSelectStock,
 }: GlobalStockSearchProps) {
   const [query, setQuery] = useState('');
+  const [searchedQuery, setSearchedQuery] = useState('');
   const [items, setItems] = useState<StockSearchResultItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -33,7 +34,6 @@ export default function GlobalStockSearch({
 
     let cancelled = false;
     const timer = setTimeout(async () => {
-      if (!cancelled) setLoading(true);
       try {
         const res = await fetch(
           `/api/market/search?q=${encodeURIComponent(q)}`,
@@ -42,9 +42,13 @@ export default function GlobalStockSearch({
         if (!cancelled && res.ok) {
           const json = await res.json();
           setItems(Array.isArray(json.items) ? json.items : []);
+          setSearchedQuery(q);
         }
       } catch {
-        if (!cancelled) setItems([]);
+        if (!cancelled) {
+          setItems([]);
+          setSearchedQuery(q);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -56,27 +60,40 @@ export default function GlobalStockSearch({
     };
   }, [query]);
 
+  const trimmedQuery = query.trim();
+  const canSubmitFirst =
+    !loading && searchedQuery === trimmedQuery && items.length > 0;
+
   return (
-    <div ref={boxRef} className="relative w-full max-w-[440px] sm:w-[340px] lg:w-[420px]">
+    <div ref={boxRef} className="relative w-full max-w-[440px] sm:w-[290px] lg:w-[360px]">
       <div className="relative flex items-center">
-        <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-300" />
+        <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
         <input
           type="text"
+          role="combobox"
+          aria-label="搜全A股代码或简称"
+          aria-controls="global-stock-search-listbox"
+          aria-expanded={Boolean(open && trimmedQuery)}
+          aria-autocomplete="list"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
             const val = e.target.value;
+            const trimmed = val.trim();
             setQuery(val);
-            if (!val.trim()) {
+            if (!trimmed) {
               setItems([]);
+              setSearchedQuery('');
               setLoading(false);
+            } else {
+              setLoading(true);
             }
             setOpen(true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               setOpen(false);
-            } else if (e.key === 'Enter' && items.length > 0) {
+            } else if (e.key === 'Enter' && canSubmitFirst) {
               e.preventDefault();
               onSelectStock(items[0].tsCode);
               setOpen(false);
@@ -86,17 +103,19 @@ export default function GlobalStockSearch({
           className="w-full rounded-lg border border-slate-700/80 bg-[#131822] py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-amber-400/60 focus:bg-[#171e2b]"
         />
         {loading ? (
-          <Loader2 className="absolute right-2.5 h-3.5 w-3.5 animate-spin text-amber-400" />
+          <Loader2 className="absolute right-2.5 h-3.5 w-3.5 animate-spin text-amber-400" aria-hidden="true" />
         ) : query ? (
           <button
             type="button"
             onClick={() => {
               setQuery('');
+              setSearchedQuery('');
               setItems([]);
+              setLoading(false);
               setOpen(false);
             }}
             aria-label="清空搜索"
-            className="absolute right-2 rounded p-0.5 text-slate-300 hover:text-white"
+            className="absolute right-2 rounded p-1 text-slate-300 hover:text-white"
           >
             <X className="h-3 w-3" />
           </button>
@@ -104,7 +123,11 @@ export default function GlobalStockSearch({
       </div>
 
       {open && query.trim() && (
-        <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 overflow-hidden rounded-xl border border-slate-600/80 bg-[#0f131a]/98 shadow-2xl backdrop-blur-xl">
+        <div
+          id="global-stock-search-listbox"
+          role="listbox"
+          className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 overflow-hidden rounded-xl border border-slate-600/80 bg-[#0f131a]/98 shadow-2xl backdrop-blur-xl"
+        >
           {items.length > 0 ? (
             <div className="divide-y divide-white/[0.05]">
               {items.map((item) => (

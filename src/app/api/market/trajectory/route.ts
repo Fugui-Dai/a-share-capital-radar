@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 import {
   NATIONAL_TEAM_ETFS,
   OverlayIndexKey,
@@ -14,6 +14,7 @@ import {
   getBeijingDateString,
   httpGetJsonWithRetry,
 } from '@/lib/eastmoney-etf';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
 export interface DailyTrajectoryPoint {
   date: string;
@@ -82,6 +83,11 @@ let trajCache: {
 // In-memory cache for settled historical SSE daily ETF share snapshots
 const sseDailySharesCache = new Map<string, Map<string, number>>();
 
+registerServerCacheClearer('api-market-trajectory', () => {
+  trajCache = { expiresAt: 0, daily: [] };
+  sseDailySharesCache.clear();
+});
+
 async function fetchJsonSafe<T>(url: string, headers?: Record<string, string>) {
   if (!headers) {
     return httpGetJsonWithRetry<T>(url, 2);
@@ -107,6 +113,18 @@ async function getDailyTrajectory(
 ): Promise<DailyTrajectoryPoint[]> {
   const now = Date.now();
   if (now < trajCache.expiresAt && trajCache.daily.length > 0) {
+    if (
+      liveTodayMain?.date &&
+      Number.isFinite(liveTodayMain.mainYi) &&
+      trajCache.daily[trajCache.daily.length - 1]?.date === liveTodayMain.date
+    ) {
+      const next = [...trajCache.daily];
+      next[next.length - 1] = {
+        ...next[next.length - 1],
+        mainForceNetYi: Number(liveTodayMain.mainYi.toFixed(1)),
+      };
+      return next;
+    }
     return trajCache.daily;
   }
 
@@ -725,6 +743,7 @@ async function getIntradayTrajectory(): Promise<{
 }
 
 export async function GET() {
+  await connection();
   try {
     const intraday = await getIntradayTrajectory();
     const liveTodayMain =

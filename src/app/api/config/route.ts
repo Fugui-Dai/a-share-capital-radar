@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { connection, NextRequest, NextResponse } from 'next/server';
 import { readConfig, writeConfig } from '@/lib/storage';
 
 function maskToken(token: string): string {
@@ -8,6 +8,7 @@ function maskToken(token: string): string {
 }
 
 export async function GET() {
+  await connection();
   const cfg = readConfig();
   return NextResponse.json({
     hasToken: Boolean(cfg.tushareToken),

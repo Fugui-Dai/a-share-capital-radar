@@ -1,0 +1,60 @@
+import { connection, NextResponse } from 'next/server';
+import { isAShareTradingSession } from '@/lib/ashare-time';
+import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
+import {
+  matchPendingPaperOrders,
+  readPaperAccount,
+  repricePaperAccount,
+  withPaperAccountLock,
+  writePaperAccount,
+} from '@/lib/paper-trading';
+
+export async function GET() {
+  await connection();
+  try {
+    const initial = readPaperAccount();
+    const heldCodes = Array.from(
+      new Set([
+        ...initial.positions.map((p) => p.tsCode),
+        ...(initial.pendingOrders ?? []).map((o) => o.symbol),
+      ])
+    );
+    const quotesMap = await fetchBatchLiveQuotes(heldCodes);
+
+    // Re-read latest disk state under lock so concurrent autopilot fills are never overwritten
+    const summary = await withPaperAccountLock(async () => {
+      let latest = readPaperAccount();
+      const missingCodes = Array.from(
+        new Set([
+          ...latest.positions.map((p) => p.tsCode),
+          ...(latest.pendingOrders ?? []).map((o) => o.symbol),
+        ])
+      ).filter((c) => !quotesMap.has(c));
+      if (missingCodes.length > 0) {
+        const extra = await fetchBatchLiveQuotes(missingCodes);
+        for (const [k, v] of extra.entries()) quotesMap.set(k, v);
+      }
+
+      const matched = matchPendingPaperOrders(latest, quotesMap);
+      latest = matched.account;
+      const repriced = repricePaperAccount(latest, quotesMap);
+      writePaperAccount({
+        ...latest,
+        peakAssets: repriced.peakAssets,
+        positions: repriced.positions,
+        equityCurve: repriced.equityCurve,
+      });
+      return repriced;
+    });
+
+    return NextResponse.json({
+      summary,
+      inTradingSession: isAShareTradingSession(),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : '读取模拟账户失败' },
+      { status: 500 }
+    );
+  }
+}

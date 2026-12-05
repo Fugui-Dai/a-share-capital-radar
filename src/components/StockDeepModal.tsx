@@ -12,6 +12,7 @@ import {
   Scale,
   Search,
   ShieldAlert,
+  Star,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -127,13 +128,23 @@ const SEAT_BADGE: Record<SeatCategory, string> = {
   '游资/营业部': 'border-amber-400/50 bg-amber-500/20 text-amber-100',
 };
 
-const deepStockCache = new Map<string, DeepHistoryPayload>();
-const stockTraceCache = new Map<string, StockTracePayload>();
+const DEEP_STOCK_TTL_MS = 60_000;
+const STOCK_TRACE_TTL_MS = 5 * 60_000;
+const deepStockCache = new Map<string, { data: DeepHistoryPayload; expiresAt: number }>();
+const stockTraceCache = new Map<string, { data: StockTracePayload; expiresAt: number }>();
+
+export function clearStockDeepCaches(): void {
+  deepStockCache.clear();
+  stockTraceCache.clear();
+}
 
 interface StockDeepModalProps {
   tsCode: string | null;
   allRecords: HoldingRecord[];
+  cacheResetSeq?: number;
   onJumpHoldings?: (q: string) => void;
+  isWatched?: boolean;
+  onToggleWatch?: (tsCode: string) => void;
   marketContext?: {
     trapStatus?: TrapBottomStatus;
     cautionLevel?: CautionLevel;
@@ -146,25 +157,27 @@ interface StockDeepModalProps {
 
 export default function StockDeepModal(props: StockDeepModalProps) {
   if (!props.tsCode) return null;
-  return <StockDeepModalInner key={props.tsCode} {...props} tsCode={props.tsCode} />;
+  return (
+    <StockDeepModalInner
+      key={`${props.tsCode}:${props.cacheResetSeq ?? 0}`}
+      {...props}
+      tsCode={props.tsCode}
+    />
+  );
 }
 
 function StockDeepModalInner({
   tsCode,
   allRecords,
   onJumpHoldings,
+  isWatched,
+  onToggleWatch,
   marketContext,
   onClose,
 }: Omit<StockDeepModalProps, 'tsCode'> & { tsCode: string }) {
-  const [detail, setDetail] = useState<DeepHistoryPayload | null>(
-    () => deepStockCache.get(tsCode) ?? null
-  );
-  const [stockTrace, setStockTrace] = useState<StockTracePayload | null>(
-    () => stockTraceCache.get(tsCode) ?? null
-  );
-  const [loading, setLoading] = useState<boolean>(
-    () => !deepStockCache.has(tsCode) || !stockTraceCache.has(tsCode)
-  );
+  const [detail, setDetail] = useState<DeepHistoryPayload | null>(null);
+  const [stockTrace, setStockTrace] = useState<StockTracePayload | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
   const [chartTab, setChartTab] = useState<
     'flow20d' | 'intraday' | 'flow60d' | 'flow120d' | 'price3y'
   >('flow20d');
@@ -187,12 +200,35 @@ function StockDeepModalInner({
   }, []);
 
   useEffect(() => {
-    const cachedDetail = deepStockCache.get(tsCode) ?? null;
-    const cachedTrace = stockTraceCache.get(tsCode) ?? null;
-    if (cachedDetail && cachedTrace) return;
+    const now = Date.now();
+    const cachedDetailEntry = deepStockCache.get(tsCode);
+    const cachedTraceEntry = stockTraceCache.get(tsCode);
+    const cachedDetail =
+      cachedDetailEntry && now < cachedDetailEntry.expiresAt
+        ? cachedDetailEntry.data
+        : null;
+    const cachedTrace =
+      cachedTraceEntry && now < cachedTraceEntry.expiresAt
+        ? cachedTraceEntry.data
+        : null;
+
+    if (cachedDetail && cachedTrace) {
+      const id = requestAnimationFrame(() => {
+        setDetail(cachedDetail);
+        setStockTrace(cachedTrace);
+        setLoading(false);
+      });
+      return () => cancelAnimationFrame(id);
+    }
 
     let cancelled = false;
     const loadAll = async () => {
+      if (!cachedDetail && !cachedTrace) {
+        setLoading(true);
+      } else {
+        if (cachedDetail) setDetail(cachedDetail);
+        if (cachedTrace) setStockTrace(cachedTrace);
+      }
       try {
         const [nextDetail, nextTrace] = await Promise.all([
           cachedDetail
@@ -220,7 +256,10 @@ function StockDeepModalInner({
                     net5dSuperYi: Number(data.net5dSuperYi) || 0,
                     net20dMainYi: Number(data.net20dMainYi) || 0,
                   };
-                  deepStockCache.set(tsCode, payload);
+                  deepStockCache.set(tsCode, {
+                    data: payload,
+                    expiresAt: Date.now() + DEEP_STOCK_TTL_MS,
+                  });
                   return payload;
                 })
                 .catch(() => null),
@@ -232,7 +271,10 @@ function StockDeepModalInner({
                 .then(async (res) => {
                   if (!res.ok) return null;
                   const tData = (await res.json()) as StockTracePayload;
-                  stockTraceCache.set(tsCode, tData);
+                  stockTraceCache.set(tsCode, {
+                    data: tData,
+                    expiresAt: Date.now() + STOCK_TRACE_TTL_MS,
+                  });
                   return tData;
                 })
                 .catch(() => null),
@@ -614,16 +656,16 @@ function StockDeepModalInner({
         className="bd-hero-frame vfx-modal-enter flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border pb-[env(safe-area-inset-bottom)] shadow-[0_24px_72px_rgba(0,0,0,0.92)] sm:h-[88vh] sm:rounded-2xl sm:pb-0"
       >
         {/* Modal Top Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#0b0e14] px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-turbopack text-lg font-extrabold tracking-tight">{displayName}</h2>
-            <span className="font-mono text-xs font-semibold text-slate-300">{tsCode}</span>
-            <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-200">
+        <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#0b0e14] px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+            <h2 className="text-turbopack shrink-0 whitespace-nowrap text-lg font-extrabold tracking-tight">{displayName}</h2>
+            <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-slate-300">{tsCode}</span>
+            <span className="shrink-0 whitespace-nowrap rounded bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-200">
               {displayIndustry}
             </span>
             {quote && quote.price > 0 && (
               <span
-                className={`font-mono text-base font-extrabold tabular-nums ${
+                className={`shrink-0 whitespace-nowrap font-mono text-lg font-black tabular-nums ${
                   quote.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
                 }`}
               >
@@ -631,15 +673,29 @@ function StockDeepModalInner({
               </span>
             )}
             {quote && (
-              <span className="font-mono text-xs text-slate-300 tabular-nums">
-                成交 {quote.turnoverYi.toFixed(2)}亿 · 换手{' '}
-                {quote.turnoverRate.toFixed(2)}%
+              <span className="shrink-0 whitespace-nowrap font-mono text-xs text-slate-300 tabular-nums">
+                成交 {Number.isFinite(quote.turnoverYi) ? quote.turnoverYi.toFixed(2) : '--'}亿 · 换手{' '}
+                {Number.isFinite(quote.turnoverRate) ? quote.turnoverRate.toFixed(2) : '--'}%
                 {quote.peTtm ? ` · PE ${quote.peTtm.toFixed(1)}` : ''}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+            {onToggleWatch && (
+              <button
+                type="button"
+                onClick={() => onToggleWatch(tsCode)}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
+                  isWatched
+                    ? 'border-amber-400/55 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                    : 'border-slate-700/80 bg-[#131822] text-slate-200 hover:border-amber-400/50 hover:text-amber-200'
+                }`}
+              >
+                <Star className="h-3 w-3 shrink-0" fill={isWatched ? 'currentColor' : 'none'} />
+                <span>{isWatched ? '已加自选' : '加自选'}</span>
+              </button>
+            )}
             {stockRecords.length > 0 && onJumpHoldings && (
               <button
                 type="button"
@@ -647,26 +703,26 @@ function StockDeepModalInner({
                   onClose();
                   onJumpHoldings(tsCode);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-500/25"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-500/25"
               >
-                <Search className="h-3 w-3" />
-                在下方持仓表定位
+                <Search className="h-3 w-3 shrink-0" />
+                <span>在下方持仓表定位</span>
               </button>
             )}
             <a
               href={emUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#131822] px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-indigo-400/50 hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-700/80 bg-[#131822] px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-indigo-400/50 hover:text-white"
             >
               <span>东财个股页</span>
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="h-3 w-3 shrink-0" />
             </a>
             <button
               type="button"
               onClick={onClose}
               aria-label="关闭弹窗"
-              className="rounded-lg border border-slate-700/80 bg-[#131822] p-1.5 text-slate-200 transition hover:border-slate-500 hover:text-white"
+              className="shrink-0 rounded-lg border border-slate-700/80 bg-[#131822] p-1.5 text-slate-200 transition hover:border-slate-500 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -756,38 +812,38 @@ function StockDeepModalInner({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <div className="rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-2 text-xs">
                 <div className="text-slate-400">5日主力净流</div>
-                <div className="mt-0.5 text-sm">
+                <div className="mt-0.5 text-base font-extrabold">
                   {detail ? <FlowNum val={detail.net5dMainYi} /> : '--'}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-2 text-xs">
                 <div className="text-slate-400">5日超大单</div>
-                <div className="mt-0.5 text-sm">
+                <div className="mt-0.5 text-base font-extrabold">
                   {detail ? <FlowNum val={detail.net5dSuperYi} /> : '--'}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-2 text-xs">
                 <div className="text-slate-400">20日累计主力</div>
-                <div className="mt-0.5 text-sm">
+                <div className="mt-0.5 text-base font-extrabold">
                   {detail ? <FlowNum val={detail.net20dMainYi} /> : '--'}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-2 text-xs">
                 <div className="text-slate-400">120日累计主力</div>
-                <div className="mt-0.5 text-sm">
+                <div className="mt-0.5 text-base font-extrabold">
                   {stockTrace ? <FlowNum val={stockTrace.flowStats.net120dMainYi} /> : '--'}
                 </div>
               </div>
               <div className="rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-2 text-xs">
                 <div className="text-slate-400">120日建仓成本</div>
-                <div className="mt-0.5 font-mono text-sm font-semibold text-amber-300 tabular-nums">
+                <div className="mt-0.5 font-mono text-base font-extrabold text-amber-300 tabular-nums">
                   {stockTrace?.flowStats.estCost120d
                     ? `¥${stockTrace.flowStats.estCost120d.toFixed(2)}`
                     : '--'}
                   {stockTrace?.flowStats.costDev120Pct !== null &&
                     stockTrace?.flowStats.costDev120Pct !== undefined && (
                       <span
-                        className={`ml-1 text-xs ${
+                        className={`ml-1 text-xs font-bold ${
                           stockTrace.flowStats.costDev120Pct >= 0
                             ? 'text-red-300'
                             : 'text-emerald-300'
@@ -800,7 +856,7 @@ function StockDeepModalInner({
               </div>
               <div className="rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-2 text-xs">
                 <div className="text-slate-400">国家队季报</div>
-                <div className="mt-0.5 truncate font-mono text-sm font-semibold text-white tabular-nums">
+                <div className="mt-0.5 truncate font-mono text-base font-extrabold text-white tabular-nums">
                   {stockRecords.length > 0
                     ? `${totalMvYi.toFixed(1)}亿(${totalFloatRatio.toFixed(1)}%)`
                     : '未入前十流通'}
@@ -811,86 +867,57 @@ function StockDeepModalInner({
 
           {/* 2. Multi-Horizon Price, VWAP, Build-Cost & Capital Flow Chart */}
           <div className="rounded-xl border border-slate-700/80 bg-[#131822] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs">
-                <Flame className="h-3.5 w-3.5 text-amber-400" />
-                <span className="font-semibold text-white">
+            <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+              <div className="flex min-w-0 shrink-0 items-center gap-1.5 text-xs whitespace-nowrap">
+                <Flame className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span className="text-turbopack truncate text-sm font-bold">
                   {chartTab === 'intraday'
                     ? '今日分时与均价VWAP'
                     : chartTab === 'price3y'
-                      ? '近3年股价走势与国家队季度落点'
+                      ? '近3年股价与季报落点'
                       : chartTab === 'flow60d' || chartTab === 'flow120d'
-                        ? `${chartTab === 'flow60d' ? '60日' : '120日'}主力建仓轨迹 & 成本线`
-                        : `近20日实盘量价联动 (收盘价 × ${flowMetric === 'main' ? '主力净流' : '超大单净流'})`}
+                        ? `${chartTab === 'flow60d' ? '60日' : '120日'}主力建仓与成本线`
+                        : `近20日量价 (${flowMetric === 'main' ? '主力净流' : '超大单净流'})`}
                 </span>
                 {(loading || traceLoading) && (
-                  <Activity className="h-3.5 w-3.5 animate-spin text-amber-400" />
+                  <Activity className="h-3.5 w-3.5 shrink-0 animate-spin text-amber-400" />
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <div className="flex flex-wrap rounded-md border border-slate-800 bg-slate-900 p-0.5">
-                  {(
-                    [
-                      ['intraday', '今日分时'],
-                      ['flow20d', '20日量价'],
-                      ['flow60d', '60日建仓'],
-                      ['flow120d', '120日建仓'],
-                      ['price3y', '3年股价'],
-                    ] as const
-                  ).map(([k, lbl]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => {
-                        setChartTab(k);
-                        setHoverTraceIdx(null);
-                      }}
-                      className={`rounded px-2 py-0.5 font-medium transition ${
-                        chartTab === k
-                          ? 'bg-cyan-500/20 text-cyan-200'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-
-                {chartTab === 'flow20d' && (
-                  <div className="flex rounded-md border border-slate-800 bg-slate-900 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setFlowMetric('main')}
-                      className={`rounded px-2 py-0.5 transition ${
-                        flowMetric === 'main'
-                          ? 'bg-red-500/20 text-red-300'
-                          : 'text-slate-300 hover:text-slate-200'
-                      }`}
-                    >
-                      主力净额
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFlowMetric('super')}
-                      className={`rounded px-2 py-0.5 transition ${
-                        flowMetric === 'super'
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'text-slate-300 hover:text-slate-200'
-                      }`}
-                    >
-                      超大单净额
-                    </button>
-                  </div>
-                )}
+              <div className="inline-flex shrink-0 flex-nowrap items-center whitespace-nowrap rounded-md border border-slate-800 bg-slate-900 p-0.5 text-xs">
+                {(
+                  [
+                    ['intraday', '今日分时'],
+                    ['flow20d', '20日量价'],
+                    ['flow60d', '60日建仓'],
+                    ['flow120d', '120日建仓'],
+                    ['price3y', '3年股价'],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => {
+                      setChartTab(k);
+                      setHoverTraceIdx(null);
+                    }}
+                    className={`shrink-0 whitespace-nowrap rounded px-2.5 py-0.5 font-medium transition ${
+                      chartTab === k
+                        ? 'bg-cyan-500/20 text-cyan-200'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
               </div>
             </div>
 
             {/* Price Position & High-Chase Prevention Bar */}
             {ret20dPct !== null && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-1.5 text-xs tabular-nums">
-                <div className="flex flex-wrap items-center gap-3 font-mono">
-                  <span className="text-slate-300">
+              <div className="mt-2 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 py-1.5 text-xs tabular-nums">
+                <div className="flex shrink-0 flex-nowrap items-center gap-3 font-mono whitespace-nowrap">
+                  <span className="shrink-0 text-slate-300">
                     近5日涨幅{' '}
                     <strong
                       className={
@@ -901,7 +928,7 @@ function StockDeepModalInner({
                       {(ret5dPct ?? 0).toFixed(1)}%
                     </strong>
                   </span>
-                  <span className="text-slate-300">
+                  <span className="shrink-0 text-slate-300">
                     近20日涨幅{' '}
                     <strong
                       className={
@@ -913,7 +940,7 @@ function StockDeepModalInner({
                     </strong>
                   </span>
                   {costDevPct !== null && (
-                    <span className="text-slate-300">
+                    <span className="shrink-0 text-slate-300">
                       较20日均价偏离{' '}
                       <strong
                         className={
@@ -930,17 +957,17 @@ function StockDeepModalInner({
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
                   {posBadge && (
                     <span
-                      className={`rounded border px-2 py-0.5 text-xs font-medium ${posBadge.toneClass}`}
+                      className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-xs font-medium ${posBadge.toneClass}`}
                     >
                       {posBadge.text}
                     </span>
                   )}
                   {divergenceDiag && (
                     <span
-                      className={`rounded border px-2 py-0.5 text-xs font-medium ${divergenceDiag.toneClass}`}
+                      className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-xs font-medium ${divergenceDiag.toneClass}`}
                     >
                       {divergenceDiag.label}
                     </span>
@@ -964,9 +991,14 @@ function StockDeepModalInner({
 
                 if (mins.length < 2) {
                   return (
-                    <div className="mt-2 rounded-lg border border-slate-700/80 bg-[#0b0f17] py-12 text-center text-xs text-slate-300">
-                      {loading ? '正在加载分时与均价线...' : '暂无今日分时曲线数据'}
-                    </div>
+                    <>
+                      <div className="mt-2 flex h-9 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs text-slate-400">
+                        <span>今日分时与均价VWAP</span>
+                      </div>
+                      <div className="mt-2 flex h-[220px] items-center justify-center rounded-lg border border-slate-700/80 bg-[#0b0f17] text-center text-xs text-slate-300">
+                        {loading ? '正在加载分时与均价线...' : '暂无今日分时曲线数据'}
+                      </div>
+                    </>
                   );
                 }
 
@@ -1017,7 +1049,7 @@ function StockDeepModalInner({
 
                 return (
                   <>
-                    <div className="mt-2 flex h-8 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
+                    <div className="mt-2 flex h-9 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
                       {activeMin && (
                         <>
                           <span className="shrink-0 font-semibold text-slate-300">
@@ -1050,10 +1082,10 @@ function StockDeepModalInner({
                       )}
                     </div>
 
-                    <div className="mt-2 overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
+                    <div className="mt-2 h-[220px] overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
                       <svg
                         viewBox={`0 0 ${W} ${H}`}
-                        className="w-full touch-pan-y select-none"
+                        className="h-full w-full touch-pan-y select-none"
                         onMouseLeave={() => setHoverIntradayIdx(null)}
                         onMouseMove={(e) =>
                           setHoverIntradayIdx(
@@ -1121,7 +1153,7 @@ function StockDeepModalInner({
                           y={yV(hiV) + 10}
                           textAnchor="end"
                           fill="#f87171"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontFamily="monospace"
                         >
                           {hiV.toFixed(2)}
@@ -1131,7 +1163,7 @@ function StockDeepModalInner({
                           y={yV(refPrev) + 3}
                           textAnchor="end"
                           fill="#cbd5e1"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontFamily="monospace"
                         >
                           {refPrev.toFixed(2)}
@@ -1141,7 +1173,7 @@ function StockDeepModalInner({
                           y={yV(loV)}
                           textAnchor="end"
                           fill="#34d399"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontFamily="monospace"
                         >
                           {loV.toFixed(2)}
@@ -1153,7 +1185,7 @@ function StockDeepModalInner({
                           y={yV(hiV) + 10}
                           textAnchor="start"
                           fill="#f87171"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontFamily="monospace"
                         >
                           +{maxPctSpan.toFixed(2)}%
@@ -1163,7 +1195,7 @@ function StockDeepModalInner({
                           y={yV(refPrev) + 3}
                           textAnchor="start"
                           fill="#cbd5e1"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontFamily="monospace"
                         >
                           0.00%
@@ -1173,7 +1205,7 @@ function StockDeepModalInner({
                           y={yV(loV)}
                           textAnchor="start"
                           fill="#34d399"
-                          fontSize={11.5}
+                          fontSize={12}
                           fontFamily="monospace"
                         >
                           -{maxPctSpan.toFixed(2)}%
@@ -1248,7 +1280,7 @@ function StockDeepModalInner({
                             y={H - 8}
                             textAnchor={tk.anchor}
                             fill="#cbd5e1"
-                            fontSize={11.5}
+                            fontSize={12}
                             fontFamily="monospace"
                           >
                             {tk.label}
@@ -1265,9 +1297,14 @@ function StockDeepModalInner({
                   const p3 = stockTrace?.priceHistory3y ?? [];
                   if (p3.length < 2) {
                     return (
-                      <div className="mt-2 rounded-lg border border-slate-700/80 bg-[#0b0f17] py-12 text-center text-xs text-slate-300">
-                        {traceLoading ? '正在加载近3年日线轨迹...' : '暂无近3年日线数据'}
-                      </div>
+                      <>
+                        <div className="mt-2 flex h-9 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs text-slate-400">
+                          <span>近3年股价与季报落点</span>
+                        </div>
+                        <div className="mt-2 flex h-[220px] items-center justify-center rounded-lg border border-slate-700/80 bg-[#0b0f17] text-center text-xs text-slate-300">
+                          {traceLoading ? '正在加载近3年日线轨迹...' : '暂无近3年日线数据'}
+                        </div>
+                      </>
                     );
                   }
                   const active3 =
@@ -1285,7 +1322,7 @@ function StockDeepModalInner({
 
                   return (
                     <>
-                      <div className="mt-2 flex h-8 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
+                      <div className="mt-2 flex h-9 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
                         {active3 && (
                           <>
                             <span className="shrink-0 font-semibold text-slate-200">{active3.date}</span>
@@ -1294,21 +1331,35 @@ function StockDeepModalInner({
                           </>
                         )}
                       </div>
-                      <div className="mt-2 overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
+                      <div className="mt-2 h-[220px] overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
                         <svg
                           viewBox={`0 0 ${W} ${H}`}
-                          className="h-52 w-full touch-pan-y select-none"
+                          className="h-full w-full touch-pan-y select-none"
                           onMouseLeave={() => setHoverTraceIdx(null)}
                           onMouseMove={(e) =>
                             setHoverTraceIdx(
                               getSvgIndexFromClientX(e.currentTarget, e.clientX, W, padL, plotW, p3.length, 'round')
                             )
                           }
+                          onTouchStart={(e) => {
+                            const t = e.touches[0];
+                            if (!t) return;
+                            setHoverTraceIdx(
+                              getSvgIndexFromClientX(e.currentTarget, t.clientX, W, padL, plotW, p3.length, 'round')
+                            );
+                          }}
+                          onTouchMove={(e) => {
+                            const t = e.touches[0];
+                            if (!t) return;
+                            setHoverTraceIdx(
+                              getSvgIndexFromClientX(e.currentTarget, t.clientX, W, padL, plotW, p3.length, 'round')
+                            );
+                          }}
                         >
-                          <text x={padL - 4} y={pTop + 8} textAnchor="end" fill="#fda4af" fontSize={11.5} fontFamily="monospace">
+                          <text x={padL - 4} y={pTop + 8} textAnchor="end" fill="#fda4af" fontSize={12} fontFamily="monospace">
                             {hi.toFixed(1)}
                           </text>
-                          <text x={padL - 4} y={pTop + pH + 55} textAnchor="end" fill="#6ee7b7" fontSize={11.5} fontFamily="monospace">
+                          <text x={padL - 4} y={pTop + pH + 55} textAnchor="end" fill="#6ee7b7" fontSize={12} fontFamily="monospace">
                             {lo.toFixed(1)}
                           </text>
                           {p3.map((pt, i) => {
@@ -1349,7 +1400,7 @@ function StockDeepModalInner({
                               y={H - 6}
                               textAnchor={idx === 0 ? 'start' : idx === p3.length - 1 ? 'end' : 'middle'}
                               fill="#cbd5e1"
-                              fontSize={11.5}
+                              fontSize={12}
                               fontFamily="monospace"
                             >
                               {p3[idx]?.date}
@@ -1376,9 +1427,14 @@ function StockDeepModalInner({
                 const slice = raw120.slice(-winCount);
                 if (slice.length < 2) {
                   return (
-                    <div className="mt-2 rounded-lg border border-slate-700/80 bg-[#0b0f17] py-12 text-center text-xs text-slate-300">
-                      {traceLoading ? '正在加载长周期主力建仓流水...' : '暂无对应周期日线数据'}
-                    </div>
+                    <>
+                      <div className="mt-2 flex h-9 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs text-slate-400">
+                        <span>{chartTab === 'flow60d' ? '60日' : '120日'}主力建仓轨迹</span>
+                      </div>
+                      <div className="mt-2 flex h-[220px] items-center justify-center rounded-lg border border-slate-700/80 bg-[#0b0f17] text-center text-xs text-slate-300">
+                        {traceLoading ? '正在加载长周期主力建仓流水...' : '暂无对应周期日线数据'}
+                      </div>
+                    </>
                   );
                 }
                 let accM = 0;
@@ -1409,7 +1465,7 @@ function StockDeepModalInner({
 
                 return (
                   <>
-                    <div className="mt-2 flex h-8 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
+                    <div className="mt-2 flex h-9 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
                       {activeF && (
                         <>
                           <span className="shrink-0 font-semibold text-slate-200">{activeF.date}</span>
@@ -1423,21 +1479,35 @@ function StockDeepModalInner({
                         </>
                       )}
                     </div>
-                    <div className="mt-2 overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
+                    <div className="mt-2 h-[220px] overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
                       <svg
                         viewBox={`0 0 ${W} ${H}`}
-                        className="h-52 w-full touch-pan-y select-none"
+                        className="h-full w-full touch-pan-y select-none"
                         onMouseLeave={() => setHoverTraceIdx(null)}
                         onMouseMove={(e) =>
                           setHoverTraceIdx(
                             getSvgIndexFromClientX(e.currentTarget, e.clientX, W, padL, plotW, tFlow.length, 'round')
                           )
                         }
+                        onTouchStart={(e) => {
+                          const t = e.touches[0];
+                          if (!t) return;
+                          setHoverTraceIdx(
+                            getSvgIndexFromClientX(e.currentTarget, t.clientX, W, padL, plotW, tFlow.length, 'round')
+                          );
+                        }}
+                        onTouchMove={(e) => {
+                          const t = e.touches[0];
+                          if (!t) return;
+                          setHoverTraceIdx(
+                            getSvgIndexFromClientX(e.currentTarget, t.clientX, W, padL, plotW, tFlow.length, 'round')
+                          );
+                        }}
                       >
-                        <text x={padL - 4} y={pTop + 8} textAnchor="end" fill="#cbd5e1" fontSize={11.5} fontFamily="monospace">
+                        <text x={padL - 4} y={pTop + 8} textAnchor="end" fill="#cbd5e1" fontSize={12} fontFamily="monospace">
                           {hiC.toFixed(1)}
                         </text>
-                        <text x={padL - 4} y={pTop + pH} textAnchor="end" fill="#cbd5e1" fontSize={11.5} fontFamily="monospace">
+                        <text x={padL - 4} y={pTop + pH} textAnchor="end" fill="#cbd5e1" fontSize={12} fontFamily="monospace">
                           {loC.toFixed(1)}
                         </text>
                         {cost120 && (
@@ -1496,7 +1566,7 @@ function StockDeepModalInner({
                             y={H - 6}
                             textAnchor={idx === 0 ? 'start' : idx === tFlow.length - 1 ? 'end' : 'middle'}
                             fill="#cbd5e1"
-                            fontSize={11.5}
+                            fontSize={12}
                             fontFamily="monospace"
                           >
                             {tFlow[idx]?.date}
@@ -1519,49 +1589,76 @@ function StockDeepModalInner({
               })()
             ) : (
               <>
-            {/* Fixed Top Crosshair Inspector Readout */}
-            <div className="mt-2 flex h-8 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 font-mono text-xs tabular-nums">
-              {activePt ? (
-                <>
-                  <span className="shrink-0 text-slate-300">{activePt.date}</span>
-                  <span className="shrink-0 text-white">
-                    收盘{' '}
-                    <strong className="text-cyan-300">
-                      {activePt.close.toFixed(2)}
-                    </strong>
+            {/* Fixed Top Crosshair Inspector Readout + Single-Line Metric Switch */}
+            <div className="mt-2 flex h-9 flex-nowrap items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-2.5 font-mono text-xs tabular-nums">
+              <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-3 overflow-x-auto no-scrollbar whitespace-nowrap">
+                {activePt ? (
+                  <>
+                    <span className="shrink-0 text-slate-300">{activePt.date}</span>
+                    <span className="shrink-0 text-white">
+                      收盘{' '}
+                      <strong className="text-cyan-300">
+                        {activePt.close.toFixed(2)}
+                      </strong>
+                    </span>
+                    <span className="shrink-0">
+                      主力 <FlowNum val={activePt.mainNetYi} />
+                    </span>
+                    <span className="shrink-0">
+                      超大单 <FlowNum val={activePt.superLargeNetYi} />
+                    </span>
+                    <span className="shrink-0 text-slate-300">
+                      主力占比{' '}
+                      <strong
+                        className={
+                          activePt.mainNetPct >= 0
+                            ? 'text-red-400'
+                            : 'text-emerald-400'
+                        }
+                      >
+                        {activePt.mainNetPct >= 0 ? '↑' : '↓'}
+                        {Math.abs(activePt.mainNetPct).toFixed(2)}%
+                      </strong>
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-slate-300">
+                    {loading ? '正在拉取近20日主力流水...' : '暂无近20日数据'}
                   </span>
-                  <span className="shrink-0">
-                    主力 <FlowNum val={activePt.mainNetYi} />
-                  </span>
-                  <span className="shrink-0">
-                    超大单 <FlowNum val={activePt.superLargeNetYi} />
-                  </span>
-                  <span className="shrink-0 text-slate-300">
-                    主力占比{' '}
-                    <strong
-                      className={
-                        activePt.mainNetPct >= 0
-                          ? 'text-red-400'
-                          : 'text-emerald-400'
-                      }
-                    >
-                      {activePt.mainNetPct >= 0 ? '↑' : '↓'}
-                      {Math.abs(activePt.mainNetPct).toFixed(2)}%
-                    </strong>
-                  </span>
-                </>
-              ) : (
-                <span className="text-slate-300">
-                  {loading ? '正在拉取近20日主力流水...' : '暂无近20日数据'}
-                </span>
-              )}
+                )}
+              </div>
+
+              <div className="inline-flex shrink-0 flex-nowrap items-center whitespace-nowrap rounded-md border border-slate-800 bg-slate-900 p-0.5 font-sans text-xs">
+                <button
+                  type="button"
+                  onClick={() => setFlowMetric('main')}
+                  className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-medium transition ${
+                    flowMetric === 'main'
+                      ? 'bg-red-500/20 text-red-300'
+                      : 'text-slate-300 hover:text-slate-200'
+                  }`}
+                >
+                  主力净额
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFlowMetric('super')}
+                  className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-medium transition ${
+                    flowMetric === 'super'
+                      ? 'bg-amber-500/20 text-amber-300'
+                      : 'text-slate-300 hover:text-slate-200'
+                  }`}
+                >
+                  超大单净额
+                </button>
+              </div>
             </div>
 
-            {flow20d.length > 0 && (
-              <div className="mt-2 overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
+            {flow20d.length > 0 ? (
+              <div className="mt-2 h-[220px] overflow-hidden rounded-lg border border-slate-700/80 bg-[#0b0f17] p-1">
                 <svg
                   viewBox={`0 0 ${W} ${H}`}
-                  className="h-52 w-full touch-pan-y select-none"
+                  className="h-full w-full touch-pan-y select-none"
                   onMouseLeave={() => setHoverIdx(null)}
                   onTouchStart={(e) => {
                     const t = e.touches[0];
@@ -1616,7 +1713,7 @@ function StockDeepModalInner({
                     y={pTop + 8}
                     textAnchor="end"
                     fill="#cbd5e1"
-                    fontSize={11.5}
+                    fontSize={12}
                     fontFamily="monospace"
                   >
                     {maxClose.toFixed(2)}
@@ -1626,7 +1723,7 @@ function StockDeepModalInner({
                     y={pTop + pH}
                     textAnchor="end"
                     fill="#cbd5e1"
-                    fontSize={11.5}
+                    fontSize={12}
                     fontFamily="monospace"
                   >
                     {minClose.toFixed(2)}
@@ -1667,7 +1764,7 @@ function StockDeepModalInner({
                     x={W - padR + 6}
                     y={bTop + 8}
                     fill="#f87171"
-                    fontSize={11.5}
+                    fontSize={12}
                     fontFamily="monospace"
                   >
                     +{maxAbsFlow.toFixed(1)}亿
@@ -1676,7 +1773,7 @@ function StockDeepModalInner({
                     x={W - padR + 6}
                     y={bTop + bH}
                     fill="#34d399"
-                    fontSize={11.5}
+                    fontSize={12}
                     fontFamily="monospace"
                   >
                     -{maxAbsFlow.toFixed(1)}亿
@@ -1718,7 +1815,7 @@ function StockDeepModalInner({
                             y={H - 6}
                             textAnchor="middle"
                             fill="#cbd5e1"
-                            fontSize={11.5}
+                            fontSize={12}
                             fontFamily="monospace"
                           >
                             {f.date.slice(5)}
@@ -1756,6 +1853,10 @@ function StockDeepModalInner({
                     );
                   })}
                 </svg>
+              </div>
+            ) : (
+              <div className="mt-2 flex h-[220px] items-center justify-center rounded-lg border border-slate-700/80 bg-[#0b0f17] text-center text-xs text-slate-300">
+                {loading ? '正在拉取近20日主力流水...' : '暂无近20日量价数据'}
               </div>
             )}
               </>
@@ -1894,7 +1995,7 @@ function StockDeepModalInner({
                     const markerPct =
                       v.fairPriceLow && v.fairPriceHigh && curP > 0
                         ? toRulerPct(curP)
-                        : 50;
+                        : null;
 
                     return (
                       <div className="space-y-2.5">
@@ -1948,11 +2049,13 @@ function StockDeepModalInner({
                                   width: `${Math.max(8, highBandPct - lowBandPct)}%`,
                                 }}
                               />
-                              <div
-                                title={`当前现价 ¥${curP.toFixed(2)}`}
-                                className="absolute -top-1 h-4 w-2 -translate-x-1/2 rounded-sm border border-slate-950 bg-white shadow"
-                                style={{ left: `${markerPct}%` }}
-                              />
+                              {markerPct !== null && (
+                                <div
+                                  title={`当前现价 ¥${curP.toFixed(2)}`}
+                                  className="absolute -top-1 h-4 w-2 -translate-x-1/2 rounded-sm border border-slate-950 bg-white shadow"
+                                  style={{ left: `${markerPct}%` }}
+                                />
+                              )}
                             </div>
                             <div className="mt-1 flex justify-between text-xs text-slate-300">
                               <span>低估区 (&lt;¥{v.fairPriceLow.toFixed(1)})</span>
@@ -2194,31 +2297,31 @@ function StockDeepModalInner({
               <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs tabular-nums sm:grid-cols-5">
                 <div className="rounded-lg border border-emerald-500/35 bg-[#0b0f17] px-2.5 py-1.5">
                   <div className="font-sans text-xs text-emerald-300">破位防守线</div>
-                  <div className="mt-0.5 text-sm font-bold text-emerald-200">
+                  <div className="mt-0.5 text-base font-black text-emerald-200">
                     ¥{trendProjection.priceLadder.defensePrice.toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-lg border border-cyan-500/35 bg-[#0b0f17] px-2.5 py-1.5">
                   <div className="font-sans text-xs text-cyan-300">成本/均线支撑</div>
-                  <div className="mt-0.5 text-sm font-bold text-cyan-100">
+                  <div className="mt-0.5 text-base font-black text-cyan-100">
                     ¥{trendProjection.priceLadder.supportPrice.toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/25 bg-[#1b2844] px-2.5 py-1.5">
                   <div className="font-sans text-xs text-slate-200">当前实时价</div>
-                  <div className="mt-0.5 text-sm font-extrabold text-white">
+                  <div className="mt-0.5 text-base font-black text-white">
                     ¥{trendProjection.priceLadder.currentPrice.toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-lg border border-amber-500/35 bg-[#0b0f17] px-2.5 py-1.5">
                   <div className="font-sans text-xs text-amber-300">突破确认位</div>
-                  <div className="mt-0.5 text-sm font-bold text-amber-200">
+                  <div className="mt-0.5 text-base font-black text-amber-200">
                     ¥{trendProjection.priceLadder.breakoutPrice.toFixed(2)}
                   </div>
                 </div>
                 <div className="col-span-2 rounded-lg border border-rose-500/35 bg-[#0b0f17] px-2.5 py-1.5 sm:col-span-1">
                   <div className="font-sans text-xs text-rose-300">波段目标压力</div>
-                  <div className="mt-0.5 text-sm font-bold text-rose-200">
+                  <div className="mt-0.5 text-base font-black text-rose-200">
                     ¥{trendProjection.priceLadder.targetPrice.toFixed(2)}
                   </div>
                 </div>

@@ -13,7 +13,14 @@ import type { LimitUpStockItem, MarketSentimentPool } from '@/lib/types';
 interface LadderTraceCardProps {
   sentimentPool?: MarketSentimentPool | null;
   compact?: boolean;
+  cacheResetSeq?: number;
   onSelectStock: (tsCode: string) => void;
+  onTraceUpdated?: (info: {
+    cyclePhase: string;
+    sealRatePct: number | null;
+    limitDownCount: number | null;
+    promotionRatePct: number | null;
+  }) => void;
 }
 
 type TierFilter = 'all' | '4plus' | '3' | '2' | '1';
@@ -71,8 +78,14 @@ function formatSealYi(sealYi: number): string {
 export default function LadderTraceCard({
   sentimentPool,
   compact = false,
+  cacheResetSeq = 0,
   onSelectStock,
+  onTraceUpdated,
 }: LadderTraceCardProps) {
+  const onTraceUpdatedRef = useRef(onTraceUpdated);
+  useEffect(() => {
+    onTraceUpdatedRef.current = onTraceUpdated;
+  }, [onTraceUpdated]);
   const [traceData, setTraceData] = useState<LadderTracePayload | null>(null);
   const [requestedDate, setRequestedDate] = useState<string>('');
   const [loading, setLoading] = useState(false);
@@ -117,6 +130,13 @@ export default function LadderTraceCard({
           const json = (await res.json()) as LadderTracePayload;
           setTraceData(json);
           setSelectedIndustry('');
+          const latestPt = json.history?.[json.history.length - 1];
+          onTraceUpdatedRef.current?.({
+            cyclePhase: json.cyclePhase,
+            sealRatePct: latestPt?.sealRatePct ?? null,
+            limitDownCount: latestPt?.limitDownCount ?? null,
+            promotionRatePct: latestPt?.promotionRatePct ?? null,
+          });
         }
       } catch {
         // Keep last valid snapshot on transient blip
@@ -128,7 +148,7 @@ export default function LadderTraceCard({
     return () => {
       cancelled = true;
     };
-  }, [requestedDate]);
+  }, [requestedDate, cacheResetSeq]);
 
   const history = useMemo(() => traceData?.history ?? [], [traceData]);
   const latestDate = traceData?.latestDate ?? '';
@@ -233,7 +253,7 @@ export default function LadderTraceCard({
       className={
         compact
           ? 'flex h-full min-h-0 flex-col overflow-hidden'
-          : 'hud-frame scroll-mt-16 rounded-2xl border p-4'
+          : 'hud-frame scroll-mt-16 rounded-2xl border p-3'
       }
     >
       {/* Header */}
@@ -243,11 +263,11 @@ export default function LadderTraceCard({
         }`}
       >
         {!compact && (
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Flame className="h-4 w-4 text-rose-400" />
-              <h2 className="text-turbopack text-base font-bold">
-                连板天梯与 {history.length || 10} 日情绪周期溯源
+              <h2 className="text-turbopack text-[15px] font-bold">
+                连板天梯与 {history.length || 14} 日情绪周期溯源
               </h2>
               {traceData?.cyclePhase && (
                 <span
@@ -367,69 +387,73 @@ export default function LadderTraceCard({
       <div
         className={
           compact
-            ? 'min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1'
-            : 'mt-3 space-y-3'
+            ? 'min-h-0 flex-1 space-y-2 overflow-y-auto pr-1'
+            : 'mt-2 space-y-2'
         }
       >
       {/* Mainline Sector Concentration Strip (locked horizontal strip, never jumps height across dates) */}
-      {sectorBreakdown.length > 0 && (
-        <div className="flex h-10 flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/75 bg-[#131822] px-2.5 text-xs">
-          <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-200">
-            <Layers className="h-3.5 w-3.5 text-cyan-300" />
-            涨停题材梯队分布：
-          </span>
-          {selectedIndustry && (
-            <button
-              type="button"
-              onClick={() => setSelectedIndustry('')}
-              className="shrink-0 rounded border border-slate-500 bg-slate-800 px-2 py-0.5 font-semibold text-white hover:bg-slate-700"
-            >
-              全部板块
-            </button>
-          )}
-          {sectorBreakdown.map((sec) => {
-            const active = selectedIndustry === sec.industry;
-            return (
+      <div className="flex h-8 shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/75 bg-[#131822] px-2.5 text-xs">
+        <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-200">
+          <Layers className="h-3.5 w-3.5 text-cyan-300" />
+          涨停题材梯队分布：
+        </span>
+        {sectorBreakdown.length === 0 ? (
+          <span className="text-slate-400">正在同步当日涨停主线题材分布...</span>
+        ) : (
+          <>
+            {selectedIndustry && (
               <button
-                key={sec.industry}
                 type="button"
-                onClick={() =>
-                  setSelectedIndustry(active ? '' : sec.industry)
-                }
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 transition ${
-                  active
-                    ? 'border-rose-400 bg-rose-500/25 text-white'
-                    : 'border-slate-700 bg-[#0b0f17] text-slate-200 hover:border-cyan-400/60'
-                }`}
+                onClick={() => setSelectedIndustry('')}
+                className="shrink-0 rounded border border-slate-500 bg-slate-800 px-2 py-0.5 font-semibold text-white hover:bg-slate-700"
               >
-                <span className="font-semibold">{sec.industry}</span>
-                <span className="font-mono text-cyan-200">
-                  {sec.count}家
-                  {sec.multiCount > 0 ? `(${sec.multiCount}连)` : ''}
-                </span>
-                <span className="font-mono text-rose-300">
-                  高{sec.maxStreak}板
-                </span>
+                全部板块
               </button>
-            );
-          })}
-        </div>
-      )}
+            )}
+            {sectorBreakdown.map((sec) => {
+              const active = selectedIndustry === sec.industry;
+              return (
+                <button
+                  key={sec.industry}
+                  type="button"
+                  onClick={() =>
+                    setSelectedIndustry(active ? '' : sec.industry)
+                  }
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 transition ${
+                    active
+                      ? 'border-rose-400 bg-rose-500/25 text-white'
+                      : 'border-slate-700 bg-[#0b0f17] text-slate-200 hover:border-cyan-400/60'
+                  }`}
+                >
+                  <span className="font-semibold">{sec.industry}</span>
+                  <span className="font-mono text-cyan-200">
+                    {sec.count}家
+                    {sec.multiCount > 0 ? `(${sec.multiCount}连)` : ''}
+                  </span>
+                  <span className="font-mono text-rose-300">
+                    高{sec.maxStreak}板
+                  </span>
+                </button>
+              );
+            })}
+          </>
+        )}
+      </div>
 
       {/* Body Split: Left Tiered Ladder (7 cols) + Right Cycle History Replay Chart (5 cols) */}
       <div
-        className={`grid grid-cols-1 items-stretch gap-3 ${
+        className={`grid grid-cols-1 items-stretch gap-2.5 ${
           compact ? '' : 'xl:grid-cols-12'
         }`}
       >
         {/* LEFT: Tiered Ladder List */}
         <div
-          className={`bd-inset flex min-w-0 flex-col rounded-xl border p-3 ${
-            compact ? 'max-h-[290px]' : 'xl:col-span-7 xl:h-[460px]'
+          className={`bd-inset flex min-w-0 flex-col rounded-xl border p-2.5 ${
+            compact ? 'max-h-[290px]' : 'xl:col-span-7 xl:h-[390px]'
           }`}
         >
-          <div className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="inline-flex flex-wrap rounded-lg border border-slate-700 bg-[#0b0f17] p-0.5">
+          <div className="mb-2 flex shrink-0 flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
+            <div className="inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border border-slate-700 bg-[#0b0f17] p-0.5">
               {(
                 [
                   { id: 'all', label: `全部 (${activeLadder.length})` },
@@ -443,7 +467,7 @@ export default function LadderTraceCard({
                   key={f.id}
                   type="button"
                   onClick={() => setTierFilter(f.id)}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 font-semibold transition ${
                     tierFilter === f.id
                       ? 'bg-rose-500/25 text-rose-100 ring-1 ring-rose-400/50'
                       : 'text-slate-300 hover:text-white'
@@ -453,7 +477,7 @@ export default function LadderTraceCard({
                 </button>
               ))}
             </div>
-            <span className="font-mono text-xs font-semibold text-slate-300">
+            <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-slate-300">
               交易日 {activeDate}
             </span>
           </div>
@@ -477,23 +501,21 @@ export default function LadderTraceCard({
                   </div>
                   <div
                     className={`grid gap-1.5 ${
-                      group.items.length === 1
-                        ? 'grid-cols-1'
-                        : group.items.length >= 3 && !compact
-                          ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-                          : 'grid-cols-1 md:grid-cols-2'
+                      compact
+                        ? 'grid-cols-2'
+                        : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
                     }`}
                   >
                     {group.items.map((row) => (
                       <div
                         key={`${activeDate}-${row.tsCode}`}
                         onClick={() => onSelectStock(row.tsCode)}
-                        className="group flex cursor-pointer flex-col justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-[#101520] p-2.5 tabular-nums transition hover:border-rose-400/55 hover:bg-[#141b29]"
+                        className="group flex cursor-pointer flex-col justify-between gap-1 rounded-lg border border-white/[0.08] bg-[#101520] p-2 tabular-nums transition hover:border-rose-400/55 hover:bg-[#141b29]"
                       >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="flex min-w-0 flex-1 items-center gap-1 text-left">
                             <span
-                              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${group.pillClass}`}
+                              className={`shrink-0 rounded border px-1 py-0.5 font-mono text-xs font-bold leading-none ${group.pillClass}`}
                             >
                               {row.streak >= 2 ? `${row.streak}板` : '首板'}
                             </span>
@@ -503,7 +525,7 @@ export default function LadderTraceCard({
                           </div>
 
                           <span
-                            className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
+                            className={`shrink-0 rounded px-1 py-0.5 font-mono text-xs font-bold leading-none ${
                               row.changePct >= 0
                                 ? 'bg-red-500/15 text-red-300'
                                 : 'bg-emerald-500/15 text-emerald-300'
@@ -513,11 +535,11 @@ export default function LadderTraceCard({
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-1.5 text-xs text-slate-300">
+                        <div className="flex items-center justify-between gap-1 text-xs text-slate-300">
                           <span className="truncate rounded bg-cyan-500/15 px-1.5 py-0.5 font-medium text-cyan-200">
                             {row.industry}
                           </span>
-                          <span className="font-mono">
+                          <span className="shrink-0 whitespace-nowrap font-mono">
                             封{' '}
                             <strong className="text-white">
                               {formatSealYi(row.sealYi)}
@@ -525,7 +547,7 @@ export default function LadderTraceCard({
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-1.5 border-t border-white/[0.06] pt-1 text-xs text-slate-400">
+                        <div className="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-1 text-xs text-slate-400">
                           <span className="truncate font-mono">
                             首{row.firstTime}
                             {row.stats ? ` · ${row.stats}` : ''}
@@ -550,16 +572,16 @@ export default function LadderTraceCard({
 
         {/* RIGHT: Multi-Day Sentiment & Promotion History Chart + Date Replay */}
         <div
-          className={`bd-inset flex min-w-0 flex-col rounded-xl border p-3 ${
-            compact ? 'h-[260px]' : 'p-3.5 xl:col-span-5 xl:h-[460px]'
+          className={`bd-inset flex min-w-0 flex-col rounded-xl border p-2.5 ${
+            compact ? 'h-[260px]' : 'xl:col-span-5 xl:h-[390px]'
           }`}
         >
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5 text-sm font-bold text-white">
-              <History className="h-4 w-4 text-cyan-300" />
+          <div className="mb-1.5 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
+            <div className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-white">
+              <History className="h-4 w-4 shrink-0 text-cyan-300" />
               <span>连板高度与晋级率溯源</span>
             </div>
-            <div className="flex items-center gap-2.5 text-xs font-semibold">
+            <div className="flex shrink-0 items-center gap-2 text-xs font-semibold">
               <span className="text-rose-300">— 最高连板</span>
               <span className="text-cyan-200">-- 晋级率%</span>
               <span className="text-slate-200">▮ 涨停数</span>
@@ -567,9 +589,9 @@ export default function LadderTraceCard({
           </div>
 
           {/* Clickable Date Strip */}
-          {history.length > 0 && (
-            <div className="mb-2.5 flex flex-wrap gap-1.5">
-              {history.map((h) => {
+          <div className="mb-1.5 flex h-7 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap">
+            {history.length > 0 ? (
+              history.map((h) => {
                 const selected = h.date === activeDate;
                 return (
                   <button
@@ -578,7 +600,7 @@ export default function LadderTraceCard({
                     onClick={() =>
                       setRequestedDate(h.date === latestDate ? '' : h.date)
                     }
-                    className={`rounded-md border px-2 py-1 font-mono text-xs font-medium transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs font-medium transition ${
                       selected
                         ? 'border-rose-400 bg-rose-500/25 text-white'
                         : 'border-slate-700 bg-[#0b0f17] text-slate-200 hover:border-slate-500'
@@ -587,40 +609,46 @@ export default function LadderTraceCard({
                     {h.date.slice(5)} · {h.maxStreak}板
                   </button>
                 );
-              })}
-            </div>
-          )}
+              })
+            ) : (
+              <span className="text-xs text-slate-400">正在加载近14日交易日期序列...</span>
+            )}
+          </div>
 
           {/* Hover / Selected Snapshot Callout */}
-          {inspectedPt && (
-            <div className="mb-2 flex h-8 flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-3 text-xs tabular-nums">
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="font-mono font-bold text-white">
-                  {inspectedPt.date}
-                </span>
-                <span className="rounded bg-rose-500/25 px-2 py-0.5 font-mono font-bold text-rose-100">
-                  {inspectedPt.maxStreak}板 · {inspectedPt.topLeaderName}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-2.5 font-mono font-semibold">
-                <span className="text-red-300">
-                  涨停{inspectedPt.limitUpCount}
-                </span>
-                <span className="text-amber-300">
-                  封率{inspectedPt.sealRatePct}%
-                </span>
-                <span className="text-cyan-200">
-                  晋级
-                  {inspectedPt.promotionRatePct !== null
-                    ? `${inspectedPt.promotionRatePct}%`
-                    : '--'}
-                </span>
-              </div>
-            </div>
-          )}
+          <div className="mb-1.5 flex h-7 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b0f17] px-2.5 text-xs tabular-nums">
+            {inspectedPt ? (
+              <>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="font-mono font-bold text-white">
+                    {inspectedPt.date}
+                  </span>
+                  <span className="rounded bg-rose-500/25 px-1.5 py-0.5 font-mono font-bold text-rose-100">
+                    {inspectedPt.maxStreak}板 · {inspectedPt.topLeaderName}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2 font-mono font-semibold">
+                  <span className="text-red-300">
+                    涨停{inspectedPt.limitUpCount}
+                  </span>
+                  <span className="text-amber-300">
+                    封率{inspectedPt.sealRatePct}%
+                  </span>
+                  <span className="text-cyan-200">
+                    晋级
+                    {inspectedPt.promotionRatePct !== null
+                      ? `${inspectedPt.promotionRatePct}%`
+                      : '--'}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <span className="text-slate-400">正在同步连板情绪节点数据...</span>
+            )}
+          </div>
 
           {/* Adaptive Multi-Series SVG */}
-          <div ref={svgWrapRef} className="min-h-[220px] w-full flex-1">
+          <div ref={svgWrapRef} className="min-h-[160px] w-full flex-1">
             {history.length > 1 ? (
               <svg
                 viewBox={`0 0 ${W} ${H}`}
@@ -659,7 +687,7 @@ export default function LadderTraceCard({
                   y={pT + 7}
                   textAnchor="end"
                   fill="#fda4af"
-                  fontSize="11.5"
+                  fontSize="12"
                   className="font-mono"
                 >
                   {maxSt}板
@@ -669,7 +697,7 @@ export default function LadderTraceCard({
                   y={pT + pH}
                   textAnchor="end"
                   fill="#cbd5e1"
-                  fontSize="11.5"
+                  fontSize="12"
                   className="font-mono"
                 >
                   0板
@@ -681,7 +709,7 @@ export default function LadderTraceCard({
                   y={pT + 7}
                   textAnchor="start"
                   fill="#67e8f9"
-                  fontSize="11.5"
+                  fontSize="12"
                   className="font-mono"
                 >
                   100%
@@ -691,7 +719,7 @@ export default function LadderTraceCard({
                   y={pT + pH}
                   textAnchor="start"
                   fill="#cbd5e1"
-                  fontSize="11.5"
+                  fontSize="12"
                   className="font-mono"
                 >
                   0%
@@ -735,7 +763,7 @@ export default function LadderTraceCard({
                           y={H - 5}
                           textAnchor="middle"
                           fill={isSel ? '#fecdd3' : '#cbd5e1'}
-                          fontSize="11"
+                          fontSize="12"
                           className="font-mono"
                         >
                           {h.date.slice(5)}
@@ -806,7 +834,7 @@ export default function LadderTraceCard({
                           y={Math.max(11, cy - 10)}
                           textAnchor="middle"
                           fill="#ffe4e6"
-                          fontSize="11.5"
+                          fontSize="12"
                           fontWeight="700"
                           className="font-mono"
                         >

@@ -1,0 +1,2426 @@
+import {
+  GLOBAL_ANCHOR_INSTRUMENTS,
+  GLOBAL_INSTRUMENTS,
+  GLOBAL_MARKET_IDS,
+  GLOBAL_MARKET_META,
+  getGlobalMarketSessionStatus,
+  type GlobalInstrumentSpec,
+  type GlobalMarketId,
+} from './global-markets';
+import {
+  getFxToCny,
+  type GlobalFxRates,
+  type GlobalMarketAssetFactor,
+  type GlobalMarketDriverSummary,
+  type GlobalMarketFeedBundle,
+} from './global-paper-types';
+import { readGlobalPaperStore } from './global-paper-trading';
+import { evaluateCrossSectionalAlpha } from './quant-alpha-engine';
+import { registerServerCacheClearer } from './server-cache-registry';
+import { getStrategyPlaybook, type FactorMultiplierSet } from './strategy-playbook';
+
+export interface DailyBar {
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface DatedDailyBar extends DailyBar {
+  date: string;
+  open: number;
+}
+
+interface CachedBundle {
+  expiresAt: number;
+  data: GlobalMarketFeedBundle;
+}
+
+interface CachedKlines {
+  expiresAt: number;
+  bars: DailyBar[];
+  latestPrice?: number;
+  prevClose?: number;
+}
+
+const BUNDLE_TTL_MS = 15_000;
+const KLINE_TTL_MS = 5 * 60_000;
+
+const globalFeedCacheKey = '__globalMarketFeedCache__' as const;
+const globalKlineCacheKey = '__globalMarketKlineCache__' as const;
+const globalLastFxKey = '__globalLastGoodFx__' as const;
+
+function getLastGoodFx(): GlobalFxRates | null {
+  const g = globalThis as unknown as Record<string, GlobalFxRates | undefined>;
+  return g[globalLastFxKey] ?? null;
+}
+
+function setLastGoodFx(fx: GlobalFxRates) {
+  const g = globalThis as unknown as Record<string, GlobalFxRates | undefined>;
+  g[globalLastFxKey] = fx;
+}
+
+function getBundleCache(): CachedBundle | null {
+  const g = globalThis as unknown as Record<string, CachedBundle | undefined>;
+  const c = g[globalFeedCacheKey];
+  if (c && Date.now() < c.expiresAt) return c;
+  return null;
+}
+
+function setBundleCache(data: GlobalMarketFeedBundle) {
+  const g = globalThis as unknown as Record<string, CachedBundle | undefined>;
+  g[globalFeedCacheKey] = { expiresAt: Date.now() + BUNDLE_TTL_MS, data };
+}
+
+function getKlineMap(): Map<string, CachedKlines> {
+  const g = globalThis as unknown as Record<string, Map<string, CachedKlines> | undefined>;
+  if (!g[globalKlineCacheKey]) {
+    g[globalKlineCacheKey] = new Map<string, CachedKlines>();
+  }
+  return g[globalKlineCacheKey]!;
+}
+
+registerServerCacheClearer('global-market-feeds', () => {
+  const g = globalThis as unknown as Record<string, unknown>;
+  delete g[globalFeedCacheKey];
+  delete g['__globalHotYahooCache__'];
+  delete g['__globalOkxDiscoveryCache__'];
+  delete g['__globalPrevDynamicSymbols__'];
+  delete g[prevDynamicSymbolsKey];
+  delete g[globalLastFxKey];
+  const klineMap = g[globalKlineCacheKey];
+  if (klineMap instanceof Map) {
+    klineMap.clear();
+  }
+  const histMap = g['__globalBacktestHistCache__'];
+  if (histMap instanceof Map) {
+    histMap.clear();
+  }
+});
+
+async function fetchYahooBars(
+  symbol: string,
+  forceRefresh = false
+): Promise<{ bars: DailyBar[]; price: number | null; prevClose: number | null }> {
+  const cache = getKlineMap();
+  const cached = cache.get(`yahoo:${symbol}`);
+  if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
+    return {
+      bars: cached.bars,
+      price: cached.latestPrice ?? null,
+      prevClose: cached.prevClose ?? null,
+    };
+  }
+
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+        symbol
+      )}?range=3mo&interval=1d&includePrePost=true`,
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      }
+    );
+    if (!res.ok) {
+      return {
+        bars: cached?.bars ?? [],
+        price: cached?.latestPrice ?? null,
+        prevClose: cached?.prevClose ?? null,
+      };
+    }
+    const json = (await res.json()) as {
+      chart?: {
+        result?: {
+          meta?: {
+            marketState?: string;
+            regularMarketPrice?: number;
+            preMarketPrice?: number;
+            postMarketPrice?: number;
+            previousClose?: number;
+          };
+          indicators?: {
+            quote?: {
+              high?: (number | null)[];
+              low?: (number | null)[];
+              close?: (number | null)[];
+            }[];
+          };
+        }[];
+      };
+    };
+
+    const r = json?.chart?.result?.[0];
+    const q = r?.indicators?.quote?.[0];
+    const highs = q?.high ?? [];
+    const lows = q?.low ?? [];
+    const closes = q?.close ?? [];
+    const bars: DailyBar[] = [];
+
+    for (let i = 0; i < closes.length; i++) {
+      const c = closes[i];
+      if (typeof c !== 'number' || !Number.isFinite(c) || c <= 0) continue;
+      const h = typeof highs[i] === 'number' && Number.isFinite(highs[i]!) ? highs[i]! : c;
+      const l = typeof lows[i] === 'number' && Number.isFinite(lows[i]!) ? lows[i]! : c;
+      bars.push({ high: h, low: l, close: c });
+    }
+
+    const mktState = r?.meta?.marketState ?? '';
+    const extPrice =
+      (mktState === 'PRE' || mktState === 'PREPRE') &&
+      typeof r?.meta?.preMarketPrice === 'number' &&
+      r.meta.preMarketPrice > 0
+        ? r.meta.preMarketPrice
+        : (mktState === 'POST' || mktState === 'POSTPOST') &&
+            typeof r?.meta?.postMarketPrice === 'number' &&
+            r.meta.postMarketPrice > 0
+          ? r.meta.postMarketPrice
+          : null;
+
+    const metaPrice =
+      extPrice ??
+      (typeof r?.meta?.regularMarketPrice === 'number' && r.meta.regularMarketPrice > 0
+        ? r.meta.regularMarketPrice
+        : bars[bars.length - 1]?.close ?? null);
+    const prevClose =
+      extPrice && typeof r?.meta?.regularMarketPrice === 'number' && r.meta.regularMarketPrice > 0
+        ? r.meta.regularMarketPrice
+        : bars.length >= 2
+          ? bars[bars.length - 2].close
+          : typeof r?.meta?.previousClose === 'number'
+            ? r.meta.previousClose
+            : metaPrice;
+
+    if (bars.length > 0) {
+      cache.set(`yahoo:${symbol}`, {
+        expiresAt: Date.now() + KLINE_TTL_MS,
+        bars,
+        latestPrice: metaPrice ?? undefined,
+        prevClose: prevClose ?? undefined,
+      });
+    }
+    return { bars, price: metaPrice, prevClose };
+  } catch {
+    return {
+      bars: cached?.bars ?? [],
+      price: cached?.latestPrice ?? null,
+      prevClose: cached?.prevClose ?? null,
+    };
+  }
+}
+
+/**
+ * Stage-1 high-throughput Yahoo /v8/finance/spark batch loader (20 symbols per HTTP call)
+ * so 200+ global stocks load 3mo daily closes & live prices in ~1s without triggering 429 limits.
+ */
+async function fetchYahooSparkBatch(
+  symbols: string[],
+  forceRefresh = false
+): Promise<Map<string, { bars: DailyBar[]; price: number | null; prevClose: number | null }>> {
+  const cache = getKlineMap();
+  const out = new Map<string, { bars: DailyBar[]; price: number | null; prevClose: number | null }>();
+  const toFetch: string[] = [];
+
+  for (const sym of symbols) {
+    const cached = cache.get(`spark:${sym}`);
+    if (!forceRefresh && cached && Date.now() < cached.expiresAt && cached.bars.length > 0) {
+      out.set(sym, {
+        bars: cached.bars,
+        price: cached.latestPrice ?? null,
+        prevClose: cached.prevClose ?? null,
+      });
+    } else {
+      toFetch.push(sym);
+    }
+  }
+
+  for (let i = 0; i < toFetch.length; i += 80) {
+    const wave = toFetch.slice(i, i + 80);
+    const chunkCalls: Promise<void>[] = [];
+    for (let j = 0; j < wave.length; j += 20) {
+      const chunk = wave.slice(j, j + 20);
+      chunkCalls.push(
+        (async () => {
+          try {
+            const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${encodeURIComponent(
+              chunk.join(',')
+            )}&range=3mo&interval=1d`;
+            const res = await fetch(url, {
+              cache: 'no-store',
+              headers: { 'User-Agent': 'Mozilla/5.0' },
+              signal: AbortSignal.timeout(5000),
+            });
+            if (!res.ok) return;
+            const json = (await res.json()) as Record<
+              string,
+              {
+                previousClose?: number;
+                chartPreviousClose?: number;
+                fulldayPrice?: number;
+                close?: (number | null)[];
+              }
+            >;
+            for (const sym of chunk) {
+              const item = json?.[sym];
+              const rawCloses = item?.close ?? [];
+              const bars: DailyBar[] = [];
+              for (const c of rawCloses) {
+                if (typeof c === 'number' && Number.isFinite(c) && c > 0) {
+                  bars.push({ high: c, low: c, close: c });
+                }
+              }
+              if (bars.length === 0) continue;
+              const price =
+                typeof item?.fulldayPrice === 'number' && item.fulldayPrice > 0
+                  ? item.fulldayPrice
+                  : bars[bars.length - 1].close;
+              const prevClose =
+                typeof item?.previousClose === 'number' && item.previousClose > 0
+                  ? item.previousClose
+                  : bars.length >= 2
+                    ? bars[bars.length - 2].close
+                    : price;
+              const entry = { bars, price, prevClose };
+              out.set(sym, entry);
+              cache.set(`spark:${sym}`, {
+                expiresAt: Date.now() + 180_000,
+                bars,
+                latestPrice: price,
+                prevClose,
+              });
+            }
+          } catch {
+            // fallback to stale spark cache if any
+          }
+        })()
+      );
+    }
+    await Promise.all(chunkCalls);
+  }
+
+  return out;
+}
+
+async function fetchSinaCha50Bars(forceRefresh = false): Promise<DailyBar[]> {
+  const cache = getKlineMap();
+  const cached = cache.get('sina:CHA50CFD');
+  if (!forceRefresh && cached && Date.now() < cached.expiresAt) return cached.bars;
+
+  try {
+    const res = await fetch(
+      'https://stock2.finance.sina.com.cn/futures/api/json.php/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=CHA50CFD',
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://finance.sina.com.cn/' },
+        signal: AbortSignal.timeout(4500),
+      }
+    );
+    if (!res.ok) return cached?.bars ?? [];
+    const arr = (await res.json()) as { high?: string; low?: string; close?: string }[];
+    if (!Array.isArray(arr)) return cached?.bars ?? [];
+    const bars: DailyBar[] = [];
+    for (const row of arr.slice(-80)) {
+      const c = Number(row.close);
+      const h = Number(row.high) || c;
+      const l = Number(row.low) || c;
+      if (Number.isFinite(c) && c > 0) bars.push({ high: h, low: l, close: c });
+    }
+    cache.set('sina:CHA50CFD', { expiresAt: Date.now() + KLINE_TTL_MS, bars });
+    return bars;
+  } catch {
+    return cached?.bars ?? [];
+  }
+}
+
+async function fetchOkxCandles(instId: string, forceRefresh = false): Promise<DailyBar[]> {
+  const cache = getKlineMap();
+  const cached = cache.get(`okx:${instId}`);
+  if (!forceRefresh && cached && Date.now() < cached.expiresAt) return cached.bars;
+
+  try {
+    const url = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(
+      instId
+    )}&bar=1D&limit=75`;
+    let res = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4500),
+    });
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, 450));
+      res = await fetch(url, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4500),
+      });
+    }
+    if (!res.ok) return cached?.bars ?? [];
+    const json = (await res.json()) as { data?: string[][] };
+    const raw = json?.data ?? [];
+    // OKX returns newest first -> reverse to chronological oldest->newest
+    const bars: DailyBar[] = [];
+    for (let i = raw.length - 1; i >= 0; i--) {
+      const row = raw[i];
+      const h = Number(row?.[2]);
+      const l = Number(row?.[3]);
+      const c = Number(row?.[4]);
+      if (Number.isFinite(c) && c > 0) {
+        bars.push({
+          high: Number.isFinite(h) ? h : c,
+          low: Number.isFinite(l) ? l : c,
+          close: c,
+        });
+      }
+    }
+    cache.set(`okx:${instId}`, { expiresAt: Date.now() + KLINE_TTL_MS, bars });
+    return bars;
+  } catch {
+    return cached?.bars ?? [];
+  }
+}
+
+interface SinaLivePacket {
+  fx: GlobalFxRates;
+  usEtfQuotes: Map<string, { price: number; changePct: number }>;
+  hfFutures: Map<string, { price: number; prevClose: number; changePct: number }>;
+  indexQuotes: Map<string, { price: number; changePct: number }>;
+}
+
+async function fetchYahooFxFallback(): Promise<GlobalFxRates | null> {
+  try {
+    const [usdcny, usdjpy, usdkrw, usdtwd] = await Promise.all([
+      fetchYahooBars('USDCNY=X'),
+      fetchYahooBars('JPY=X'),
+      fetchYahooBars('KRW=X'),
+      fetchYahooBars('TWD=X'),
+    ]);
+    if (!usdcny.price || usdcny.price <= 0) return null;
+    const usdCny = Number(usdcny.price.toFixed(4));
+    const jpyRate = usdjpy.price && usdjpy.price > 0 ? usdjpy.price : null;
+    const krwRate = usdkrw.price && usdkrw.price > 0 ? usdkrw.price : null;
+    const twdRate = usdtwd.price && usdtwd.price > 0 ? usdtwd.price : null;
+    return {
+      USD_CNY: usdCny,
+      JPY_CNY: jpyRate ? usdCny / jpyRate : 0,
+      KRW_CNY: krwRate ? usdCny / krwRate : 0,
+      TWD_CNY: twdRate ? usdCny / twdRate : 0,
+      USDT_CNY: usdCny,
+      usdcnhChgPct:
+        usdcny.prevClose && usdcny.prevClose > 0
+          ? Number((((usdcny.price - usdcny.prevClose) / usdcny.prevClose) * 100).toFixed(2))
+          : null,
+      usdjpy: jpyRate,
+      usdjpyChgPct: null,
+      usdkrw: krwRate,
+      usdkrwChgPct: null,
+      usdtwd: twdRate,
+      usdtwdChgPct: null,
+      fxLive: true,
+      updatedAt: new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
+  const prevGood = getLastGoodFx();
+  const unavailableFx: GlobalFxRates = prevGood
+    ? { ...prevGood, fxLive: true, updatedAt: new Date().toISOString() }
+    : {
+        USD_CNY: 0,
+        JPY_CNY: 0,
+        KRW_CNY: 0,
+        TWD_CNY: 0,
+        USDT_CNY: 0,
+        usdcnhChgPct: null,
+        usdjpy: null,
+        usdjpyChgPct: null,
+        usdkrw: null,
+        usdkrwChgPct: null,
+        usdtwd: null,
+        usdtwdChgPct: null,
+        fxLive: false,
+        updatedAt: new Date().toISOString(),
+      };
+
+  const usEtfQuotes = new Map<string, { price: number; changePct: number }>();
+  const hfFutures = new Map<string, { price: number; prevClose: number; changePct: number }>();
+  const indexQuotes = new Map<string, { price: number; changePct: number }>();
+
+  const keys = [
+    'fx_susdcnh',
+    'fx_susdjpy',
+    'fx_susdkrw',
+    'fx_susdtwd',
+    'b_NKY',
+    'b_KOSPI',
+    'gb_spy',
+    'gb_qqq',
+    'gb_dia',
+    'gb_iwm',
+    'gb_soxx',
+    'gb_xlk',
+    'gb_gld',
+    'gb_tlt',
+    'gb_ewj',
+    'gb_dxj',
+    'gb_ewy',
+    'gb_ewt',
+    'hf_CHA50CFD',
+    'hf_NQ',
+    'hf_ES',
+    'hf_GC',
+    'hf_CL',
+    'hf_NG',
+  ];
+
+  try {
+    const res = await fetch(`https://hq.sinajs.cn/list=${keys.join(',')}`, {
+      cache: 'no-store',
+      headers: {
+        'User-Agent': 'Mozilla/5.0',
+        Referer: 'https://finance.sina.com.cn/',
+      },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) {
+      const yahooFx = !prevGood ? await fetchYahooFxFallback() : null;
+      return { fx: yahooFx ?? unavailableFx, usEtfQuotes, hfFutures, indexQuotes };
+    }
+
+    const buf = await res.arrayBuffer();
+    const text = new TextDecoder('gbk').decode(buf);
+    const parseLine = (key: string) => {
+      const m = text.match(new RegExp(`hq_str_${key}="([^"]*)"`));
+      return m ? m[1].split(',') : null;
+    };
+
+    const parseFx = (key: string) => {
+      const arr = parseLine(key);
+      if (!arr || arr.length <= 10) return { price: null, chgPct: null };
+      const price = Number(arr[1]);
+      const prev = Number(arr[5]) || Number(arr[3]);
+      if (Number.isFinite(price) && price > 0) {
+        const chgPct =
+          Number.isFinite(prev) && prev > 0
+            ? Number((((price - prev) / prev) * 100).toFixed(2))
+            : null;
+        return { price, chgPct };
+      }
+      return { price: null, chgPct: null };
+    };
+
+    const usdcnh = parseFx('fx_susdcnh');
+    const usdjpy = parseFx('fx_susdjpy');
+    const usdkrw = parseFx('fx_susdkrw');
+    const usdtwd = parseFx('fx_susdtwd');
+
+    let fx: GlobalFxRates = unavailableFx;
+    if (usdcnh.price) {
+      const usdCny = usdcnh.price;
+      fx = {
+        USD_CNY: usdCny,
+        JPY_CNY: usdjpy.price ? usdCny / usdjpy.price : prevGood?.JPY_CNY ?? 0,
+        KRW_CNY: usdkrw.price ? usdCny / usdkrw.price : prevGood?.KRW_CNY ?? 0,
+        TWD_CNY: usdtwd.price ? usdCny / usdtwd.price : prevGood?.TWD_CNY ?? 0,
+        USDT_CNY: usdCny,
+        usdcnhChgPct: usdcnh.chgPct,
+        usdjpy: usdjpy.price ?? prevGood?.usdjpy ?? null,
+        usdjpyChgPct: usdjpy.chgPct ?? prevGood?.usdjpyChgPct ?? null,
+        usdkrw: usdkrw.price ?? prevGood?.usdkrw ?? null,
+        usdkrwChgPct: usdkrw.chgPct ?? prevGood?.usdkrwChgPct ?? null,
+        usdtwd: usdtwd.price ?? prevGood?.usdtwd ?? null,
+        usdtwdChgPct: usdtwd.chgPct ?? prevGood?.usdtwdChgPct ?? null,
+        fxLive: true,
+        updatedAt: new Date().toISOString(),
+      };
+      setLastGoodFx(fx);
+    } else if (!prevGood) {
+      const yahooFx = await fetchYahooFxFallback();
+      if (yahooFx) {
+        fx = yahooFx;
+        setLastGoodFx(fx);
+      }
+    }
+
+    for (const key of keys.filter((k) => k.startsWith('gb_'))) {
+      const arr = parseLine(key);
+      if (!arr || arr.length < 4) continue;
+      const price = Number(arr[1]);
+      const pct = Number(arr[2]);
+      if (Number.isFinite(price) && price > 0 && Number.isFinite(pct)) {
+        usEtfQuotes.set(key, { price, changePct: Number(pct.toFixed(2)) });
+      }
+    }
+
+    for (const key of keys.filter((k) => k.startsWith('hf_'))) {
+      const arr = parseLine(key);
+      if (!arr || arr.length <= 7) continue;
+      const price = Number(arr[0]);
+      const prevClose = Number(arr[7]);
+      if (Number.isFinite(price) && price > 0 && Number.isFinite(prevClose) && prevClose > 0) {
+        hfFutures.set(key, {
+          price,
+          prevClose,
+          changePct: Number((((price - prevClose) / prevClose) * 100).toFixed(2)),
+        });
+      }
+    }
+
+    for (const [key, sym] of [
+      ['b_NKY', 'N225'],
+      ['b_KOSPI', 'KOSPI'],
+    ] as const) {
+      const arr = parseLine(key);
+      if (!arr || arr.length < 4) continue;
+      const price = Number(arr[1]);
+      const pct = Number(arr[3]);
+      if (Number.isFinite(price) && price > 0 && Number.isFinite(pct)) {
+        indexQuotes.set(sym, { price, changePct: Number(pct.toFixed(2)) });
+      }
+    }
+
+    return { fx, usEtfQuotes, hfFutures, indexQuotes };
+  } catch {
+    const yahooFx = !prevGood ? await fetchYahooFxFallback() : null;
+    return { fx: yahooFx ?? unavailableFx, usEtfQuotes, hfFutures, indexQuotes };
+  }
+}
+
+async function fetchTwseLiveQuotes(): Promise<
+  Map<string, { price: number; prevClose: number; changePct: number }>
+> {
+  const out = new Map<string, { price: number; prevClose: number; changePct: number }>();
+  try {
+    const res = await fetch(
+      'https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw|tse_0050.tw|tse_0056.tw|tse_00878.tw&json=1&delay=0',
+      {
+        cache: 'no-store',
+        headers: {
+          'User-Agent': 'Mozilla/5.0',
+          Referer: 'https://mis.twse.com.tw/stock/index.jsp',
+        },
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    if (!res.ok) return out;
+    const json = (await res.json()) as {
+      msgArray?: { c?: string; z?: string; y?: string; o?: string }[];
+    };
+    for (const row of json?.msgArray ?? []) {
+      const code = String(row.c ?? '').trim();
+      const prev = Number(row.y) || 0;
+      const rawZ = Number(row.z);
+      const price = Number.isFinite(rawZ) && rawZ > 0 ? rawZ : Number(row.o) || prev;
+      if (code && price > 0 && prev > 0) {
+        out.set(`tse_${code}.tw`, {
+          price,
+          prevClose: prev,
+          changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
+        });
+      }
+    }
+  } catch {
+    // ignore transient TWSE errors
+  }
+  return out;
+}
+
+interface OkxTickerInfo {
+  price: number;
+  prev24h: number;
+  changePct: number;
+  volume24hUsd: number;
+}
+
+interface DynamicHotOkxCandidate {
+  instId: string;
+  symbol: string;
+  coinName: string;
+  ticker: OkxTickerInfo;
+}
+
+const hotYahooCacheKey = '__globalHotYahooCache__' as const;
+const okxDiscoveryCacheKey = '__globalOkxDiscoveryCache__' as const;
+const prevDynamicSymbolsKey = '__globalPrevDynamicSymbols_v2__' as const;
+const DISCOVERY_TTL_MS = 90_000;
+
+async function fetchYahooDynamicHotSpecs(
+  anchorSet: Set<string>,
+  forceRefresh = false
+): Promise<{
+  specs: GlobalInstrumentSpec[];
+  rawUsCount: number;
+  rawJpCount: number;
+  rawTwCount: number;
+  rawKrCount: number;
+  rawFutCount: number;
+}> {
+  const g = globalThis as unknown as Record<
+    string,
+    | {
+        expiresAt: number;
+        specs: GlobalInstrumentSpec[];
+        rawUsCount: number;
+        rawJpCount: number;
+        rawTwCount: number;
+        rawKrCount: number;
+        rawFutCount: number;
+      }
+    | undefined
+  >;
+  const cached = g[hotYahooCacheKey];
+  if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
+    return {
+      specs: cached.specs,
+      rawUsCount: cached.rawUsCount,
+      rawJpCount: cached.rawJpCount,
+      rawTwCount: cached.rawTwCount,
+      rawKrCount: cached.rawKrCount,
+      rawFutCount: cached.rawFutCount,
+    };
+  }
+
+  const specs: GlobalInstrumentSpec[] = [];
+  let rawUsCount = 0;
+  let rawJpCount = 0;
+  let rawTwCount = 0;
+  let rawKrCount = 0;
+  let rawFutCount = 0;
+  try {
+    const yf = (scrId: string, count: number) =>
+      fetch(
+        `https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?formatted=false&scrIds=${scrId}&count=${count}`,
+        {
+          cache: 'no-store',
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(4500),
+        }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+
+    const nv = (path: string) =>
+      fetch(`https://m.stock.naver.com/api/stocks/${path}?page=1&pageSize=100`, {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+
+    const tvScan = (mkt: string, body: Record<string, unknown>) =>
+      fetch(`https://scanner.tradingview.com/${mkt}/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(4800),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+
+    const [
+      activesRes,
+      growthRes,
+      gainersRes,
+      losersRes,
+      smallCapRes,
+      valueRes,
+      twTrendRes,
+      twseAllRes,
+      krKospiMv,
+      krKospiUp,
+      krKosdaqMv,
+      krKosdaqUp,
+      jpTvRes,
+      futTvRes,
+    ] = await Promise.all([
+      yf('most_actives', 100),
+      yf('growth_technology_stocks', 100),
+      yf('day_gainers', 80),
+      yf('day_losers', 60),
+      yf('aggressive_small_caps', 80),
+      yf('undervalued_large_caps', 60),
+      fetch('https://query1.finance.yahoo.com/v1/finance/trending/TW?count=40', {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL', {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      nv('marketValue/KOSPI'),
+      nv('up/KOSPI'),
+      nv('marketValue/KOSDAQ'),
+      nv('up/KOSDAQ'),
+      tvScan('japan', {
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'Value.Traded', sortOrder: 'desc' },
+        range: [0, 220],
+      }),
+      tvScan('futures', {
+        filter: [
+          {
+            left: 'exchange',
+            operation: 'in_range',
+            right: ['CME_MINI', 'CBOT_MINI', 'CBOT', 'NYMEX', 'COMEX', 'ICEUS'],
+          },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc'],
+        sort: { sortBy: 'volume', sortOrder: 'desc' },
+        range: [0, 200],
+      }),
+    ]);
+
+    type YahooScreenerQuote = {
+      symbol?: string;
+      shortName?: string;
+      regularMarketPrice?: number;
+      regularMarketChangePercent?: number;
+      regularMarketVolume?: number;
+    };
+    const extractQuotes = (raw: unknown): YahooScreenerQuote[] =>
+      (
+        raw as {
+          finance?: { result?: { quotes?: YahooScreenerQuote[] }[] };
+        } | null
+      )?.finance?.result?.[0]?.quotes ?? [];
+
+    // 1. US Discovery: Dual-Dimension Rank (|Change%| + log10(Volume)) across 6 Yahoo screeners -> Top 115
+    const combinedUs: { q: YahooScreenerQuote; tag: string }[] = [
+      ...extractQuotes(gainersRes).map((q) => ({ q, tag: '美股领涨动能' })),
+      ...extractQuotes(losersRes).map((q) => ({ q, tag: '美股异动空头' })),
+      ...extractQuotes(activesRes).map((q) => ({ q, tag: '美股放量活跃' })),
+      ...extractQuotes(growthRes).map((q) => ({ q, tag: '美股科技成长' })),
+      ...extractQuotes(smallCapRes).map((q) => ({ q, tag: '美股高弹中小盘' })),
+      ...extractQuotes(valueRes).map((q) => ({ q, tag: '美股大盘价值' })),
+    ];
+    rawUsCount = combinedUs.length;
+    const usBestMap = new Map<string, { spec: GlobalInstrumentSpec; score: number }>();
+    for (const { q, tag } of combinedUs) {
+      const sym = String(q.symbol ?? '').trim().toUpperCase();
+      if (!/^[A-Z]{2,5}(-[A-Z])?$/.test(sym) || anchorSet.has(sym)) continue;
+      if (typeof q.regularMarketPrice === 'number' && q.regularMarketPrice < 5) continue;
+      const vol = typeof q.regularMarketVolume === 'number' ? q.regularMarketVolume : 0;
+      if (vol > 0 && vol < 350_000) continue;
+      const absChg = Math.abs(Number(q.regularMarketChangePercent ?? 0));
+      const score = absChg * 1.6 + Math.log10(Math.max(1e5, vol || 500_000)) * 1.2;
+      const prev = usBestMap.get(sym);
+      if (!prev || score > prev.score) {
+        usBestMap.set(sym, {
+          score,
+          spec: {
+            symbol: sym,
+            name: String(q.shortName || sym).slice(0, 14),
+            market: 'US',
+            category: tag,
+            currency: 'USD',
+            source: 'yahoo',
+            sourceSymbol: sym,
+            decimals: 2,
+            maintenanceMarginRate: 0.2,
+            defaultStopPct: 6.0,
+            defaultTrailingPct: 4.0,
+          },
+        });
+      }
+    }
+    specs.push(
+      ...[...usBestMap.values()]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 115)
+        .map((x) => x.spec)
+    );
+
+    // 2. JP Discovery: TradingView Tokyo Stock Exchange Full-Market Dynamic Radar (4,391+ universe) -> Top 115
+    type TvScanRes = {
+      totalCount?: number;
+      data?: { s?: string; d?: (string | number | null)[] }[];
+    } | null;
+    const jpTv = jpTvRes as TvScanRes;
+    const jpRows = jpTv?.data ?? [];
+    rawJpCount = jpTv?.totalCount ?? jpRows.length;
+    const jpScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenJp = new Set<string>();
+    for (const row of jpRows) {
+      const full = String(row.s ?? '');
+      const d = row.d ?? [];
+      const code = String(d[0] ?? full.split(':')[1] ?? '').trim();
+      if (!/^[0-9A-Z]{4}$/.test(code)) continue;
+      const sym = `${code}.T`;
+      if (anchorSet.has(sym) || seenJp.has(sym)) continue;
+      const close = Number(d[2] ?? 0);
+      const chg = Number(d[3] ?? 0);
+      const vol = Number(d[4] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const valTraded = Number(d[6] ?? 0);
+      if (!Number.isFinite(close) || close < 100 || vol < 80_000) continue;
+      seenJp.add(sym);
+      const anomalyScore =
+        Math.abs(chg) * 1.6 +
+        Math.min(4.5, Math.max(0.5, relVol)) * 1.3 +
+        Math.log10(Math.max(1e6, valTraded)) * 1.1;
+      const desc = String(d[1] ?? code).slice(0, 14);
+      jpScored.push({
+        score: anomalyScore,
+        spec: {
+          symbol: sym,
+          name: `${desc} (${code})`.slice(0, 16),
+          market: 'JP',
+          category: Math.abs(chg) >= 2.2 ? '日股强波动异动' : '东证活跃成交',
+          currency: 'JPY',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: 0,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.0,
+          defaultTrailingPct: 4.0,
+        },
+      });
+    }
+    if (jpScored.length === 0) {
+      // Graceful fallback to non-anchor JP catalog if TradingView scanner is temporarily throttled
+      for (const fallbackSpec of GLOBAL_INSTRUMENTS) {
+        if (fallbackSpec.market === 'JP' && !anchorSet.has(fallbackSpec.symbol)) {
+          jpScored.push({ score: 1, spec: fallbackSpec });
+        }
+      }
+      rawJpCount = jpScored.length;
+    }
+    specs.push(
+      ...jpScored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 115)
+        .map((x) => x.spec)
+    );
+
+    // 3. TW Discovery: Merge TWSE Full-Exchange Dual-Dimension (Intraday Move × Turnover) + Yahoo Trending TW -> Top 110
+    type TwseAllRow = {
+      Code?: string;
+      Name?: string;
+      TradeValue?: string;
+      OpeningPrice?: string;
+      ClosingPrice?: string;
+      Change?: string;
+    };
+    const twseRows: TwseAllRow[] = Array.isArray(twseAllRes) ? twseAllRes : [];
+    const twBestMap = new Map<string, { spec: GlobalInstrumentSpec; score: number }>();
+    for (const r of twseRows) {
+      const code = String(r.Code ?? '').trim();
+      if (!/^\d{4}$/.test(code)) continue;
+      const sym = `${code}.TW`;
+      if (anchorSet.has(sym)) continue;
+      const tradeValue = Number(r.TradeValue) || 0;
+      const close = Number(r.ClosingPrice) || 0;
+      const open = Number(r.OpeningPrice) || close;
+      const rawChg = Number(r.Change);
+      if (tradeValue < 40_000_000 || close < 10) continue;
+      const prevApprox = Number.isFinite(rawChg) && close > rawChg ? close - rawChg : open;
+      const chgPct = prevApprox > 0 ? Math.abs(((close - prevApprox) / prevApprox) * 100) : 0;
+      const score = chgPct * 1.6 + Math.log10(Math.max(1e7, tradeValue)) * 1.2;
+      twBestMap.set(sym, {
+        score,
+        spec: {
+          symbol: sym,
+          name: r.Name ? `${String(r.Name).trim().slice(0, 8)} (${code})` : `台股活跃 ${code}`,
+          market: 'TW',
+          category: chgPct >= 2.5 ? '台交所动量异动' : '台交所成交龙头',
+          currency: 'TWD',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: 2,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.0,
+          defaultTrailingPct: 4.2,
+        },
+      });
+    }
+    const twList = extractQuotes(twTrendRes);
+    rawTwCount = Math.max(twList.length, twseRows.length);
+    for (const q of twList) {
+      const sym = String(q.symbol ?? '').trim().toUpperCase();
+      if (!/^\d{4}\.(TW|TWO)$/.test(sym) || anchorSet.has(sym) || twBestMap.has(sym)) continue;
+      const absChg = Math.abs(Number(q.regularMarketChangePercent ?? 1.5));
+      twBestMap.set(sym, {
+        score: absChg * 1.5 + 8,
+        spec: {
+          symbol: sym,
+          name: `台股热 ${sym.split('.')[0]}`,
+          market: 'TW',
+          category: '台股热点雷达',
+          currency: 'TWD',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: 2,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.0,
+          defaultTrailingPct: 4.2,
+        },
+      });
+    }
+    specs.push(
+      ...[...twBestMap.values()]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 110)
+        .map((x) => x.spec)
+    );
+
+    // 4. KR Discovery: Naver Finance KOSPI + KOSDAQ Movers & Liquidity Leaders -> Top 110
+    type NaverStockRow = {
+      itemCode?: string;
+      stockName?: string;
+      sosok?: string;
+      fluctuationsRatio?: string | number;
+      accumulatedTradingValue?: string | number;
+    };
+    const extractNaver = (raw: unknown): NaverStockRow[] =>
+      (raw as { stocks?: NaverStockRow[] } | null)?.stocks ?? [];
+    const naverCombined = [
+      ...extractNaver(krKospiUp).map((s) => ({ s, tag: 'KOSPI强势动量', boost: 2.5 })),
+      ...extractNaver(krKosdaqUp).map((s) => ({ s, tag: 'KOSDAQ高波热点', boost: 2.5 })),
+      ...extractNaver(krKospiMv).map((s) => ({ s, tag: 'KOSPI放量主力', boost: 1.0 })),
+      ...extractNaver(krKosdaqMv).map((s) => ({ s, tag: 'KOSDAQ科斯达克龙头', boost: 1.0 })),
+    ];
+    rawKrCount = naverCombined.length;
+    const krBestMap = new Map<string, { spec: GlobalInstrumentSpec; score: number }>();
+    for (const { s, tag, boost } of naverCombined) {
+      const code = String(s.itemCode ?? '').trim();
+      if (!/^\d{6}$/.test(code)) continue;
+      const suffix = s.sosok === '1' ? 'KQ' : 'KS';
+      const sym = `${code}.${suffix}`;
+      if (anchorSet.has(sym)) continue;
+      const absChg = Math.abs(Number(String(s.fluctuationsRatio ?? '0').replace(/,/g, '')) || 0);
+      const tvNum = Number(String(s.accumulatedTradingValue ?? '0').replace(/,/g, '')) || 0;
+      const score = absChg * 1.5 + boost + Math.log10(Math.max(100, tvNum)) * 1.1;
+      const prev = krBestMap.get(sym);
+      if (!prev || score > prev.score) {
+        krBestMap.set(sym, {
+          score,
+          spec: {
+            symbol: sym,
+            name: String(s.stockName || code).slice(0, 12),
+            market: 'KR',
+            category: tag,
+            currency: 'KRW',
+            source: 'yahoo',
+            sourceSymbol: sym,
+            decimals: 0,
+            maintenanceMarginRate: 0.2,
+            defaultStopPct: 6.0,
+            defaultTrailingPct: 4.2,
+          },
+        });
+      }
+    }
+    specs.push(
+      ...[...krBestMap.values()]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 110)
+        .map((x) => x.spec)
+    );
+
+    // 5. FUT Discovery: TradingView CME/CBOT/NYMEX/COMEX/ICEUS Continuous Contracts + Dynamic Softs/FX Pool
+    const futTv = futTvRes as TvScanRes;
+    const futRows = futTv?.data ?? [];
+    const futBestMap = new Map<string, { spec: GlobalInstrumentSpec; score: number }>();
+    rawFutCount = futTv?.totalCount ?? futRows.length;
+    for (const row of futRows) {
+      const full = String(row.s ?? '');
+      if (!full.endsWith('1!')) continue;
+      const rawName = full.split(':')[1] ?? '';
+      const root = rawName.replace(/1!$/, '');
+      if (!/^[A-Z0-9]{1,5}$/.test(root)) continue;
+      const ySym = `${root}=F`;
+      if (anchorSet.has(ySym)) continue;
+      const d = row.d ?? [];
+      const chg = Number(d[3] ?? 0);
+      const vol = Number(d[4] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const score =
+        Math.abs(chg) * 1.8 +
+        Math.min(4, Math.max(0.5, relVol)) * 1.2 +
+        Math.log10(Math.max(100, vol));
+      const prev = futBestMap.get(ySym);
+      if (!prev || score > prev.score) {
+        futBestMap.set(ySym, {
+          score,
+          spec: {
+            symbol: ySym,
+            name: String(d[1] || `${root} 期货`).slice(0, 16),
+            market: 'FUT',
+            category: Math.abs(chg) >= 1.5 ? '全球期货动量异动' : '活跃主力连续合约',
+            currency: 'USD',
+            source: 'yahoo',
+            sourceSymbol: ySym,
+            decimals: Number(d[2] ?? 0) < 10 ? 3 : 2,
+            maintenanceMarginRate: 0.08,
+            defaultStopPct: 5.5,
+            defaultTrailingPct: 3.8,
+          },
+        });
+      }
+    }
+    // Include verified non-anchor commodities/rates/FX contracts from extended catalog so agriculture/softs/FX rotate cleanly too
+    for (const extFut of GLOBAL_INSTRUMENTS) {
+      if (extFut.market !== 'FUT' || anchorSet.has(extFut.symbol) || futBestMap.has(extFut.symbol)) {
+        continue;
+      }
+      futBestMap.set(extFut.symbol, {
+        score: 2.5,
+        spec: { ...extFut, category: `热点·${extFut.category}` },
+      });
+    }
+    specs.push(
+      ...[...futBestMap.values()]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 75)
+        .map((x) => x.spec)
+    );
+  } catch {
+    // ignore transient screener fetch errors
+  }
+
+  if (specs.length > 0) {
+    g[hotYahooCacheKey] = {
+      expiresAt: Date.now() + DISCOVERY_TTL_MS,
+      specs,
+      rawUsCount,
+      rawJpCount,
+      rawTwCount,
+      rawKrCount,
+      rawFutCount,
+    };
+  }
+  return { specs, rawUsCount, rawJpCount, rawTwCount, rawKrCount, rawFutCount };
+}
+
+async function fetchOkxPerpMarket(
+  instIds: string[],
+  forceRefresh = false
+): Promise<{
+  tickers: Map<string, OkxTickerInfo>;
+  fundingRates: Map<string, number>;
+  hotDiscoveries: DynamicHotOkxCandidate[];
+  totalUsdtSwaps: number;
+}> {
+  const tickers = new Map<string, OkxTickerInfo>();
+  const fundingRates = new Map<string, number>();
+  let hotDiscoveries: DynamicHotOkxCandidate[] = [];
+  let totalUsdtSwaps = instIds.length;
+
+  try {
+    const gOkx = globalThis as unknown as Record<
+      string,
+      | {
+          expiresAt: number;
+          specs: { instId: string; symbol: string; coinName: string }[];
+          totalUsdtSwaps: number;
+        }
+      | undefined
+    >;
+    const cachedDisc = gOkx[okxDiscoveryCacheKey];
+    const useCachedHot = Boolean(!forceRefresh && cachedDisc && Date.now() < cachedDisc.expiresAt);
+    const cachedHotMap = new Map(
+      (cachedDisc?.specs ?? []).map((s) => [s.instId, s])
+    );
+
+    const tickRes = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4500),
+    });
+
+    if (tickRes.ok) {
+      const json = (await tickRes.json()) as {
+        data?: {
+          instId?: string;
+          last?: string;
+          open24h?: string;
+          volCcy24h?: string;
+        }[];
+      };
+      const wanted = new Set(instIds);
+      const hotPool: (DynamicHotOkxCandidate & { score: number })[] = [];
+      const cachedHotCandidates: DynamicHotOkxCandidate[] = [];
+      let usdtCount = 0;
+
+      for (const row of json?.data ?? []) {
+        const id = row.instId ?? '';
+        if (!id.endsWith('-USDT-SWAP')) continue;
+        usdtCount++;
+        const last = Number(row.last);
+        const open24 = Number(row.open24h);
+        const volCcy = Number(row.volCcy24h);
+        if (!Number.isFinite(last) || last <= 0 || !Number.isFinite(open24) || open24 <= 0) continue;
+
+        const chg = Number((((last - open24) / open24) * 100).toFixed(2));
+        const volUsd = Number.isFinite(volCcy) ? Math.round(volCcy * last) : 0;
+        const info: OkxTickerInfo = {
+          price: last,
+          prev24h: open24,
+          changePct: chg,
+          volume24hUsd: volUsd,
+        };
+
+        if (wanted.has(id)) {
+          tickers.set(id, info);
+        }
+        if (useCachedHot) {
+          const cachedItem = cachedHotMap.get(id);
+          if (cachedItem && !wanted.has(id)) {
+            cachedHotCandidates.push({
+              instId: cachedItem.instId,
+              symbol: cachedItem.symbol,
+              coinName: cachedItem.coinName,
+              ticker: info,
+            });
+          }
+        } else if (!wanted.has(id) && volUsd >= 2_000_000) {
+          const baseCoin = id.replace('-USDT-SWAP', '');
+          const momentumScore = Math.abs(chg) * Math.log10(Math.max(10, volUsd));
+          hotPool.push({
+            instId: id,
+            symbol: `${baseCoin}-USDT`,
+            coinName: `${baseCoin} 热点永续`,
+            ticker: info,
+            score: momentumScore,
+          });
+        }
+      }
+      if (usdtCount > 0) totalUsdtSwaps = usdtCount;
+
+      if (useCachedHot) {
+        hotDiscoveries = cachedHotCandidates;
+      } else {
+        hotPool.sort((a, b) => b.score - a.score);
+        hotDiscoveries = hotPool.slice(0, 115).map(({ instId, symbol, coinName, ticker }) => ({
+          instId,
+          symbol,
+          coinName,
+          ticker,
+        }));
+        if (hotDiscoveries.length > 0) {
+          gOkx[okxDiscoveryCacheKey] = {
+            expiresAt: Date.now() + DISCOVERY_TTL_MS,
+            specs: hotDiscoveries.map(({ instId, symbol, coinName }) => ({
+              instId,
+              symbol,
+              coinName,
+            })),
+            totalUsdtSwaps,
+          };
+        }
+      }
+    }
+
+    const allFundingIds = [...instIds, ...hotDiscoveries.slice(0, 40).map((h) => h.instId)];
+    for (let i = 0; i < allFundingIds.length; i += 15) {
+      if (i > 0) await new Promise((r) => setTimeout(r, 180));
+      const chunk = allFundingIds.slice(i, i + 15);
+      const fundResults = await Promise.all(
+        chunk.map((id) =>
+          fetch(`https://www.okx.com/api/v5/public/funding-rate?instId=${encodeURIComponent(id)}`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(4000),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        )
+      );
+      chunk.forEach((id, idx) => {
+        const fJson = fundResults[idx] as { data?: { fundingRate?: string }[] } | null;
+        const fr = Number(fJson?.data?.[0]?.fundingRate);
+        if (Number.isFinite(fr)) {
+          fundingRates.set(id, Number((fr * 100).toFixed(4)));
+        }
+      });
+    }
+  } catch {
+    // ignore transient OKX errors
+  }
+
+  return { tickers, fundingRates, hotDiscoveries, totalUsdtSwaps };
+}
+
+function calcSma(values: number[], window: number): number | null {
+  if (values.length < window) return null;
+  let sum = 0;
+  for (let i = values.length - window; i < values.length; i++) sum += values[i];
+  return Number((sum / window).toFixed(4));
+}
+
+function calcAtr14Pct(bars: DailyBar[], refPrice: number): number | null {
+  if (bars.length < 15 || refPrice <= 0) return null;
+  const start = bars.length - 14;
+  let trSum = 0;
+  for (let i = start; i < bars.length; i++) {
+    const prevC = bars[i - 1].close;
+    const h = bars[i].high;
+    const l = bars[i].low;
+    const tr = Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC));
+    trSum += tr;
+  }
+  const atr = trSum / 14;
+  return Number(((atr / refPrice) * 100).toFixed(2));
+}
+
+function calcRsi14(closes: number[]): number | null {
+  if (closes.length < 15) return null;
+  let gains = 0;
+  let losses = 0;
+  for (let i = closes.length - 14; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff > 0) gains += diff;
+    else losses += Math.abs(diff);
+  }
+  if (gains === 0 && losses === 0) return 50;
+  if (losses === 0) return 100;
+  const rs = gains / losses;
+  return Number((100 - 100 / (1 + rs)).toFixed(1));
+}
+
+export function buildAssetFactor(
+  spec: GlobalInstrumentSpec,
+  params: {
+    price: number;
+    prevClose: number;
+    changePct: number;
+    bars: DailyBar[];
+    fx: GlobalFxRates;
+    volume24hUsd?: number | null;
+    fundingRatePct?: number | null;
+    vixPrice?: number | null;
+    isDynamicHot?: boolean;
+    overrideMultipliers?: FactorMultiplierSet;
+  }
+): GlobalMarketAssetFactor {
+  const fxToCny = getFxToCny(spec.currency, params.fx);
+  const { price, prevClose, changePct, bars } = params;
+  const maxLev = GLOBAL_MARKET_META[spec.market].maxLeverage;
+
+  const closes = bars.map((b) => b.close);
+  if (price > 0 && closes.length > 0 && Math.abs(closes[closes.length - 1] - price) / price > 0.0005) {
+    closes[closes.length - 1] = price;
+  }
+
+  const ma5 = calcSma(closes, 5);
+  const ma20 = calcSma(closes, 20);
+  const ma60 = calcSma(closes, Math.min(60, closes.length >= 45 ? closes.length : 60));
+  const ret5dPct =
+    closes.length >= 6 && closes[closes.length - 6] > 0
+      ? Number((((price - closes[closes.length - 6]) / closes[closes.length - 6]) * 100).toFixed(2))
+      : null;
+  const ret20dPct =
+    closes.length >= 21 && closes[closes.length - 21] > 0
+      ? Number((((price - closes[closes.length - 21]) / closes[closes.length - 21]) * 100).toFixed(2))
+      : null;
+  const atr14Pct = calcAtr14Pct(bars, price);
+  const rsi14 = calcRsi14(closes);
+
+  const dataHealthy =
+    price > 0 &&
+    prevClose > 0 &&
+    bars.length >= 20 &&
+    params.fx.fxLive !== false &&
+    fxToCny > 0;
+
+  let trendRegime: GlobalMarketAssetFactor['trendRegime'] = 'CHOP';
+  if (ma5 !== null && ma20 !== null && ma60 !== null) {
+    if (price > ma5 && ma5 > ma20 && ma20 > ma60) trendRegime = 'STRONG_UP';
+    else if (price > ma20 && (ret20dPct ?? 0) > 0) trendRegime = 'UP';
+    else if (price < ma5 && ma5 < ma20 && ma20 < ma60) trendRegime = 'STRONG_DOWN';
+    else if (price < ma20 && (ret20dPct ?? 0) < 0) trendRegime = 'DOWN';
+  }
+
+  // Multi-factor Quantitative Long / Short Scoring driven by data/strategy-playbook.json
+  const pb = getStrategyPlaybook().active;
+  const gf = pb.globalAsset;
+  const mult = params.overrideMultipliers ?? pb.marketMultipliers[spec.market];
+  const tW = mult?.trendScale ?? 1;
+  const mW = mult?.momentumScale ?? 1;
+  const macW = mult?.macroOrNewsScale ?? 1;
+
+  let longScore = gf.baseScore;
+  let shortScore = gf.baseScore;
+  let trendLong = 0;
+  let trendShort = 0;
+  let momLong = 0;
+  let momShort = 0;
+  let flowLong = 0;
+  let flowShort = 0;
+  let macLong = 0;
+  let macShort = 0;
+
+  if (trendRegime === 'STRONG_UP') {
+    trendLong += gf.strongTrendBonus * tW;
+    trendShort += gf.strongTrendCounterPenalty * tW;
+  } else if (trendRegime === 'UP') {
+    trendLong += gf.mildTrendBonus * tW;
+    trendShort += gf.mildTrendCounterPenalty * tW;
+  } else if (trendRegime === 'STRONG_DOWN') {
+    trendShort += gf.strongTrendBonus * tW;
+    trendLong += gf.strongTrendCounterPenalty * tW;
+  } else if (trendRegime === 'DOWN') {
+    trendShort += gf.mildTrendBonus * tW;
+    trendLong += gf.mildTrendCounterPenalty * tW;
+  } else {
+    // CHOP (均线纠缠震荡期): explicit institutional penalty so tangled charts stay FLAT
+    trendLong += gf.chopPenalty;
+    trendShort += gf.chopPenalty;
+  }
+
+  if (ret5dPct !== null) {
+    if (ret5dPct >= 1.0 && ret5dPct <= 7.5) momLong += gf.ret5dBonus * mW;
+    else if (ret5dPct <= -1.0 && ret5dPct >= -7.5) momShort += gf.ret5dBonus * mW;
+    if (ret5dPct > 11) momLong += gf.ret5dOverextendedPenalty; // overextended chase penalty
+    if (ret5dPct < -11) momShort += gf.ret5dOverextendedPenalty; // panic bounce risk
+  }
+
+  if (ret20dPct !== null) {
+    if (ret20dPct >= 3.0) momLong += gf.ret20dBonus * mW;
+    else if (ret20dPct <= -3.0) momShort += gf.ret20dBonus * mW;
+  }
+
+  // Intraday confirmation vs falling-knife / squeeze penalty
+  if (changePct >= 0.25 && changePct <= 3.2) momLong += gf.intradayConfirmBonus * mW;
+  else if (changePct <= -2.8) momLong += gf.intradayCounterPenalty;
+  if (changePct <= -0.25 && changePct >= -3.2) momShort += gf.intradayConfirmBonus * mW;
+  else if (changePct >= 2.2) momShort += gf.intradayCounterPenalty;
+
+  // Institutional pullback-with-support near rising MA20
+  if (
+    ma20 !== null &&
+    ma60 !== null &&
+    ma20 > ma60 &&
+    price >= ma20 * 0.995 &&
+    price <= ma20 * 1.032
+  ) {
+    trendLong += gf.pullbackSupportBonus * tW;
+  } else if (
+    ma20 !== null &&
+    ma60 !== null &&
+    ma20 < ma60 &&
+    price <= ma20 * 1.005 &&
+    price >= ma20 * 0.968
+  ) {
+    trendShort += gf.pullbackSupportBonus * tW;
+  }
+
+  if (rsi14 !== null) {
+    if (rsi14 >= 50 && rsi14 <= 66) momLong += gf.rsiSweetBonus * mW;
+    else if (rsi14 > 74) momLong += gf.rsiExtremePenalty;
+    if (rsi14 <= 50 && rsi14 >= 34) momShort += gf.rsiSweetBonus * mW;
+    else if (rsi14 < 26) momShort += gf.rsiExtremePenalty;
+  }
+
+  // Crypto Perpetual Funding Rate Crowd Guard
+  if (typeof params.fundingRatePct === 'number') {
+    if (params.fundingRatePct > 0.04) {
+      flowLong += gf.fundingCrowdedLongPenalty * macW; // Retail long leverage too crowded
+      flowShort += gf.fundingCrowdedShortBonus * macW;
+    } else if (params.fundingRatePct < -0.025) {
+      flowShort += gf.fundingCrowdedLongPenalty * macW; // Squeeze risk
+      flowLong += (gf.fundingCrowdedShortBonus + 1) * macW;
+    } else if (params.fundingRatePct >= -0.005 && params.fundingRatePct <= 0.02) {
+      flowLong += 3;
+    }
+  }
+
+  // High VIX dampens equity longs & favors hedges/shorts
+  if (spec.market === 'US' && typeof params.vixPrice === 'number' && spec.symbol !== 'GLD' && spec.symbol !== 'TLT') {
+    if (params.vixPrice >= 26) {
+      macLong += gf.vixHighLongPenalty * macW;
+      macShort += gf.vixHighShortBonus * macW;
+    } else if (params.vixPrice >= 21) {
+      macLong += Math.round(gf.vixHighLongPenalty * 0.5 * macW);
+    }
+  }
+
+  longScore += trendLong + momLong + flowLong + macLong;
+  shortScore += trendShort + momShort + flowShort + macShort;
+
+  longScore = Math.max(0, Math.min(100, Math.round(longScore)));
+  shortScore = Math.max(0, Math.min(100, Math.round(shortScore)));
+
+  let recommendedAction: 'LONG' | 'SHORT' | 'FLAT' = 'FLAT';
+  let signalNote = '均线纠缠震荡，等待明确方向';
+
+  if (!dataHealthy) {
+    recommendedAction = 'FLAT';
+    signalNote = '实时行情或K线样本不足，禁止盲目开仓';
+  } else if (trendRegime === 'CHOP') {
+    recommendedAction = 'FLAT';
+    signalNote = `均线纠缠震荡 (${trendRegime}, RSI ${rsi14 ?? '--'})，按机构纪律空仓不乱摸顶底`;
+  } else if (longScore >= 68 && longScore >= shortScore + 10) {
+    recommendedAction = 'LONG';
+    signalNote = `多头趋势共振 (${trendRegime}, RSI ${rsi14 ?? '--'}, 5D ${ret5dPct !== null ? `${ret5dPct > 0 ? '+' : ''}${ret5dPct}%` : '--'})`;
+  } else if (shortScore >= 68 && shortScore >= longScore + 10) {
+    recommendedAction = 'SHORT';
+    signalNote = `空头趋势共振 (${trendRegime}, RSI ${rsi14 ?? '--'}, 5D ${ret5dPct ?? '--'}%)`;
+  }
+
+  // Institutional Safety-Capped Adaptive Leverage (常态 1.5x~3x 股市 / 2x~5x 期货 / 2x~6x 加密；仅少数 S 级放高档)
+  const vol = atr14Pct ?? 2.5;
+  const edgeScore =
+    recommendedAction === 'LONG' ? longScore : recommendedAction === 'SHORT' ? shortScore : 50;
+  let lev = 1;
+  if (recommendedAction !== 'FLAT') {
+    if (maxLev <= 5) {
+      if (edgeScore >= 82 && vol <= 3.5) lev = 3.5;
+      else if (edgeScore >= 75 && vol <= 4.5) lev = 2.5;
+      else if (edgeScore >= 70) lev = 1.8;
+      else lev = 1.4;
+    } else if (maxLev <= 20) {
+      const volScale = vol <= 1.8 ? 1.0 : vol <= 3.2 ? 0.72 : 0.45;
+      const base =
+        edgeScore >= 82 ? 6 : edgeScore >= 76 ? 4.5 : edgeScore >= 70 ? 3.0 : 2.0;
+      lev = Math.max(1.5, Math.min(6, Math.round(base * volScale * 10) / 10));
+    } else {
+      const volScale = vol <= 4.5 ? 1.0 : vol <= 7.2 ? 0.72 : 0.45;
+      const base =
+        params.isDynamicHot
+          ? 2.5
+          : edgeScore >= 82
+            ? 8
+            : edgeScore >= 76
+              ? 5.5
+              : edgeScore >= 70
+                ? 3.5
+                : 2.0;
+      lev = Math.max(1.5, Math.min(params.isDynamicHot ? 2.5 : 8, Number((base * volScale).toFixed(1))));
+    }
+  }
+
+  const recentPrecision = spec.decimals >= 5 ? 7 : Math.max(2, spec.decimals);
+  const recentCloses = closes
+    .slice(-30)
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .map((v) => Number(v.toFixed(recentPrecision)));
+
+  return {
+    symbol: spec.symbol,
+    name: spec.name,
+    market: spec.market,
+    category: spec.category,
+    currency: spec.currency,
+    price,
+    prevClose,
+    changePct,
+    fxToCny,
+    volume24hUsd: params.volume24hUsd ?? null,
+    fundingRatePct: params.fundingRatePct ?? null,
+    ma5,
+    ma20,
+    ma60,
+    ret5dPct,
+    ret20dPct,
+    atr14Pct,
+    rsi14,
+    trendRegime,
+    longScore,
+    shortScore,
+    recommendedAction,
+    recommendedLeverage: lev,
+    signalNote,
+    klineBars: bars.length,
+    recentCloses,
+    dataHealthy,
+    isDynamicHot: params.isDynamicHot,
+    decimals: spec.decimals,
+    factorBreakdown: {
+      trendScore: Number((recommendedAction === 'SHORT' ? trendShort : trendLong).toFixed(1)),
+      momentumScore: Number((recommendedAction === 'SHORT' ? momShort : momLong).toFixed(1)),
+      flowOrVolScore: Number((recommendedAction === 'SHORT' ? flowShort : flowLong).toFixed(1)),
+      macroOrNewsScore: Number((recommendedAction === 'SHORT' ? macShort : macLong).toFixed(1)),
+      rsi14,
+      atr14Pct,
+      ret5dPct,
+      regimeLabel: trendRegime,
+      scoreTotal: recommendedAction === 'SHORT' ? shortScore : longScore,
+    },
+  };
+}
+
+/**
+ * Fetches live multi-asset real quotes, K-line indicators, FX rates, and macro drivers
+ * across all 6 overseas/derivative markets (US, JP, KR, TW, FUT, CRYPTO).
+ */
+export async function getGlobalMarketFeedBundle(
+  forceRefresh = false
+): Promise<GlobalMarketFeedBundle> {
+  if (!forceRefresh) {
+    const cached = getBundleCache();
+    if (cached) return cached.data;
+  }
+
+  const okxInstIds = GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.source === 'okx_swap').map(
+    (s) => s.sourceSymbol
+  );
+  const baseYahooSpecs = GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.source === 'yahoo');
+  const knownSymbols = new Set(GLOBAL_ANCHOR_INSTRUMENTS.map((s) => s.symbol));
+
+  // Ensure ALL open dynamic-hot positions keep live feeds & candles even if they fall out of Top-5 screeners
+  const heldStore = readGlobalPaperStore();
+  const heldDynamicSpecs: GlobalInstrumentSpec[] = [];
+  const heldDynamicCryptoIds: { instId: string; symbol: string; name: string }[] = [];
+  for (const m of GLOBAL_MARKET_IDS) {
+    for (const pos of heldStore.accounts[m]?.positions ?? []) {
+      if (knownSymbols.has(pos.symbol)) continue;
+      if (m === 'CRYPTO' && pos.symbol.endsWith('-USDT')) {
+        const instId = `${pos.symbol}-SWAP`;
+        if (!okxInstIds.includes(instId) && !heldDynamicCryptoIds.some((d) => d.instId === instId)) {
+          heldDynamicCryptoIds.push({ instId, symbol: pos.symbol, name: pos.name });
+          okxInstIds.push(instId);
+        }
+      } else if (!heldDynamicSpecs.some((s) => s.symbol === pos.symbol)) {
+        heldDynamicSpecs.push({
+          symbol: pos.symbol,
+          name: pos.name,
+          market: m,
+          category: '持仓实时跟踪',
+          currency: pos.currency,
+          source: 'yahoo',
+          sourceSymbol: pos.symbol,
+          decimals: m === 'JP' || m === 'KR' ? 0 : pos.lastPrice < 10 ? 3 : 2,
+          maintenanceMarginRate: m === 'CRYPTO' || m === 'FUT' ? 0.08 : 0.2,
+          defaultStopPct: 6.5,
+          defaultTrailingPct: 4.5,
+        });
+      }
+    }
+  }
+
+  const [
+    sinaPacket,
+    twseQuotes,
+    okxPerps,
+    cha50Bars,
+    vixRes,
+    tnxRes,
+    n225Res,
+    ks11Res,
+    twiiRes,
+    hotYahooMeta,
+  ] = await Promise.all([
+    fetchSinaLivePacket(),
+    fetchTwseLiveQuotes(),
+    fetchOkxPerpMarket(okxInstIds, forceRefresh),
+    fetchSinaCha50Bars(forceRefresh),
+    fetchYahooBars('^VIX', forceRefresh),
+    fetchYahooBars('^TNX', forceRefresh),
+    fetchYahooBars('^N225', forceRefresh),
+    fetchYahooBars('^KS11', forceRefresh),
+    fetchYahooBars('^TWII', forceRefresh),
+    fetchYahooDynamicHotSpecs(knownSymbols, forceRefresh),
+  ]);
+
+  const hotYahooSpecs = hotYahooMeta.specs;
+  const hotYahooSet = new Set(hotYahooSpecs.map((s) => s.symbol));
+  const extraHeldYahooSpecs = heldDynamicSpecs.filter((s) => !hotYahooSet.has(s.symbol));
+  const yahooSpecs = [...baseYahooSpecs, ...hotYahooSpecs, ...extraHeldYahooSpecs];
+
+  // Stage-1 fast batch /v8/finance/spark (20 symbols per HTTP call -> ~1s for 200+ symbols)
+  const sparkMap = await fetchYahooSparkBatch(
+    yahooSpecs.map((s) => s.sourceSymbol),
+    forceRefresh
+  );
+
+  // Stage-2 high-precision /v8/finance/chart (full OHLC for ATR14) on held + core ETF/futures + top 16 movers per market
+  const chartPrioritySet = new Set<string>();
+  for (const s of extraHeldYahooSpecs) chartPrioritySet.add(s.sourceSymbol);
+  const perMarketCount: Record<string, number> = {};
+  const rankedYahoo = [...yahooSpecs].sort((a, b) => {
+    const sa = sparkMap.get(a.sourceSymbol);
+    const sb = sparkMap.get(b.sourceSymbol);
+    const aChg = sa?.price && sa?.prevClose ? Math.abs((sa.price - sa.prevClose) / Math.max(1e-6, sa.prevClose)) : 0;
+    const bChg = sb?.price && sb?.prevClose ? Math.abs((sb.price - sb.prevClose) / Math.max(1e-6, sb.prevClose)) : 0;
+    return bChg - aChg;
+  });
+  for (const spec of yahooSpecs) {
+    if (spec.market === 'FUT' || spec.category === '大盘宽基' || spec.category === '科技成长') {
+      chartPrioritySet.add(spec.sourceSymbol);
+    }
+  }
+  for (const spec of rankedYahoo) {
+    const c = perMarketCount[spec.market] ?? 0;
+    if (c < 16) {
+      chartPrioritySet.add(spec.sourceSymbol);
+      perMarketCount[spec.market] = c + 1;
+    }
+  }
+
+  const chartSpecs = yahooSpecs.filter((s) => chartPrioritySet.has(s.sourceSymbol));
+  const chartMap = new Map<
+    string,
+    { bars: DailyBar[]; price: number | null; prevClose: number | null }
+  >();
+  for (let i = 0; i < chartSpecs.length; i += 20) {
+    const chunk = chartSpecs.slice(i, i + 20);
+    const chunkRes = await Promise.all(
+      chunk.map((spec) => fetchYahooBars(spec.sourceSymbol, forceRefresh))
+    );
+    chunk.forEach((spec, idx) => chartMap.set(spec.symbol, chunkRes[idx]));
+  }
+
+  const allOkxIds = [...okxInstIds, ...okxPerps.hotDiscoveries.map((h) => h.instId)];
+  const okxCandleList: DailyBar[][] = [];
+  for (let i = 0; i < allOkxIds.length; i += 15) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 220));
+    const chunk = allOkxIds.slice(i, i + 15);
+    const chunkRes = await Promise.all(chunk.map((id) => fetchOkxCandles(id, forceRefresh)));
+    okxCandleList.push(...chunkRes);
+  }
+  const okxCandleMap = new Map<string, DailyBar[]>();
+  allOkxIds.forEach((id, i) => okxCandleMap.set(id, okxCandleList[i]));
+
+  const yahooMap = new Map<
+    string,
+    { bars: DailyBar[]; price: number | null; prevClose: number | null }
+  >();
+  for (const spec of yahooSpecs) {
+    const cRes = chartMap.get(spec.symbol);
+    const sRes = sparkMap.get(spec.sourceSymbol);
+    if (cRes && cRes.bars.length >= 20) {
+      yahooMap.set(spec.symbol, cRes);
+    } else if (sRes && sRes.bars.length > 0) {
+      yahooMap.set(spec.symbol, sRes);
+    } else if (cRes) {
+      yahooMap.set(spec.symbol, cRes);
+    }
+  }
+
+  const vixPrice = vixRes.price;
+  const us10yYield = tnxRes.price ? Number(tnxRes.price.toFixed(2)) : null;
+
+  const assetsByMarket = {} as Record<GlobalMarketId, GlobalMarketAssetFactor[]>;
+  for (const m of GLOBAL_MARKET_IDS) assetsByMarket[m] = [];
+
+  const dynamicHotOkxSet = new Set(okxPerps.hotDiscoveries.map((h) => h.instId));
+  const extraHeldCryptoSpecs: GlobalInstrumentSpec[] = heldDynamicCryptoIds
+    .filter((h) => !dynamicHotOkxSet.has(h.instId))
+    .map((h) => ({
+      symbol: h.symbol,
+      name: h.name,
+      market: 'CRYPTO',
+      category: '持仓实时跟踪',
+      currency: 'USDT',
+      source: 'okx_swap',
+      sourceSymbol: h.instId,
+      decimals: 3,
+      maintenanceMarginRate: 0.08,
+      defaultStopPct: 8.0,
+      defaultTrailingPct: 5.5,
+    }));
+
+  const extraHeldCryptoSet = new Set(extraHeldCryptoSpecs.map((s) => s.symbol));
+  const extraHeldYahooSet = new Set(extraHeldYahooSpecs.map((s) => s.symbol));
+
+  for (const spec of [...GLOBAL_ANCHOR_INSTRUMENTS, ...hotYahooSpecs, ...extraHeldYahooSpecs, ...extraHeldCryptoSpecs]) {
+    if (spec.source === 'okx_swap') {
+      const tick = okxPerps.tickers.get(spec.sourceSymbol);
+      const bars = okxCandleMap.get(spec.sourceSymbol) ?? [];
+      const fr = okxPerps.fundingRates.get(spec.sourceSymbol) ?? null;
+      const price = tick?.price ?? bars[bars.length - 1]?.close ?? 0;
+      const prevClose = tick?.prev24h ?? bars[bars.length - 2]?.close ?? price;
+      const changePct =
+        tick?.changePct ??
+        (prevClose > 0 ? Number((((price - prevClose) / prevClose) * 100).toFixed(2)) : 0);
+
+      assetsByMarket[spec.market].push(
+        buildAssetFactor(spec, {
+          price,
+          prevClose,
+          changePct,
+          bars,
+          fx: sinaPacket.fx,
+          volume24hUsd: tick?.volume24hUsd ?? null,
+          fundingRatePct: fr,
+          vixPrice,
+          isDynamicHot: extraHeldCryptoSet.has(spec.symbol),
+        })
+      );
+      continue;
+    }
+
+    if (spec.source === 'sina_fut') {
+      const hf = spec.sinaQuoteKey ? sinaPacket.hfFutures.get(spec.sinaQuoteKey) : undefined;
+      const price = hf?.price ?? cha50Bars[cha50Bars.length - 1]?.close ?? 0;
+      const prevClose = hf?.prevClose ?? cha50Bars[cha50Bars.length - 2]?.close ?? price;
+      const changePct =
+        hf?.changePct ??
+        (prevClose > 0 ? Number((((price - prevClose) / prevClose) * 100).toFixed(2)) : 0);
+      assetsByMarket[spec.market].push(
+        buildAssetFactor(spec, {
+          price,
+          prevClose,
+          changePct,
+          bars: cha50Bars,
+          fx: sinaPacket.fx,
+          vixPrice,
+        })
+      );
+      continue;
+    }
+
+    // Yahoo-backed ETF / Global Futures (plus Sina / TWSE ultra-fresh spot override when available)
+    const y = yahooMap.get(spec.symbol);
+    const bars = y?.bars ?? [];
+    const twLive = spec.twseExCh ? twseQuotes.get(spec.twseExCh) : undefined;
+    const sinaUsLive = spec.sinaQuoteKey ? sinaPacket.usEtfQuotes.get(spec.sinaQuoteKey) : undefined;
+    const sinaHfLive = spec.sinaQuoteKey ? sinaPacket.hfFutures.get(spec.sinaQuoteKey) : undefined;
+
+    let price = y?.price ?? bars[bars.length - 1]?.close ?? 0;
+    let prevClose = y?.prevClose ?? bars[bars.length - 2]?.close ?? price;
+    let changePct =
+      prevClose > 0 && price > 0
+        ? Number((((price - prevClose) / prevClose) * 100).toFixed(2))
+        : 0;
+
+    if (twLive) {
+      price = twLive.price;
+      prevClose = twLive.prevClose;
+      changePct = twLive.changePct;
+    } else if (sinaHfLive) {
+      price = sinaHfLive.price;
+      prevClose = sinaHfLive.prevClose;
+      changePct = sinaHfLive.changePct;
+    } else if (sinaUsLive) {
+      price = sinaUsLive.price;
+      changePct = sinaUsLive.changePct;
+      if (prevClose <= 0 && price > 0 && changePct > -99.9) {
+        prevClose = price / (1 + changePct / 100);
+      }
+    }
+
+    const built = buildAssetFactor(spec, {
+      price,
+      prevClose,
+      changePct,
+      bars,
+      fx: sinaPacket.fx,
+      vixPrice,
+      isDynamicHot: hotYahooSet.has(spec.symbol) || extraHeldYahooSet.has(spec.symbol),
+    });
+    // Only admit dynamically screened equities when verified live quotes + 20d+ K-line history exist
+    if (hotYahooSet.has(spec.symbol) && !built.dataHealthy) continue;
+    assetsByMarket[spec.market].push(built);
+  }
+
+  // Inject verified OKX 562-pool dynamic hot discoveries into CRYPTO
+  for (const hot of okxPerps.hotDiscoveries) {
+    const bars = okxCandleMap.get(hot.instId) ?? [];
+    const fr = okxPerps.fundingRates.get(hot.instId) ?? null;
+    const decimals =
+      hot.ticker.price < 0.001 ? 7 : hot.ticker.price < 0.1 ? 5 : hot.ticker.price < 10 ? 3 : 2;
+    const dynamicSpec: GlobalInstrumentSpec = {
+      symbol: hot.symbol,
+      name: hot.coinName,
+      market: 'CRYPTO',
+      category: '全网24H异动',
+      currency: 'USDT',
+      source: 'okx_swap',
+      sourceSymbol: hot.instId,
+      decimals,
+      maintenanceMarginRate: 0.08,
+      defaultStopPct: 8.0,
+      defaultTrailingPct: 5.5,
+    };
+    const built = buildAssetFactor(dynamicSpec, {
+      price: hot.ticker.price,
+      prevClose: hot.ticker.prev24h,
+      changePct: hot.ticker.changePct,
+      bars,
+      fx: sinaPacket.fx,
+      volume24hUsd: hot.ticker.volume24hUsd,
+      fundingRatePct: fr,
+      vixPrice,
+      isDynamicHot: true,
+    });
+    if (built.dataHealthy) {
+      assetsByMarket.CRYPTO.push(built);
+    }
+  }
+
+  // Build Tailored Macro Drivers per Market
+  const spy = assetsByMarket.US.find((a) => a.symbol === 'SPY');
+  const qqq = assetsByMarket.US.find((a) => a.symbol === 'QQQ');
+  const n225Sina = sinaPacket.indexQuotes.get('N225');
+  const kospiSina = sinaPacket.indexQuotes.get('KOSPI');
+  const twiiTwse = twseQuotes.get('tse_t00.tw');
+
+  const n225Price = n225Sina?.price ?? n225Res.price ?? null;
+  const n225Chg =
+    n225Sina?.changePct ??
+    (n225Res.price && n225Res.prevClose
+      ? Number((((n225Res.price - n225Res.prevClose) / n225Res.prevClose) * 100).toFixed(2))
+      : null);
+
+  const kospiPrice = kospiSina?.price ?? ks11Res.price ?? null;
+  const kospiChg =
+    kospiSina?.changePct ??
+    (ks11Res.price && ks11Res.prevClose
+      ? Number((((ks11Res.price - ks11Res.prevClose) / ks11Res.prevClose) * 100).toFixed(2))
+      : null);
+
+  const twiiPrice = twiiTwse?.price ?? twiiRes.price ?? null;
+  const twiiChg =
+    twiiTwse?.changePct ??
+    (twiiRes.price && twiiRes.prevClose
+      ? Number((((twiiRes.price - twiiRes.prevClose) / twiiRes.prevClose) * 100).toFixed(2))
+      : null);
+
+  type DynTurnoverSnap = { symSet: Set<string>; addedCount: number };
+  const gPrev = globalThis as unknown as Record<
+    string,
+    Partial<Record<GlobalMarketId, DynTurnoverSnap>> | undefined
+  >;
+  const prevDynMap = gPrev[prevDynamicSymbolsKey] ?? {};
+
+  // Cross-sectional MAD/Z-Score + Rank ICIR Alpha Enrichment + Pre-Trade TCA per market
+  for (const m of GLOBAL_MARKET_IDS) {
+    const feeBps = Math.round(GLOBAL_MARKET_META[m].feeRate * 20_000);
+    const alphaMap = evaluateCrossSectionalAlpha({
+      items: assetsByMarket[m]
+        .filter((a) => a.dataHealthy && (a.recentCloses?.length ?? 0) >= 12)
+        .map((a) => ({
+          symbol: a.symbol,
+          closes: a.recentCloses ?? [],
+          changePct: a.changePct,
+          atr14Pct: a.atr14Pct,
+          flowSignal:
+            typeof a.fundingRatePct === 'number'
+              ? -a.fundingRatePct * 100
+              : a.changePct * 0.4,
+          sector: a.category,
+          feeBps,
+          carryBps: m === 'CRYPTO' ? 4 : m === 'FUT' ? 1 : 3,
+        })),
+    });
+
+    for (const a of assetsByMarket[m]) {
+      const rep = alphaMap.get(a.symbol);
+      if (!rep) continue;
+      a.alphaReport = rep;
+      const zAdj = Math.max(-12, Math.min(12, Math.round(rep.compositeZ * 6.5)));
+      a.longScore = Math.max(0, Math.min(100, a.longScore + zAdj));
+      a.shortScore = Math.max(0, Math.min(100, a.shortScore - zAdj));
+      if (!rep.passesTCA && a.recommendedAction !== 'FLAT') {
+        a.signalNote = `${a.signalNote} · TCA净Alpha(${rep.netAlphaBps}bps)偏薄`;
+      }
+    }
+
+    assetsByMarket[m].sort((a, b) => {
+      if (a.dataHealthy !== b.dataHealthy) return a.dataHealthy ? -1 : 1;
+      const aRank = Math.max(a.longScore, a.shortScore) + (a.isDynamicHot ? 6 : 0) + Math.abs(a.changePct) * 0.8;
+      const bRank = Math.max(b.longScore, b.shortScore) + (b.isDynamicHot ? 6 : 0) + Math.abs(b.changePct) * 0.8;
+      return bRank - aRank;
+    });
+  }
+
+  const calcBias = (chg: number | null, vix?: number | null): GlobalMarketDriverSummary['macroBias'] => {
+    if (typeof vix === 'number' && vix >= 25) return 'RISK_OFF';
+    if (chg !== null && chg >= 0.4) return 'RISK_ON';
+    if (chg !== null && chg <= -1.0) return 'RISK_OFF';
+    return 'NEUTRAL';
+  };
+
+  const now = new Date();
+  const nextPrevDynMap: Partial<Record<GlobalMarketId, DynTurnoverSnap>> = { ...prevDynMap };
+  const makeSummary = (
+    market: GlobalMarketId,
+    opts: Omit<
+      GlobalMarketDriverSummary,
+      'market' | 'sessionOpen' | 'sessionLabel' | 'healthyCount' | 'totalCount' | 'anchorCount' | 'dynamicCount' | 'dynamicAddedCount' | 'dynamicTurnoverPct'
+    >
+  ): GlobalMarketDriverSummary => {
+    const session = getGlobalMarketSessionStatus(market, now);
+    const list = assetsByMarket[market];
+    const dynSyms = list.filter((a) => a.isDynamicHot).map((a) => a.symbol);
+    const curSet = new Set(dynSyms);
+    const rawPrev = prevDynMap[market] as DynTurnoverSnap | Set<string> | undefined;
+    const prevSymSet =
+      rawPrev instanceof Set
+        ? rawPrev
+        : rawPrev && rawPrev.symSet instanceof Set
+          ? rawPrev.symSet
+          : null;
+    const setChanged =
+      !prevSymSet ||
+      prevSymSet.size !== curSet.size ||
+      dynSyms.some((s) => !prevSymSet.has(s));
+
+    let addedCount =
+      rawPrev && !(rawPrev instanceof Set) && typeof rawPrev.addedCount === 'number'
+        ? rawPrev.addedCount
+        : dynSyms.length;
+    if (setChanged) {
+      addedCount =
+        prevSymSet && prevSymSet.size > 0
+          ? dynSyms.filter((s) => !prevSymSet.has(s)).length
+          : dynSyms.length;
+      if (dynSyms.length > 0) {
+        nextPrevDynMap[market] = { symSet: curSet, addedCount };
+      }
+    }
+    const turnoverPct =
+      dynSyms.length > 0 ? Number(((addedCount / dynSyms.length) * 100).toFixed(1)) : 0;
+    return {
+      market,
+      sessionOpen: session.open,
+      sessionLabel: session.label,
+      healthyCount: list.filter((a) => a.dataHealthy).length,
+      totalCount: list.length,
+      anchorCount: list.length - dynSyms.length,
+      dynamicCount: dynSyms.length,
+      dynamicAddedCount: addedCount,
+      dynamicTurnoverPct: turnoverPct,
+      ...opts,
+    };
+  };
+  gPrev[prevDynamicSymbolsKey] = nextPrevDynMap;
+
+  const nqFut = assetsByMarket.FUT.find((a) => a.symbol === 'NQ=F');
+  const gcFut = assetsByMarket.FUT.find((a) => a.symbol === 'GC=F');
+  const btcPerp = assetsByMarket.CRYPTO.find((a) => a.symbol === 'BTC-USDT');
+  const cryptoFunds = assetsByMarket.CRYPTO
+    .map((c) => c.fundingRatePct)
+    .filter((x): x is number => typeof x === 'number');
+  const avgCryptoFunding =
+    cryptoFunds.length > 0
+      ? Number((cryptoFunds.reduce((a, b) => a + b, 0) / cryptoFunds.length).toFixed(4))
+      : null;
+
+  const drivers: Record<GlobalMarketId, GlobalMarketDriverSummary> = {
+    US: makeSummary('US', {
+      indexName: '纳指100 / 标普500',
+      indexPrice: qqq?.price ?? spy?.price ?? null,
+      indexChangePct: qqq?.changePct ?? spy?.changePct ?? null,
+      macroLine: `VIX ${vixPrice?.toFixed(2) ?? '--'} · 10Y美债 ${us10yYield ?? '--'}% · 科技半导体动量领航`,
+      macroBias: calcBias(qqq?.changePct ?? null, vixPrice),
+      vixPrice,
+      us10yYield,
+      avgFundingRatePct: null,
+      fxPairLabel: 'USD/CNH',
+      fxPrice: sinaPacket.fx.USD_CNY,
+      fxChangePct: sinaPacket.fx.usdcnhChgPct,
+      rawScreenedCount:
+        hotYahooMeta.rawUsCount +
+        GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.market === 'US').length,
+    }),
+    JP: makeSummary('JP', {
+      indexName: '日经225 N225',
+      indexPrice: n225Price,
+      indexChangePct: n225Chg,
+      macroLine: `日元汇率 USD/JPY ${sinaPacket.fx.usdjpy?.toFixed(2) ?? '--'} · 东证4300+全池动态扫雷`,
+      macroBias: calcBias(n225Chg, vixPrice),
+      vixPrice,
+      us10yYield: null,
+      avgFundingRatePct: null,
+      fxPairLabel: 'USD/JPY',
+      fxPrice: sinaPacket.fx.usdjpy,
+      fxChangePct: sinaPacket.fx.usdjpyChgPct,
+      rawScreenedCount:
+        hotYahooMeta.rawJpCount +
+        GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.market === 'JP').length,
+    }),
+    KR: makeSummary('KR', {
+      indexName: '韩国 KOSPI',
+      indexPrice: kospiPrice,
+      indexChangePct: kospiChg,
+      macroLine: `韩元 USD/KRW ${sinaPacket.fx.usdkrw?.toFixed(1) ?? '--'} · KOSPI/KOSDAQ 动量异动动态捕捉`,
+      macroBias: calcBias(kospiChg, vixPrice),
+      vixPrice,
+      us10yYield: null,
+      avgFundingRatePct: null,
+      fxPairLabel: 'USD/KRW',
+      fxPrice: sinaPacket.fx.usdkrw,
+      fxChangePct: sinaPacket.fx.usdkrwChgPct,
+      rawScreenedCount:
+        hotYahooMeta.rawKrCount +
+        GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.market === 'KR').length,
+    }),
+    TW: makeSummary('TW', {
+      indexName: '台湾加权 TWII',
+      indexPrice: twiiPrice,
+      indexChangePct: twiiChg,
+      macroLine: `新台币 USD/TWD ${sinaPacket.fx.usdtwd?.toFixed(2) ?? '--'} · 台交所全量成交×动量双维换血`,
+      macroBias: calcBias(twiiChg, vixPrice),
+      vixPrice,
+      us10yYield: null,
+      avgFundingRatePct: null,
+      fxPairLabel: 'USD/TWD',
+      fxPrice: sinaPacket.fx.usdtwd,
+      fxChangePct: sinaPacket.fx.usdtwdChgPct,
+      rawScreenedCount:
+        hotYahooMeta.rawTwCount +
+        GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.market === 'TW').length,
+    }),
+    FUT: makeSummary('FUT', {
+      indexName: '纳指期货 / COMEX金',
+      indexPrice: nqFut?.price ?? gcFut?.price ?? null,
+      indexChangePct: nqFut?.changePct ?? null,
+      macroLine: `股指期货(${nqFut ? `${nqFut.changePct > 0 ? '+' : ''}${nqFut.changePct}%` : '--'}) vs 黄金(${gcFut ? `${gcFut.changePct > 0 ? '+' : ''}${gcFut.changePct}%` : '--'}) CME/COMEX 全合约动态轮动`,
+      macroBias: calcBias(nqFut?.changePct ?? null, vixPrice),
+      vixPrice,
+      us10yYield,
+      avgFundingRatePct: null,
+      fxPairLabel: 'USD/CNH',
+      fxPrice: sinaPacket.fx.USD_CNY,
+      fxChangePct: sinaPacket.fx.usdcnhChgPct,
+      rawScreenedCount:
+        hotYahooMeta.rawFutCount +
+        GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.market === 'FUT').length,
+    }),
+    CRYPTO: makeSummary('CRYPTO', {
+      indexName: 'BTC 永续合约',
+      indexPrice: btcPerp?.price ?? null,
+      indexChangePct: btcPerp?.changePct ?? null,
+      macroLine: `全网均值资金费率 ${avgCryptoFunding !== null ? `${avgCryptoFunding > 0 ? '+' : ''}${avgCryptoFunding}%` : '--'} · 24H多空情绪监控`,
+      macroBias: calcBias(btcPerp?.changePct ?? null, null),
+      vixPrice: null,
+      us10yYield: null,
+      avgFundingRatePct: avgCryptoFunding,
+      fxPairLabel: 'USDT/CNY',
+      fxPrice: sinaPacket.fx.USDT_CNY,
+      fxChangePct: sinaPacket.fx.usdcnhChgPct,
+      rawScreenedCount: okxPerps.totalUsdtSwaps,
+    }),
+  };
+
+  const bundle: GlobalMarketFeedBundle = {
+    generatedAt: new Date().toISOString(),
+    fx: sinaPacket.fx,
+    drivers,
+    assets: assetsByMarket,
+  };
+  if (GLOBAL_MARKET_IDS.some((m) => assetsByMarket[m].some((a) => a.dataHealthy))) {
+    setBundleCache(bundle);
+  }
+  return bundle;
+}
+
+const histSeriesCacheKey = '__globalBacktestHistCache__' as const;
+
+function getHistSeriesCache(): Map<string, { expiresAt: number; bars: DatedDailyBar[] }> {
+  const g = globalThis as unknown as Record<
+    string,
+    Map<string, { expiresAt: number; bars: DatedDailyBar[] }> | undefined
+  >;
+  if (!g[histSeriesCacheKey]) {
+    g[histSeriesCacheKey] = new Map();
+  }
+  return g[histSeriesCacheKey]!;
+}
+
+async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
+  const cache = getHistSeriesCache();
+  const cached = cache.get(`y:${symbol}`);
+  if (cached && Date.now() < cached.expiresAt && cached.bars.length > 0) {
+    return cached.bars;
+  }
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+        symbol
+      )}?range=2y&interval=1d`,
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return cached?.bars ?? [];
+    const json = (await res.json()) as {
+      chart?: {
+        result?: {
+          timestamp?: number[];
+          indicators?: {
+            quote?: {
+              open?: (number | null)[];
+              high?: (number | null)[];
+              low?: (number | null)[];
+              close?: (number | null)[];
+            }[];
+          };
+        }[];
+      };
+    };
+    const r = json?.chart?.result?.[0];
+    const tsList = r?.timestamp ?? [];
+    const q = r?.indicators?.quote?.[0];
+    const opens = q?.open ?? [];
+    const highs = q?.high ?? [];
+    const lows = q?.low ?? [];
+    const closes = q?.close ?? [];
+    const out: DatedDailyBar[] = [];
+    for (let i = 0; i < closes.length; i++) {
+      const ts = tsList[i];
+      const c = closes[i];
+      if (!ts || typeof c !== 'number' || !Number.isFinite(c) || c <= 0) continue;
+      const d = new Date(ts * 1000).toISOString().slice(0, 10);
+      const o =
+        typeof opens[i] === 'number' && Number.isFinite(opens[i]!) && opens[i]! > 0
+          ? opens[i]!
+          : c;
+      const h =
+        typeof highs[i] === 'number' && Number.isFinite(highs[i]!) && highs[i]! > 0
+          ? highs[i]!
+          : Math.max(o, c);
+      const l =
+        typeof lows[i] === 'number' && Number.isFinite(lows[i]!) && lows[i]! > 0
+          ? lows[i]!
+          : Math.min(o, c);
+      out.push({ date: d, open: o, high: h, low: l, close: c });
+    }
+    if (out.length > 0) {
+      cache.set(`y:${symbol}`, { expiresAt: Date.now() + 10 * 60_000, bars: out });
+    }
+    return out;
+  } catch {
+    return cached?.bars ?? [];
+  }
+}
+
+async function fetchOkxDatedBars(instId: string): Promise<DatedDailyBar[]> {
+  const cache = getHistSeriesCache();
+  const cached = cache.get(`okx:${instId}`);
+  if (cached && Date.now() < cached.expiresAt && cached.bars.length > 0) {
+    return cached.bars;
+  }
+  try {
+    const res = await fetch(
+      `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(
+        instId
+      )}&bar=1D&limit=300`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return cached?.bars ?? [];
+    const json = (await res.json()) as { data?: string[][] };
+    const raw = json?.data ?? [];
+    const out: DatedDailyBar[] = [];
+    for (let i = raw.length - 1; i >= 0; i--) {
+      const row = raw[i];
+      const ms = Number(row?.[0]);
+      const o = Number(row?.[1]);
+      const h = Number(row?.[2]);
+      const l = Number(row?.[3]);
+      const c = Number(row?.[4]);
+      if (Number.isFinite(ms) && Number.isFinite(c) && c > 0) {
+        out.push({
+          date: new Date(ms).toISOString().slice(0, 10),
+          open: Number.isFinite(o) && o > 0 ? o : c,
+          high: Number.isFinite(h) && h > 0 ? h : c,
+          low: Number.isFinite(l) && l > 0 ? l : c,
+          close: c,
+        });
+      }
+    }
+    if (out.length > 0) {
+      cache.set(`okx:${instId}`, { expiresAt: Date.now() + 10 * 60_000, bars: out });
+    }
+    return out;
+  } catch {
+    return cached?.bars ?? [];
+  }
+}
+
+async function fetchSinaCha50DatedBars(): Promise<DatedDailyBar[]> {
+  const cache = getHistSeriesCache();
+  const cached = cache.get('sina:CHA50CFD');
+  if (cached && Date.now() < cached.expiresAt && cached.bars.length > 0) {
+    return cached.bars;
+  }
+  try {
+    const res = await fetch(
+      'https://stock2.finance.sina.com.cn/futures/api/json.php/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=CHA50CFD',
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://finance.sina.com.cn/' },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return cached?.bars ?? [];
+    const arr = (await res.json()) as {
+      date?: string;
+      open?: string;
+      high?: string;
+      low?: string;
+      close?: string;
+    }[];
+    if (!Array.isArray(arr)) return cached?.bars ?? [];
+    const out: DatedDailyBar[] = [];
+    for (const row of arr.slice(-320)) {
+      const c = Number(row.close);
+      const o = Number(row.open) || c;
+      const h = Number(row.high) || Math.max(o, c);
+      const l = Number(row.low) || Math.min(o, c);
+      const d = String(row.date ?? '').slice(0, 10);
+      if (d && Number.isFinite(c) && c > 0) {
+        out.push({ date: d, open: o, high: h, low: l, close: c });
+      }
+    }
+    if (out.length > 0) {
+      cache.set('sina:CHA50CFD', { expiresAt: Date.now() + 10 * 60_000, bars: out });
+    }
+    return out;
+  } catch {
+    return cached?.bars ?? [];
+  }
+}
+
+export async function fetchGlobalMarketHistoricalBars(market: GlobalMarketId): Promise<{
+  fx: GlobalFxRates;
+  specs: GlobalInstrumentSpec[];
+  seriesBySymbol: Map<string, DatedDailyBar[]>;
+  benchmarkBars: DatedDailyBar[];
+  benchmarkLabel: string;
+}> {
+  const specs = GLOBAL_INSTRUMENTS.filter((s) => s.market === market).slice(0, 36);
+  const benchSymbol =
+    market === 'US'
+      ? '^GSPC'
+      : market === 'JP'
+        ? '^N225'
+        : market === 'KR'
+          ? '^KS11'
+          : market === 'TW'
+            ? '^TWII'
+            : market === 'FUT'
+              ? 'GC=F'
+              : 'BTC-USDT-SWAP';
+  const benchmarkLabel =
+    market === 'US'
+      ? '标普500 (^GSPC)'
+      : market === 'JP'
+        ? '日经225 (^N225)'
+        : market === 'KR'
+          ? '韩国 KOSPI (^KS11)'
+          : market === 'TW'
+            ? '台湾加权 (^TWII)'
+            : market === 'FUT'
+              ? 'COMEX 黄金 (GC=F)'
+              : 'BTC 永续合约';
+
+  const [sinaPacket, benchmarkBars] = await Promise.all([
+    fetchSinaLivePacket(),
+    market === 'CRYPTO' ? fetchOkxDatedBars(benchSymbol) : fetchYahooDatedBars(benchSymbol),
+  ]);
+
+  const specSeries: DatedDailyBar[][] = [];
+  for (let i = 0; i < specs.length; i += 16) {
+    const chunk = specs.slice(i, i + 16);
+    const chunkRes = await Promise.all(
+      chunk.map((spec) =>
+        spec.source === 'okx_swap'
+          ? fetchOkxDatedBars(spec.sourceSymbol)
+          : spec.source === 'sina_fut'
+            ? fetchSinaCha50DatedBars()
+            : fetchYahooDatedBars(spec.sourceSymbol)
+      )
+    );
+    specSeries.push(...chunkRes);
+  }
+
+  const seriesBySymbol = new Map<string, DatedDailyBar[]>();
+  specs.forEach((s, i) => {
+    if (specSeries[i].length > 0) {
+      seriesBySymbol.set(s.symbol, specSeries[i]);
+    }
+  });
+
+  return {
+    fx: sinaPacket.fx,
+    specs,
+    seriesBySymbol,
+    benchmarkBars,
+    benchmarkLabel,
+  };
+}
+
+/**
+ * Fetches dated daily OHLC bars for any single global symbol (used for THS B/S chart overlay
+ * and cleared-position post-exit tracking).
+ */
+export async function fetchSymbolHistoryForChart(
+  market: GlobalMarketId,
+  symbol: string
+): Promise<DatedDailyBar[]> {
+  if (symbol === 'CHA50') {
+    return fetchSinaCha50DatedBars();
+  }
+  if (market === 'CRYPTO') {
+    const instId = symbol.endsWith('-SWAP') ? symbol : `${symbol}-SWAP`;
+    return fetchOkxDatedBars(instId);
+  }
+  return fetchYahooDatedBars(symbol);
+}
+
+/**
+ * Fetches real latest spot prices for arbitrary global symbols (including exited/cleared tickers
+ * that are no longer in active positions).
+ */
+export async function fetchClearedSymbolsLivePricesGlobal(
+  market: GlobalMarketId,
+  symbols: string[],
+  forceRefresh = false
+): Promise<Map<string, number>> {
+  const prices = new Map<string, number>();
+  if (symbols.length === 0) return prices;
+
+  const cachedBundle = forceRefresh ? null : getBundleCache();
+  const missing: string[] = [];
+  for (const sym of symbols) {
+    const match = cachedBundle?.data.assets[market]?.find((a) => a.symbol === sym);
+    if (match && match.price > 0) {
+      prices.set(sym, match.price);
+    } else {
+      missing.push(sym);
+    }
+  }
+  if (missing.length === 0) return prices;
+
+  if (market === 'CRYPTO') {
+    try {
+      const res = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4500),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { data?: { instId?: string; last?: string }[] };
+        const wanted = new Map(
+          missing.map((s) => [s.endsWith('-SWAP') ? s : `${s}-SWAP`, s])
+        );
+        for (const row of json?.data ?? []) {
+          const sym = row.instId ? wanted.get(row.instId) : undefined;
+          const p = Number(row.last);
+          if (sym && Number.isFinite(p) && p > 0) prices.set(sym, p);
+        }
+      }
+    } catch {
+      // ignore transient errors
+    }
+    return prices;
+  }
+
+  const yahooSyms = missing.filter((s) => s !== 'CHA50');
+  if (yahooSyms.length > 0) {
+    const spark = await fetchYahooSparkBatch(yahooSyms, forceRefresh);
+    for (const sym of yahooSyms) {
+      const p = spark.get(sym)?.price;
+      if (typeof p === 'number' && p > 0) prices.set(sym, p);
+    }
+  }
+  if (missing.includes('CHA50')) {
+    const pkt = await fetchSinaLivePacket();
+    const cha = pkt.hfFutures.get('hf_CHA50CFD')?.price;
+    if (typeof cha === 'number' && cha > 0) prices.set('CHA50', cha);
+  }
+  return prices;
+}

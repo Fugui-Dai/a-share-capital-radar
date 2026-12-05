@@ -102,12 +102,16 @@ async function fetchDatacenterPage<T>(
   )}&sortColumns=${sortColumns}&sortTypes=${sortTypes}&pageNumber=${pageNumber}&pageSize=${pageSize}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(url, { cache: 'no-store' });
+      const res = await fetch(url, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
       if (res.ok) {
         return (await res.json()) as EastmoneyDatacenterRes<T>;
       }
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
     } catch {
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
     }
   }
   throw new Error(`东财数据中心请求失败 (${reportName} p${pageNumber})`);
@@ -478,7 +482,9 @@ export async function POST(req: NextRequest) {
       new Date().toISOString(),
       false
     );
-    writeHoldingsCache(summary);
+    if (records.length > 0) {
+      writeHoldingsCache(summary);
+    }
 
     return NextResponse.json(summary);
   } catch (err) {

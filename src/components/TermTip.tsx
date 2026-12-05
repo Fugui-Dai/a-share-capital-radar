@@ -44,7 +44,7 @@ export default function TermTip({
       const el = triggerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const cardW = 264;
+      const cardW = 280;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const placeAbove = vh - rect.bottom < 140 && rect.top > 150;

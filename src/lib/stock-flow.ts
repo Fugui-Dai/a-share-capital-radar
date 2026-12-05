@@ -59,7 +59,7 @@ export function tsCodeToPrefixSymbol(tsCode: string): string | null {
 }
 
 export function tsCodeToEmSecid(tsCode: string): string | null {
-  const m = tsCode.match(/^(\d{6})\.(SH|SZ)$/i);
+  const m = tsCode.match(/^(\d{6})\.(SH|SZ|BJ)$/i);
   if (!m) return null;
   const mktNum = m[2].toUpperCase() === 'SH' ? '1' : '0';
   return `${mktNum}.${m[1]}`;
@@ -83,6 +83,7 @@ export async function fetchBatchStockQuotes(
       const res = await fetch(`https://qt.gtimg.cn/q=${q}`, {
         cache: 'no-store',
         headers: { Referer: 'https://gu.qq.com/' },
+        signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) continue;
       const buf = await res.arrayBuffer();
@@ -222,6 +223,7 @@ export async function fetchStockDailyMainFlow(
     const res = await fetch(url, {
       cache: 'no-store',
       headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
     const json = (await res.json()) as { data?: { klines?: string[] } };

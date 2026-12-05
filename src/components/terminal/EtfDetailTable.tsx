@@ -56,15 +56,15 @@ export default function EtfDetailTable({
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+    <div className="space-y-2">
+      <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+        <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
           {TIER_OPTIONS.map((tier) => (
             <button
               key={tier.value}
               type="button"
               onClick={() => onTierFilterChange(tier.value)}
-              className={`cursor-pointer rounded px-3 py-1.5 text-xs font-semibold transition ${
+              className={`shrink-0 cursor-pointer whitespace-nowrap rounded px-2.5 py-1 text-xs font-semibold transition ${
                 tierFilter === tier.value
                   ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                   : 'bd-inset border text-slate-300 hover:text-white'
@@ -75,8 +75,8 @@ export default function EtfDetailTable({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+        <div className="flex shrink-0 flex-nowrap items-center gap-3 whitespace-nowrap">
+          <label className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-slate-300">
             <input
               type="checkbox"
               checked={onlyAlerts}
@@ -86,29 +86,29 @@ export default function EtfDetailTable({
             <span>仅看放量异动标的</span>
           </label>
 
-          <div className="bd-inset hidden rounded-lg border p-0.5 text-xs md:inline-flex">
+          <div className="bd-inset hidden shrink-0 flex-nowrap whitespace-nowrap rounded-lg border p-0.5 text-xs md:inline-flex">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 font-semibold transition ${
                 viewMode === 'grid'
                   ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <LayoutGrid className="h-3 w-3" />
+              <LayoutGrid className="h-3 w-3 shrink-0" />
               <span>方阵</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 font-semibold transition ${
                 viewMode === 'table'
                   ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Table2 className="h-3 w-3" />
+              <Table2 className="h-3 w-3 shrink-0" />
               <span>表格</span>
             </button>
           </div>
@@ -204,7 +204,9 @@ export default function EtfDetailTable({
                         {shareSnap?.qtrNetSubYiShares !== null &&
                         shareSnap?.qtrNetSubYiShares !== undefined
                           ? `季${shareSnap.qtrNetSubYiShares >= 0 ? '+' : ''}${shareSnap.qtrNetSubYiShares}亿份`
-                          : '深市季报'}
+                          : item.market === 'sz'
+                            ? '深市季报'
+                            : '--'}
                       </span>
                     )}
                   </div>
@@ -234,9 +236,9 @@ export default function EtfDetailTable({
         )}
       </div>
 
-      {/* Desktop 4x3 Pulse Tile Matrix (md+ when viewMode === 'grid') */}
+      {/* Desktop 6x2 Compact Pulse Matrix (md+ when viewMode === 'grid') */}
       {viewMode === 'grid' ? (
-        <div className="hidden gap-2.5 md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="hidden gap-2 md:grid md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {items.map((item) => {
             const isUp = item.changePct > 0;
             const isDown = item.changePct < 0;
@@ -256,7 +258,7 @@ export default function EtfDetailTable({
               <div
                 key={`tile-${item.code}`}
                 onClick={() => onSelectEtf(item.code)}
-                className={`group cursor-pointer rounded-xl border p-3 tabular-nums transition ${
+                className={`group flex cursor-pointer flex-col justify-between rounded-xl border p-2.5 tabular-nums transition ${
                   isSelected
                     ? 'border-cyan-400/75 bg-[#151d2e] ring-1 ring-cyan-400/35'
                     : item.signalLevel === 'ALERT'
@@ -266,31 +268,29 @@ export default function EtfDetailTable({
                         : 'border-white/[0.08] bg-[#101520] hover:border-indigo-400/45 hover:bg-[#141b29]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-1.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[13.5px] font-bold text-white group-hover:text-cyan-200">
-                        {item.name}
-                      </span>
+                    <div className="truncate text-[13px] font-bold text-white group-hover:text-cyan-200">
+                      {item.name}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-slate-400">
+                    <div className="mt-0.5 flex items-center gap-1 truncate font-mono text-xs text-slate-400">
                       <span>{item.code}</span>
                       <span>·</span>
-                      <span className="text-slate-300">{item.indexName}</span>
+                      <span className="truncate text-slate-300">{item.indexName}</span>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded border border-white/[0.08] bg-[#0b0f17] px-1.5 py-0.5 text-xs font-medium text-slate-300">
+                  <span className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-400">
                     {item.tier}
                   </span>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <div>
-                    <div className={`font-mono text-lg font-bold leading-none ${pctColor}`}>
+                <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                  <div className="min-w-0">
+                    <div className={`font-mono text-base font-bold leading-none ${pctColor}`}>
                       {item.price.toFixed(3)}
                     </div>
                     <span
-                      className={`mt-1 inline-block rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
+                      className={`mt-1 inline-block rounded px-1 py-0.5 font-mono text-xs font-bold leading-none ${
                         isUp
                           ? 'bg-red-500/15 text-red-300'
                           : isDown
@@ -303,7 +303,7 @@ export default function EtfDetailTable({
                     </span>
                   </div>
 
-                  <div className="shrink-0">
+                  <div className="w-[82px] shrink-0 overflow-hidden [&>svg]:h-7 [&>svg]:w-full">
                     <EtfSparkline
                       points={item.sparkline}
                       prevClose={item.prevClose}
@@ -313,16 +313,16 @@ export default function EtfDetailTable({
                   </div>
                 </div>
 
-                {/* 5-Segment Volume Ratio Blocks */}
-                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#0b0f17] px-2 py-1.5">
-                  <span className="text-xs text-slate-400">量比</span>
-                  <div className="flex flex-1 items-center gap-1">
+                {/* Inline 5-Segment Volume Ratio Bar (flat, no nested box) */}
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <span className="shrink-0 text-xs text-slate-400">量比</span>
+                  <div className="flex flex-1 items-center gap-0.5">
                     {[1, 2, 3, 4, 5].map((idx) => {
                       const active = idx <= litBlocks;
                       return (
                         <span
                           key={idx}
-                          className={`h-2 flex-1 rounded-[2px] transition-colors ${
+                          className={`h-1.5 flex-1 rounded-[2px] transition-colors ${
                             active
                               ? item.signalLevel === 'ALERT'
                                 ? 'bg-red-500'
@@ -336,7 +336,7 @@ export default function EtfDetailTable({
                     })}
                   </div>
                   <span
-                    className={`font-mono text-xs font-bold ${
+                    className={`shrink-0 font-mono text-xs font-bold ${
                       item.signalLevel === 'ALERT'
                         ? 'text-red-400'
                         : item.signalLevel === 'WATCH'
@@ -348,16 +348,16 @@ export default function EtfDetailTable({
                   </span>
                 </div>
 
-                {/* 3-Cell Micro KPI Strip */}
-                <div className="mt-2 grid grid-cols-3 gap-1.5 text-xs">
-                  <div className="rounded-md border border-white/[0.05] bg-[#0c111a] px-1.5 py-1">
-                    <div className="text-[11px] text-slate-400">成交/20均</div>
+                {/* Flat 3-Cell Micro Telemetry Row (border divider instead of nested cages) */}
+                <div className="mt-1.5 grid grid-cols-3 gap-1 border-t border-white/[0.06] pt-1.5 text-xs">
+                  <div className="min-w-0">
+                    <div className="text-xs text-slate-400">成交/20均</div>
                     <div className="truncate font-mono font-semibold text-slate-200">
                       {formatCompactYi(item.turnoverYuan)}/{formatCompactYi(item.avg20dTurnoverYuan)}
                     </div>
                   </div>
-                  <div className="rounded-md border border-white/[0.05] bg-[#0c111a] px-1.5 py-1">
-                    <div className="text-[11px] text-slate-400">机构占比</div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-slate-400">机构占比</div>
                     <div className="font-mono font-semibold text-blue-300">
                       {shareSnap?.instRatioPct !== null &&
                       shareSnap?.instRatioPct !== undefined
@@ -365,8 +365,8 @@ export default function EtfDetailTable({
                         : '--'}
                     </div>
                   </div>
-                  <div className="rounded-md border border-white/[0.05] bg-[#0c111a] px-1.5 py-1">
-                    <div className="text-[11px] text-slate-400">日净流/份额</div>
+                  <div className="min-w-0">
+                    <div className="text-xs text-slate-400">日净流</div>
                     <div className="truncate font-mono font-semibold">
                       {shareSnap &&
                       shareSnap.sharePeriodType === 'daily' &&
@@ -387,16 +387,18 @@ export default function EtfDetailTable({
                           {shareSnap?.qtrNetSubYiShares !== null &&
                           shareSnap?.qtrNetSubYiShares !== undefined
                             ? `季${shareSnap.qtrNetSubYiShares >= 0 ? '+' : ''}${shareSnap.qtrNetSubYiShares}亿`
-                            : '深市季报'}
+                            : item.market === 'sz'
+                              ? '深市季报'
+                              : '--'}
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                <div className="mt-1 flex items-center justify-between gap-1 text-xs">
                   {item.signalLevel === 'ALERT' ? (
-                    <span className="inline-flex items-center gap-1 font-medium text-red-300">
+                    <span className="inline-flex min-w-0 items-center gap-1 font-medium text-red-300">
                       <AlertTriangle className="h-3 w-3 shrink-0" />
                       <span className="truncate">{item.signalReason}</span>
                     </span>
@@ -414,13 +416,13 @@ export default function EtfDetailTable({
             );
           })}
           {items.length === 0 && (
-            <div className="col-span-full rounded-xl border border-white/[0.08] bg-[#101520] px-4 py-10 text-center text-xs text-slate-300">
+            <div className="col-span-full rounded-xl border border-white/[0.08] bg-[#101520] px-4 py-8 text-center text-xs text-slate-300">
               {etfLoading ? '正在拉取实时 ETF 行情...' : '当前筛选条件下暂无数据'}
             </div>
           )}
         </div>
       ) : (
-      <div className="bd-inset hidden max-h-[380px] overflow-auto rounded-xl border md:block">
+      <div className="bd-inset hidden h-[320px] overflow-auto rounded-xl border md:block">
         <table className="w-full min-w-[1060px] text-left text-[13px]">
           <thead className="sticky top-0 z-10 border-b border-slate-800 bg-[#0b0f17]/95 text-slate-200 backdrop-blur">
             <tr>
@@ -535,7 +537,9 @@ export default function EtfDetailTable({
                         <div className="text-xs text-slate-300">
                           {shareSnap.qtrNetSubYiShares !== null
                             ? `季${shareSnap.qtrNetSubYiShares >= 0 ? '+' : ''}${shareSnap.qtrNetSubYiShares}亿份`
-                            : '深市季报'}
+                            : item.market === 'sz'
+                              ? '深市季报'
+                              : '--'}
                         </div>
                       )
                     ) : (

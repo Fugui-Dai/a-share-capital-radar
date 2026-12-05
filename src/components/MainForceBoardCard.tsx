@@ -52,7 +52,13 @@ function MainForceColumn({
 
       <div className="h-[370px] overflow-y-auto pr-1 text-[12.5px] xl:h-auto xl:min-h-0 xl:flex-1">
         {rows.length > 0 ? (
-          <div className={compact ? 'grid grid-cols-1 gap-1.5 2xl:grid-cols-2' : 'grid grid-cols-1 gap-1.5 sm:grid-cols-2'}>
+          <div
+            className={`${
+              compact
+                ? 'grid grid-cols-1 gap-1.5 2xl:grid-cols-2'
+                : 'grid grid-cols-1 gap-1.5 sm:grid-cols-2'
+            } ${rows.length <= 6 ? 'min-h-full auto-rows-fr' : ''}`}
+          >
           {rows.map((row, idx) => {
             const absYi = Math.abs(row.mainNetYi);
             const barPct = Math.max(4, Math.min(100, (absYi / maxAbsYi) * 100));
@@ -85,7 +91,7 @@ function MainForceColumn({
                 <div className="relative flex items-center justify-between gap-1.5">
                   <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
                     <span
-                      className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold ${
+                      className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded font-mono text-xs font-bold ${
                         idx < 3
                           ? isBuy
                             ? 'bg-red-500/30 text-red-100'
@@ -136,7 +142,7 @@ function MainForceColumn({
                     <span className="font-mono text-slate-400">{row.code}</span>
                     {divergenceTag ? (
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                        className={`rounded px-1.5 py-0.5 text-xs font-semibold leading-none ${
                           !isBuy
                             ? 'bg-amber-500/20 text-amber-200'
                             : 'bg-rose-500/20 text-rose-200'
@@ -156,7 +162,7 @@ function MainForceColumn({
                   </div>
 
                   <span className="shrink-0 font-mono font-medium text-slate-200">
-                    ¥{row.price.toFixed(2)}
+                    {Number.isFinite(row.price) ? `¥${row.price.toFixed(2)}` : '--'}
                   </span>
                 </div>
               </div>
@@ -232,29 +238,29 @@ export default function MainForceBoardCard({
         )}
 
         <div
-          className={`flex flex-wrap items-center justify-between gap-1.5 text-xs tabular-nums ${
+          className={`flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-xs tabular-nums ${
             compact ? 'w-full' : ''
           }`}
         >
-          <div className="bd-inset inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-xs">
-            <span className="font-semibold text-red-300">
+          <div className="bd-inset inline-flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1 font-mono text-xs">
+            <span className="shrink-0 font-semibold text-red-300">
               买 +{summary.buySum.toFixed(0)}亿
             </span>
             <span className="text-slate-500">|</span>
-            <span className="font-semibold text-emerald-300">
+            <span className="shrink-0 font-semibold text-emerald-300">
               卖 {summary.sellSum.toFixed(0)}亿
             </span>
             {!compact && summary.distCount > 0 && (
               <span
                 title="涨幅≥2%但主力净流出超1.5亿，疑似冲高派发诱多"
-                className="rounded bg-amber-500/20 px-1.5 py-0.5 font-sans font-semibold text-amber-200"
+                className="shrink-0 whitespace-nowrap rounded bg-amber-500/20 px-1.5 py-0.5 font-sans font-semibold text-amber-200"
               >
                 拉高派发 {summary.distCount}只
               </span>
             )}
           </div>
 
-          <div className="bd-inset inline-flex rounded-lg border p-0.5 text-xs">
+          <div className="bd-inset inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border p-0.5 text-xs">
             {(
               (compact
                 ? [
@@ -271,7 +277,7 @@ export default function MainForceBoardCard({
                 key={opt.id}
                 type="button"
                 onClick={() => setMode(opt.id)}
-                className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
+                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold transition ${
                   mode === opt.id
                     ? 'bg-cyan-500/25 text-cyan-100 ring-1 ring-cyan-400/50'
                     : 'text-slate-300 hover:text-white'

@@ -1,21 +1,24 @@
-# A股资金雷达 · 国家队与主力博弈暨牛熊周期预判终端 (`a-share-capital-radar`)
+# A股资金雷达 · 华尔街 7 市场机构级量化终端 (`a-share-capital-radar`)
 
-面向 A 股实盘博弈分析与趋势预判的桌面级单页监控终端（Next.js 16 + React 19 + TypeScript + Tailwind CSS v4）。围绕**「国家队（汪汪队）托底与撤退」「机构聪明钱 / 量化高频资金 / 游资 / 散户诱多背离」「牛熊周期定位与成数仓位建议」「板块与个股多周期资金手法」**四大核心问题打造，搭配全站 `?` 交互式术语浮窗，把复杂的盘口与份额数据翻译成人人能一眼看懂的实盘结论。
+面向 **华尔街 7 大市场（A 股 / 美股 / 日股 / 韩股 / 台股 / 全球期货 / 虚拟币永续）统一量化模拟操盘** 与 **A 股深度资金博弈追踪（国家队 / 龙虎榜游资基因 / 主力暗盘）** 的一体化桌面级机构终端（**Obsidian Pro v2**）。
 
-> **客观口径声明**：本终端所有周期定性、诱多/筑底指数、仓位成数建议与次日推演剧本，均基于公开交易所份额、两市实时资金流与离岸宏观报价按既定量化规则推导，**仅作看盘分析与风控辅助，不构成任何投资收益承诺或买卖指令**。
+基于 **Next.js 16.4.6 + React 19 + TypeScript + Tailwind CSS v4 + TradingView `lightweight-charts` v5** 构建，**无需配置任何付费 API Key，克隆即用**。
+
+> **合规与真实数据声明**
+> 1. **100% 真实实时行情与严禁造假**：所有股价、五档盘口、逐笔成交、多周期 K 线、48 行业资金流、龙虎榜席位、ETF 真实份额与永续资金费率均直连公开财经/交易所接口；无实时样本时直接显示 `--` 或诚实空态，**严禁伪造报价、模拟兜底数字或虚假预测曲线**。
+> 2. **纯本地模拟账本**：所有模拟交易、持仓与复盘流水均以原子锁持久化在本地 `data/` 目录（已加入 `.gitignore`），**不连接任何真实券商或真实资金账户，不构成任何投资建议**。
 
 ---
 
-## 看盘实战速查：这个终端能帮你判断什么？
+## 核心亮点（对标 Bloomberg / Binance Pro / 国内 QMT 终端）
 
-| 你想搞清楚的问题 | 终端里的观测武器 | 核心判断逻辑（大白话） |
-| --- | --- | --- |
-| **现在是牛市、震荡还是阴跌熊市？该买几成仓？** | **顶部指挥舱 `CapitalSignalBar`** + **`quant-advisor` 引擎** | 综合沪深 300 近 20/40 日回撤、MA20 偏离、二八分化剪刀差、**20日年化波动率/5日动量Z值（半凯利风险平价上限）**与 **12 项全球跨市场四象限**，给出五段周期定性并映射为 **0~10 成仓位**与操作口诀。 |
-| **是真上涨，还是机构/量化「诱多/诱空」诱骗散户？** | **主力攻防能量卡** + **四维资金流** + **情绪池封板率** | ① **诱多派发 (`bull_trap`)**：指数或个股翻红，但超大单与主力大卖、散户小单追高且封板转弱；② **诱空洗盘 (`bear_trap`)**：盘面绿盘且散户恐慌割肉，但超大单或宽基ETF逆势暗中吸筹；③ **恐慌抄底窗 (`bottom_window`)**：冰点超跌且汪汪队大额托底。 |
-| **量化资金是不是在高频收割、电风扇轮动？** | **结论条量化脉搏** + **异动/炸板率** + **详析弹窗第④触发器** | 交易所不单独披露“量化专有席位”，引擎 `evaluateQuantAlgoActivity` 实时统计盘中急拉/跳水异动比率、涨停炸板数 (`zbCount`)、5日主线高切低回吐及二八剪刀差，量化分 ≥58 即亮起**「量化高频收割警报」**。 |
-| **国家队（汪汪队）今天是在护盘买入，还是逢高减仓？** | **国家队攻防卡** + **Stage 1 轨迹对比图** | 盘中用 12 只核心宽基 ETF 5 分钟脉冲对比主力实时 1 分钟净流；收盘与历史周期用**上交所真实净申购额**标注 `★ 逆势护盘` 或连续撤退预警；底部可查看 `1Y/2Y/5Y/10Y` 国家队总持仓水位曲线。 |
-| **聪明资金和游资正在偷买哪个板块、哪只股票？** | **Stage 2 48 行业雷达 & 五周期手法** + **三榜共振中心** | 一键切换 `资金雷达 / 面积热力图 / 5日轮动 / 五周期手法（日→120日）`，拆解板块是在阶梯吸筹还是脉冲诱多；右侧并列实时 **`主力买卖 / 龙虎榜 / 连板天梯`**，结合季报十大流通股东交叉定位机构重仓底仓。 |
-| **明天怎么走？具体该干嘛、别干嘛？** | **「看详析 & 剧本」弹窗** + **个股深研弹窗** | 展开 **`华尔街首席宏观备忘录`**（12资产四象限 × 波动率/半凯利 100% 配置桶：`红利压舱 / 弹性主线 / 油金对冲 / 现金防波堤`）、`Do / Don't` 行动清单、4 大微观解读、**4 路异常触发器**与次日多空剧本。 |
+| 模块 | 核心能力 |
+| :--- | :--- |
+| **1. 量化交易台 (`trade`，默认首屏)** | **7 市场统一四栏专业执行舱**：左栏带火花线与星标置顶的全市场扫盘标的池；中栏 F10 估值摘要 + **TradingView v5 多周期 K 线**（保持用户手动缩放视野 + `B/S/T+/T-` 锚点 + 实时挂单预览线 + 快捷键 `B` 买/`S` 卖/`F` 大视野/`Esc` 重置）；中右栏 **`分屏 \| 盘口 \| 逐笔`** 实时五档 DOM 盘口（GPU `scaleX` 深度条脉动 + 点选价位直填限价 + 一键 `T卖/T买`）；右栏 **`市价 / 限价 / 止盈损 (Bracket) / 追踪 (Trailing Stop) / TWAP`** 五模下单票，内置 **ATR 智能填价**、**实时 R:R 盈亏比条**、**A 股 T+1 可卖/锁仓条** 与 **海外强平安全缓冲条**。 |
+| **华尔街稳健风控 & 手工/AI 持仓隔离** | 机构安全杠杆上限（美/日/韩/台股票 `≤ 3.0x`、期货 `≤ 4.0x`、加密主力 `≤ 5.0x`、高波动自动压降 `≤ 2.0x`）+ `1.8×~2.5× ATR` 自适应止损 + `1.5R` 阶梯保本与追踪止盈防卖飞；持仓严格标记 `owner: 'AI' \| 'MANUAL'`，**手工开仓默认受保护，AI 严禁对其自动止损、止盈或减仓**，支持一键 `[转人工]` / `[交AI]` 与在线调整 SL/TP/追踪回撤。 |
+| **2. 资金雷达 (`radar`)** | **48 行业 SVG Sankey 流光主航道 + Finviz 风格全市场面积热力图**、**国家队季报底仓 + 12 只宽基 ETF 实时脉冲**、**龙虎榜席位基因穿透**（机构净买 / 一线游资 / 量化高频 / 拉萨散户席位自动定性）、**三路共振池**、**华尔街首席宏观展望**、**暗盘潜伏 60 日爆发基因雷达**。 |
+| **3. 策略实验室 (`strategy`)** | **A 股 + 海外 6 市场全覆盖的 12 因子行业中性化 Alpha 截面诊断**（MAD 去极值 + 行业中性 Z-Score + 滚动 Rank ICIR + Pre-Trade TCA 门控 + 相关性防同源 `ρ ≤ 0.72` + 单行业敞口 `≤ 35%`）+ 90/180/250 日无未来函数回测 + **Walk-Forward 样本内外验证** + 水下回撤曲线 + **N×N 持仓相关性矩阵** + **VectorBT 风格 2D 参数高原扫描**（详见 [docs/STRATEGY_FACTORS.md](./docs/STRATEGY_FACTORS.md)）。 |
+| **4. OMS 账单与回合复盘 (`blotter`)** | 默认 **回合复盘（Round-Trip）** + 逐笔流水双视图：自动配对开平仓回合，展示 **R 倍数分布直方图**、**策略簇胜率/盈亏因子/期望矩阵**、**MFE/MAE 抓肉效率**、佣金与滑点磨损；**点击任意历史回合弹出带 B/S 标注与入离场逻辑的交互式 K 线复盘弹窗**，支持 CSV 导出、盈亏日历与 VaR 风险审计。 |
 
 ---
 
@@ -23,140 +26,113 @@
 
 ```mermaid
 flowchart TD
-    Top["顶部指挥与风向层<br/>全局搜股 GlobalStockSearch · 6大指数/12项全球外盘 HeaderIndicesStrip · 自选栏 WatchlistBar"] --> Deck["实战决策指挥舱 CapitalSignalBar<br/>主力攻防(买vs卖) · 国家队攻防(买vs卖) · 动态成数仓位(半凯利+10格能量仪) · 全球四象限 & 详析剧本弹窗"]
-    Deck --> S1["Stage 1：趋势对照与情报流<br/>左: 国家队vs主力多周期轨迹 & 查区间 (CapitalTrajectoryCard)<br/>右: 3合1实时情报 (IpoSpotlightCard: 异动/电报/打新)"]
-    S1 --> S2["Stage 2：聪明钱赛道与短线情绪<br/>左: 48行业粒子流/热力图/5日轮动/5周期手法 (SectorParticleFlowCard + CapitalTraceCenter)<br/>右: 3合1榜单 (主力买卖 / 龙虎榜 / 连板天梯)"]
-    S2 --> S3["Stage 3：ETF脉冲与季报底仓档案<br/>12只核心宽基ETF监控表 & 抽屉 (EtfDetailTable / EtfDetailDrawer)<br/>行业增减持对称柱图 + 2x2持仓结构(含总仓位水位) + 季报重仓明细表"]
-    Deck -.-> Modal["全站下钻弹窗<br/>WallStreetBriefModal(次日推演) · StockDeepModal(个股60日筹码与推演) · TermTip(?术语科普)"]
+    Nav["顶栏 4 大机构工作区<br/>量化交易台 (trade · 默认首屏) | 资金雷达 (radar) | 策略实验室 (strategy) | OMS账单 (blotter)"]
+    Nav --> T["量化交易台<br/>7市场四栏执行舱 · DOM五档盘口/逐笔 · TradingView v5 K线 · 5模下单票(含追踪止损) · ATR智能填价 · R:R条"]
+    Nav --> R["资金雷达<br/>6指数+24全球风向 · 华尔街宏观展望 · 48行业Sankey/热力图 · 国家队/龙虎榜/主力三路共振 · 12宽基ETF"]
+    Nav --> S["策略实验室<br/>4策略簇配权 · A股+海外12因子截面诊断 · Walk-Forward回测 · 相关性矩阵 · 2D参数高原扫描"]
+    Nav --> B["OMS 账单与回合复盘<br/>Round-Trip回合配对 · R倍数分布 · MFE/MAE抓肉率 · 交互式K线B/S复盘弹窗 · VaR压测与审计"]
+    S -.可选高速计算桥接.-> Py["quant-engine/ (可选 Python FastAPI Sidecar)<br/>VectorBT 扫描 · NautilusTrader / MiniQMT 适配器骨架"]
 ```
 
 ---
 
-## 核心功能模块
+## 真实数据源覆盖全表
 
-1. **顶部指数、外盘风向与资金攻防指挥舱**
-   - **大盘脉冲与外盘风向 (`HeaderIndicesStrip` / `MarketIndicesOverlayCard.tsx`)**：实时跟踪 `上证指数`、`深证成指`、`创业板指`、`科创50`、`沪深300`、`中证1000` 6 大指数分时面积曲线、全 A 涨跌宽度与 **12 项全球跨市场风向**（富时A50、恒生/恒科、日经225、韩国KOSPI、台湾加权、标普、纳指、WTI原油、现货黄金、美元指数、离岸人民币）。
-   - **全局搜股与自选条 (`GlobalStockSearch.tsx` + `WatchlistBar.tsx`)**：支持代码/拼音/名称毫秒搜索全 A 个股，就地加自选或直达深度研判。
-   - **3 列攻防指挥舱 (`CapitalSignalBar.tsx`)**：
-     - **`主力攻防` & `国家队攻防`**：带动态能量动画的「买入 vs 卖出」对抗条，同屏叠加 `超大单`、`散户小单`、`两融净买入`、`近5日/10日宽基份额` 与 `护盘共振分`。
-     - **`建议仓位`**：直接给出通俗 **成数区间（如 `4~6成`）**、**10 格点亮仓位能量条** 与短句指令（如 `冲高减仓·别追高` / `冰点试错·买阴不追阳`），点击 **`看详析 & 剧本`** 打开 `WallStreetBriefModal` 查看完整量化因子与次日情景推演。
-   - **零门槛术语浮窗 (`TermTip.tsx`)**：全站关键指标旁配有 `?` 触发器，桌面悬停 / 手机点击即弹出暗色磨砂解读浮窗，不占用版面空间。
-
-2. **Stage 1：国家队 vs 主力轨迹 & 3 合 1 实时情报**
-   - **多周期博弈轨迹 (`CapitalTrajectoryCard.tsx`)**：
-     - **`分时`（今日实盘）**：同屏对比 **红线（12 只核心宽基 5 分钟脉冲代理）** 与 **青线（两市主力 1 分钟实时净流）**，内置 `ETF成交放量` 柱线、20 日均额放量警报线与早午盘拆解。
-     - **`20日` / `6月` / `1年` / `3年` / `10年` & `查区间`**：叠加沪深 300 标注 `★ 逆势护盘`、`300/50 vs 500/1000` 大小盘梯队拆解，并支持自定义起止日期核算上交所真实净申购与主力区间净流。
-   - **3 合 1 情报中心 (`IpoSpotlightCard.tsx`)**：零跳转切换 **`异动`**（虚拟列表实时盘口异动）、**`电报`**（7×24 财经快讯高亮与关联个股抽取）、**`打新`**（今日新股/可转债日历与发行估值）。
-
-3. **Stage 2：48 行业资金雷达、五周期手法与 3 合 1 榜单**
-   - **板块雷达与五周期手法 (`SectorParticleFlowCard.tsx` + `CapitalTraceCenter.tsx`)**：
-     - 支持 **资金雷达（双向 Canvas 2D 贝塞尔粒子流）**、**面积热力图**、**5 日轮动** 与 **五周期手法（覆盖日 / 1 月 / 3 月 / 1 年 / 3 年）** 四种视角，自动辨别板块吸筹、高切低切换或脉冲诱多；点击板块展开领涨龙头并支持一键「查机构重仓 ↗」下钻至季报明细。
-   - **多维强势与龙虎榜单 (`MainForceBoardCard.tsx` / `LhbBoardCard.tsx` / `LadderTraceCard.tsx`)**：集成 **`主力买卖`**（全 A 主力净买 Top 榜单）、**`龙虎榜`**（每日游资/机构买卖前五席位）与 **`连板天梯`**（今日最高连板高度、涨停分布与炸板/封板率情绪）。
-
-4. **Stage 3：12 只宽基 ETF 脉冲阵列 & 国家队季报底仓档案**
-   - **核心宽基 ETF 实时监测 (`EtfDetailTable.tsx` + `EtfDetailDrawer.tsx`)**：4 梯队筛选与自定义量比放量阈值告警，点击任意 ETF 滑出侧边详细盘口抽屉。
-   - **季报重仓底仓档案 (`IndustryDivergingHistogram.tsx` + `StructureDonutCard.tsx` + `HoldingsDetailTable.tsx`)**：行业增减持对称柱图 + 2×2「持仓与资金结构」（内嵌 **`国家队总仓位` 1Y/2Y/5Y/10Y 水位曲线**、各路机构分布与宽基梯队结构）+ 固定高度重仓明细表，支持免 Token 同步多期季报。
-   - **个股深研弹窗 (`StockDeepModal.tsx`)**：点击任意个股原地打开，涵盖分时均线、20 日主力/超大单叠加图、60 日筹码分布、龙虎榜/大宗/季报持仓变动与趋势推演。
+| 市场 / 维度 | 真实上游公开数据源 | 拉取内容 |
+| :--- | :--- | :--- |
+| A 股行情 / 盘口 / 资金流 | 腾讯财经 (`qt.gtimg.cn`)、东方财富 (`push2` / `push2his` / `push2ex` / `datacenter-web`)、新浪资金流、上交所 (`query.sse.com.cn`) | 实时股价、真实五档盘口与逐笔成交、多周期 K 线、48 行业主力净流、暗盘潜伏、龙虎榜席位明细、ETF 真实申赎份额 |
+| 盘中快讯与排雷 | 东方财富 / 财联社盘中快讯 (`/api/market/news`) | 突发利空排雷否决 + 利好催化标注 |
+| 美股 / 日股 / 韩股 / 台股 | Yahoo Finance、TradingView Scanner、台湾证交所 TWSE、新浪美股 | 多周期 OHLCV K 线、90s 动态异动选股池、`^VIX`、`^TNX` 10Y 美债、主要股指 |
+| 全球期货与外汇 | TradingView Futures Scanner、新浪外盘期货、Yahoo 期货主连、新浪汇率 | 实时保证金折算 CNY、富时 A50、股指/贵金属/能源/农产品多空因子 |
+| 虚拟币永续 | OKX 公开行情、L2 盘口、逐笔、K 线与资金费率 API | 全网 USDT 永续实时扫描、L2 深度盘口与逐笔成交、8 小时资金费率真结算 |
 
 ---
 
-## 数据源真实性说明与边界
+## 快速开始（克隆即用，无需 API Key）
 
-本终端所有行情、份额与资金数字均直连公开财经与交易所接口拉取，不使用伪造样本数据填充：
+需要 **Node.js 20+**（推荐 20 LTS 或 22 LTS）：
 
-| 数据维度 | 真实数据源 | 说明 |
-| --- | --- | --- |
-| 指数与个股/ETF 实时行情 | 腾讯财经 (`qt.gtimg.cn`) & 东财历史行情 | 实时价格、涨跌幅、成交额、换手率、市盈率 TTM、两市全 A 涨跌家数 |
-| 12 只核心宽基 ETF 日K/分时 | 东方财富 (`push2his.eastmoney.com`) & 新浪分时 | 日内 5 分钟分桶与 20 日均量基线 |
-| 上交所 ETF 每日真实净申购 | 上海证券交易所披露 (`query.sse.com.cn`) + 历史周期归档 | 每日真实份额变动 × 当日收盘价核算净申购额 |
-| 48 行业、四维与个股资金流 | 新浪行业/个股资金流 & 东方财富历史资金流 (`push2his`) | 支持超大单/主力/中单/小单四维拆解与 5/10/20/120 日累计流 |
-| 涨停天梯、龙虎榜、两融与打新 | 东方财富情绪池 (`push2ex`) & 数据中心 (`datacenter-web`) | 涨跌停封板率、连板高度、龙虎榜席位、两融净买与新股可转债日历 |
-| 财经快讯与盘口异动 | 东方财富 / 财联社盘中快讯 | 自动高亮重磅快讯并提取关联股票代码 |
-| 季报国家队十大流通股东 | 东方财富公开前十流通股东 / Tushare Pro（可选） | 汇金、证金、社保、养老金、国新诚通及四大行分类统计 |
+```bash
+# 1. 克隆仓库
+git clone https://github.com/<your-username>/a-share-capital-radar.git
+cd a-share-capital-radar
 
-> **口径提示**：
-> 1. 盘中 ETF「份额」不会在交易时段实时公布，因此「分时」模式下的日内累计净流采用“5 分钟成交额按涨跌方向加权的盘中代理指标”（界面及 `?` 浮窗均有显式标注）；收盘后日 K 及历史区间序列统一对齐交易所正式披露份额。
-> 2. A 股公开接口与龙虎榜席位（`机构专用` / `北向资金` / `拉萨散户营` / `游资/营业部`）**并不提供“量化基金独立标签”**；终端对**量化高频资金**的监控属于基于盘口异动（火箭发射/高台跳水）、封板与炸板率、五周期脉冲诱多及主线「高切低」轮动、二八分化剪刀差的行为识别，不虚构未公开席位身份。
+# 2. 安装依赖
+npm install
+
+# 3. 启动本地开发终端（默认 http://localhost:3000）
+npm run dev
+```
+
+Windows 用户也可直接双击根目录的 [`启动A股资金雷达.bat`](./启动A股资金雷达.bat)，自动检测 Node 环境、安装依赖并拉起浏览器。
+
+### 可选配置（非必需）
+复制 [`.env.example`](./.env.example) 为 `.env.local`（已被 `.gitignore` 忽略，绝不会泄露到 Git）：
+- `QUANT_ENGINE_URL`：可选指向本地运行的 Python [`quant-engine/`](./quant-engine/README.md) FastAPI Sidecar（不配置时自动使用内置 TypeScript 量化与参数扫描引擎）。
+- `TUSHARE_TOKEN`：可选，仅在需要额外同步历史季报数据时配置；日常看盘与模拟交易**完全不需要**。
 
 ---
 
-## 项目结构
+## 研发验证与质量门禁
+
+```powershell
+# 运行量化内核单元测试 (Vitest)
+npm test
+
+# TypeScript 严格类型检查
+npx tsc --noEmit
+
+# ESLint 代码规范检查（React 19 编译器规则 0 告警）
+npm run lint
+
+# 生产构建检查
+npm run build
+```
+
+---
+
+## 核心目录结构
 
 ```text
 src/
 ├── app/
-│   ├── globals.css                      # 赛博终端样式 Token、能量动画与稳态滚动条
-│   ├── layout.tsx                       # 全局根布局与字体配置
-│   ├── page.tsx                         # 终端入口页
+│   ├── globals.css                     # Obsidian Pro v2 高对比度主题 Token 与 60fps 微动效
+│   ├── page.tsx                        # 终端入口页
 │   └── api/
-│       ├── config/route.ts              # 阈值与 Tushare Token 本地脱敏配置读写
-│       ├── etf/{realtime,aggregate,shares,detail}/route.ts
-│       ├── holdings/{route.ts,sync/route.ts,history/route.ts}
-│       ├── market/{flow,ipo,long-trajectory,news,quotes,search,sector-detail,trajectory}/route.ts
+│       ├── cache/clear/route.ts        # 全盘缓存与模拟账本重置接口
+│       ├── config/route.ts             # 本地阈值与配置接口
+│       ├── etf/{aggregate,detail,realtime,shares}/route.ts
+│       ├── holdings/{history,route,sync}/route.ts
+│       ├── market/{flow,ipo,kline,long-trajectory,news,orderbook,quant-pool,quotes,search,sector-detail,stealth,trajectory}/route.ts
+│       ├── paper/{audit,autopilot,backtest,cleared-track,correlation,evolution,global,learning-journal,param-sweep,preopen-plan,route,trade}/route.ts
 │       └── trace/{ladder,sector,stock}/route.ts
 ├── components/
-│   ├── MonitorTerminal.tsx              # 主终端编排、四段单页布局与快慢分层轮询
-│   ├── GlobalStockSearch.tsx            # 顶部全 A 个股检索入口
-│   ├── WatchlistBar.tsx                 # 顶部自选股实时价格跟踪栏
-│   ├── MarketIndicesOverlayCard.tsx     # 6 大指数实时脉冲带与 8 列外盘风向 (HeaderIndicesStrip)
-│   ├── CapitalSignalBar.tsx             # 3 列资金攻防能量卡、成数仓位仪与决策底栏
-│   ├── WallStreetBriefModal.tsx         # 深度诊断、Do/Don't 清单、4 路预警与次日剧本弹窗
-│   ├── TermTip.tsx                      # Portal 暗色磨砂 `?` 术语科普浮窗
-│   ├── FlowValue.tsx                    # 红涨绿跌箭头数值公共组件
-│   ├── CapitalTrajectoryCard.tsx        # 国家队 vs 主力多周期曲线、ETF放量叠加与查区间
-│   ├── IpoSpotlightCard.tsx             # 3 合 1 实时情报（异动 / 电报 / 打新）
-│   ├── SectorParticleFlowCard.tsx       # 48 行业双向粒子流 / 热力图 / 轮动视图
-│   ├── CapitalTraceCenter.tsx           # 板块与个股五周期资金手法追踪与推演
-│   ├── MainForceBoardCard.tsx           # 主力净买卖榜单卡片
-│   ├── LhbBoardCard.tsx                 # 每日龙虎榜与游资/机构席位卡片
-│   ├── LadderTraceCard.tsx              # 今日连板天梯与封板情绪卡片
-│   ├── IndustryDivergingHistogram.tsx   # 季报行业增减持对称柱图
-│   ├── StructureDonutCard.tsx           # 2×2 持仓与资金结构（含三环图与国家队总仓位水位）
-│   ├── StockDeepModal.tsx               # 原地个股 20 日量价、60 日筹码、估值与趋势推演弹窗
-│   ├── EtfDetailDrawer.tsx              # 宽基 ETF 详情侧边抽屉
-│   ├── EtfSparkline.tsx                 # ETF 轻量迷你趋势线
-│   └── terminal/
-│       ├── EtfDetailTable.tsx           # 12 只核心宽基 ETF 脉冲明细表
-│       └── HoldingsDetailTable.tsx      # 国家队/机构季报重仓底仓明细表
+│   ├── MonitorTerminal.tsx             # 主控终端（默认量化交易台、4 大工作区、分层轮询）
+│   ├── QuantTradingWorkspace.tsx       # 7 市场统一四栏专业交易台（5模下单/ATR填价/R:R/T+1/强平条）
+│   ├── QuantChartCanvas.tsx            # TradingView v5 K线（缩放视野保持）/ 净值 / 水下回撤图
+│   ├── OrderbookLadderPanel.tsx        # 真实五档 DOM 盘口 + 逐笔成交 + 一键 T卖/T买
+│   ├── StrategyLabWorkspace.tsx        # 策略矩阵、A股+海外12因子截面诊断、回测、相关性矩阵与 2D 扫描
+│   ├── OmsBlotterWorkspace.tsx         # 回合复盘 (Round-Trip) + 逐笔台账 + 交互式 K 线复盘弹窗
+│   ├── CapitalResonancePanel.tsx       # 国家队 × 龙虎榜 × 主力三路共振意图面板
+│   ├── WallStreetOutlookCard.tsx       # 华尔街首席多空情景与风控展望卡
+│   ├── MarketHeatmapCard.tsx           # Finviz 风格全市场面积热力图
+│   └── ...                             # 行业 Sankey、龙虎榜、暗盘潜伏、个股深度诊股弹窗等
 └── lib/
-    ├── ashare-time.ts                   # A 股交易时段判定与动态财报期计算
-    ├── caution-signal.ts                # 国家队撤退/护盘预警规则引擎
-    ├── constants.ts                     # 核心宽基 ETF 定义与机构匹配规则
-    ├── eastmoney-etf.ts                 # 东财 HTTP 数据拉取与缓存工具
-    ├── market-sentiment.ts              # 四维资金流、两融与涨跌停炸板情绪池抓取
-    ├── market-utils.ts                  # 资金格式化、代码转换与打新跳转判断
-    ├── popover-position.ts              # 图表游标与悬浮锚点定位计算
-    ├── quant-advisor.ts                 # 核心量化引擎（牛熊周期、诱多/筑底识别、仓位成数、剧本推演）
-    ├── sector-map.ts                    # 新浪 48 行业 ↔ 季报 69 行业同义词映射
-    ├── stock-flow.ts                    # 个股实时行情与主力资金流水抓取
-    ├── stock-valuation.ts               # 个股 60 日筹码、结构与估值诊断
-    ├── storage.ts                       # 本地 data/ JSON 持久化读写
-    └── types.ts                         # 全局核心类型定义
-data/                                    # 运行时本地缓存与配置（已在 .gitignore 忽略）
+    ├── quant-alpha-engine.ts           # 12 因子中性化 Alpha、Rank ICIR、TCA、ATR 风控与杠杆上限内核
+    ├── round-trip-analytics.ts         # Round-Trip 回合配对、MFE/MAE 抓肉率与策略簇期望矩阵
+    ├── capital-intelligence.ts         # 龙虎榜席位基因、国家队意图与华尔街宏观推演引擎
+    ├── paper-trading.ts / quant-trader.ts
+    ├── global-paper-trading.ts / global-quant-trader.ts
+    ├── backtest-engine.ts / strategy-evolution.ts / quant-guardrails.ts
+    └── __tests__/quant-core.test.ts    # Vitest 核心量化与风控单元测试
+quant-engine/                           # 可选 Python FastAPI / VectorBT / NautilusTrader / MiniQMT 桥接骨架
+design-system/a-share-capital-radar/MASTER.md  # Obsidian Pro v2 设计规范主文档
+docs/STRATEGY_FACTORS.md                # 策略因子字典与进化审计日志
+AGENTS.md                               # 项目架构与工程开发铁律
 ```
 
 ---
 
-## 本地运行与构建
+## 免责声明
 
-需要 Node.js 20+ 环境：
-
-```powershell
-# 1. 安装依赖
-npm install
-
-# 2. 开发模式运行
-npm run dev
-
-# 3. 类型检查、Lint 与生产构建（Windows PowerShell 使用 ; if ($?) { ... } 串联）
-npx tsc --noEmit; if ($?) { npm run lint }; if ($?) { npm run build }
-
-# 4. 启动生产服务 (默认 http://localhost:3000)
-npx next start -p 3000
-```
-
-### 同步最新季报持仓
-
-点击页面右上角 **「设置」** 或档案区同步按钮：
-- 可直接使用 **东财公开数据 (免 Token)** 一键同步指定财报期；
-- 如需更高并发额度，也可填入自备 Tushare Token（仅保存于本地 `data/config.json`，已加入 `.gitignore`，不会暴露给浏览器或提交到仓库）。
+本项目仅供个人量化研究、数据可视化与模拟盘演练学习使用。所有行情与资金流数据均来自公开网络接口，可能存在延迟或上游限流；任何策略评分、回测结果或模拟盈亏均**不构成真实投资建议**，使用者应自行承担投资决策风险。

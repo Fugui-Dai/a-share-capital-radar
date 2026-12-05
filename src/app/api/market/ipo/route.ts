@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 import { getBeijingDateString } from '@/lib/eastmoney-etf';
 import { codeToTsCode } from '@/lib/market-utils';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
 export interface IpoCalendarItem {
   id: string;
@@ -35,6 +36,10 @@ let ipoCache: {
   expiresAt: 0,
   payload: null,
 };
+
+registerServerCacheClearer('api-market-ipo', () => {
+  ipoCache = { expiresAt: 0, payload: null };
+});
 
 function shortDate(val: unknown): string | null {
   const s = String(val ?? '').trim();
@@ -90,6 +95,7 @@ const STATUS_ORDER: Record<IpoCalendarItem['status'], number> = {
 };
 
 export async function GET() {
+  await connection();
   const now = Date.now();
   const today = getBeijingDateString();
   if (
@@ -245,7 +251,9 @@ export async function GET() {
       items,
     };
 
-    ipoCache = { expiresAt: now + 10 * 60 * 1000, payload };
+    if (items.length > 0) {
+      ipoCache = { expiresAt: now + 10 * 60 * 1000, payload };
+    }
     return NextResponse.json(payload);
   } catch (err) {
     return NextResponse.json(

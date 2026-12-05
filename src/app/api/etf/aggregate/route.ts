@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { NATIONAL_TEAM_ETFS } from '@/lib/constants';
 import { fetchEtfDailyBars, fetchEtfWeeklyBars } from '@/lib/eastmoney-etf';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 import { AggregateDailyBar } from '@/lib/types';
 
 type AggRange = '20d' | '3m' | '6m' | '1y' | '3y' | '10y';
@@ -21,6 +22,10 @@ const aggCacheMap = new Map<
   'short' | 'full' | 'weekly10y',
   { expiresAt: number; bars: AggregateDailyBar[] }
 >();
+
+registerServerCacheClearer('api-etf-aggregate', () => {
+  aggCacheMap.clear();
+});
 
 interface DailyVolTurnover {
   turnoverYi: number;

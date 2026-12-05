@@ -20,6 +20,7 @@ import { evaluateNationalTeamCaution } from '@/lib/caution-signal';
 import { formatArrowYiSmart } from '@/lib/market-utils';
 import { evaluateMarketQuantAdvice } from '@/lib/quant-advisor';
 import TermTip from '@/components/TermTip';
+import { LiveFlashNumber } from '@/components/LiveTickerValue';
 import type {
   EtfRealtimeItem,
   MarketFlowPayload,
@@ -37,6 +38,8 @@ interface CapitalSignalBarProps {
   intradayTrajectory?: IntradayBucketPoint[];
   marketFlow: MarketFlowPayload | null;
   unusualAlerts?: UnusualAlertItem[];
+  holdingsCount?: number;
+  onOpenArchive?: (target: 'holdings' | 'etf') => void;
 }
 
 function BattleEnergyBar({
@@ -60,7 +63,7 @@ function BattleEnergyBar({
         <span className="font-semibold text-red-400">
           {buyLabel} ↑{buyYi >= 100 ? buyYi.toFixed(0) : buyYi.toFixed(1)}亿
         </span>
-        <span className="text-[11px] font-medium text-slate-400">
+        <span className="text-xs font-medium text-slate-400">
           {Math.round(buyPct)}% : {Math.round(100 - buyPct)}%
         </span>
         <span className="font-semibold text-emerald-400">
@@ -98,6 +101,8 @@ export default function CapitalSignalBar({
   intradayTrajectory,
   marketFlow,
   unusualAlerts,
+  holdingsCount,
+  onOpenArchive,
 }: CapitalSignalBarProps) {
   const topEtf = useMemo(
     () => [...etfItems].sort((a, b) => b.volumeRatio - a.volumeRatio)[0] ?? null,
@@ -357,7 +362,7 @@ export default function CapitalSignalBar({
   const chengLabel =
     minCheng === maxCheng ? `${minCheng}成仓` : `${minCheng}~${maxCheng}成`;
   const activeSegments = Math.max(
-    1,
+    0,
     Math.min(10, Math.round(advice.positionMid / 10))
   );
 
@@ -406,10 +411,10 @@ export default function CapitalSignalBar({
 
   return (
     <div aria-label="资金攻防与仓位指挥舱" className="space-y-1.5">
-      <div className="grid grid-cols-1 gap-2 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
         {/* Column 1: Today's Main Force Buy vs Sell Battle Card */}
         <div
-          className={`hud-frame relative flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums xl:col-span-4 ${
+          className={`hud-frame relative flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums lg:col-span-4 ${
             (mainNet ?? 0) >= 25
               ? 'border-red-500/35'
               : (mainNet ?? 0) <= -25
@@ -417,33 +422,37 @@ export default function CapitalSignalBar({
                 : 'border-slate-700/70'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
+            <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
                   (mainNet ?? 0) >= 0 ? 'bg-red-500' : 'bg-emerald-500'
                 }`}
               />
               <Radar className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
-              <span className="text-turbopack font-bold">主力攻防</span>
+              <span className="text-turbopack shrink-0 font-bold">主力攻防</span>
               <TermTip
                 term="主力资金"
                 desc="统计两市48个行业今日主动性大单的买入与卖出总额（净额 = 买 - 卖）。"
                 tip="红条占比越大说明大资金在主动抢筹；绿条占优说明机构逢高兑现。"
               />
               <span
-                className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${mainVerdict.badgeCls}`}
+                className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-semibold ${mainVerdict.badgeCls}`}
               >
                 {mainVerdict.label}
               </span>
             </div>
 
             <strong
-              className={`font-mono text-lg font-bold tracking-tight ${
+              className={`shrink-0 whitespace-nowrap font-mono text-2xl font-black tracking-tight ${
                 (mainNet ?? 0) >= 0 ? 'text-red-400' : 'text-emerald-400'
               }`}
             >
-              {mainNet !== null ? formatArrowYiSmart(mainNet) : '--'}
+              {mainNet !== null ? (
+                <LiveFlashNumber value={mainNet} format={formatArrowYiSmart} />
+              ) : (
+                '--'
+              )}
             </strong>
           </div>
 
@@ -460,8 +469,8 @@ export default function CapitalSignalBar({
           )}
 
           <div className="grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-1.5 text-xs tabular-nums">
-            <div className="flex items-center justify-between gap-1 rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
-              <span className="inline-flex items-center gap-0.5 text-slate-300">
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-slate-400">
                 <span>超大单</span>
                 <TermTip
                   term="超大单"
@@ -469,7 +478,7 @@ export default function CapitalSignalBar({
                 />
               </span>
               <strong
-                className={`font-mono font-bold ${
+                className={`mt-0.5 truncate font-mono text-[13px] font-black whitespace-nowrap ${
                   fourTier
                     ? fourTier.superLargeYi >= 0
                       ? 'text-red-300'
@@ -481,8 +490,8 @@ export default function CapitalSignalBar({
               </strong>
             </div>
 
-            <div className="flex items-center justify-between gap-1 rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
-              <span className="inline-flex items-center gap-0.5 text-slate-300">
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-slate-400">
                 <span>散户</span>
                 <TermTip
                   term="散户小单"
@@ -490,7 +499,7 @@ export default function CapitalSignalBar({
                 />
               </span>
               <strong
-                className={`font-mono font-bold ${
+                className={`mt-0.5 truncate font-mono text-[13px] font-black whitespace-nowrap ${
                   fourTier
                     ? fourTier.smallYi >= 0
                       ? 'text-red-300'
@@ -502,8 +511,8 @@ export default function CapitalSignalBar({
               </strong>
             </div>
 
-            <div className="flex items-center justify-between gap-1 rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
-              <span className="inline-flex items-center gap-0.5 text-slate-300">
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-slate-400">
                 <span>两融</span>
                 <TermTip
                   term="两融净买入"
@@ -516,7 +525,7 @@ export default function CapitalSignalBar({
                 />
               </span>
               <strong
-                className={`font-mono font-bold ${
+                className={`mt-0.5 truncate font-mono text-[13px] font-black whitespace-nowrap ${
                   margin
                     ? margin.netBuyYi >= 0
                       ? 'text-red-300'
@@ -534,7 +543,7 @@ export default function CapitalSignalBar({
 
         {/* Column 2: National Team Buy (Sub) vs Sell (Redemp) Battle Card */}
         <div
-          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums xl:col-span-4 ${
+          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums lg:col-span-4 ${
             caution.level === 'evacuate' || (net10d ?? 0) <= -15
               ? 'border-emerald-500/35'
               : (net10d ?? 0) >= 15 || alertCount >= 1
@@ -542,8 +551,8 @@ export default function CapitalSignalBar({
                 : 'border-slate-700/70'
           } ${teamFrameCls}`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
+            <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
               {caution.level === 'evacuate' ? (
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
               ) : caution.level === 'caution' ? (
@@ -551,14 +560,14 @@ export default function CapitalSignalBar({
               ) : (
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
               )}
-              <span className="text-turbopack font-bold">国家队攻防</span>
+              <span className="text-turbopack shrink-0 font-bold">国家队攻防</span>
               <TermTip
                 term="汪汪队 = 国家队"
                 desc="即汇金、证金等护盘资金，通常通过沪深300、上证50等宽基ETF大额申购来托底大盘。"
                 tip="左看10日真实净申购(买)/赎回(卖)，盘中看下方宽基「脉冲」感知动向。"
               />
               <span
-                className={`truncate rounded border px-1.5 py-0.5 text-xs font-semibold ${
+                className={`truncate whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-semibold ${
                   caution.level === 'evacuate'
                     ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
                     : caution.level === 'caution'
@@ -568,14 +577,38 @@ export default function CapitalSignalBar({
               >
                 {caution.level === 'safe' ? teamVerdict.label : caution.retreatHeadline}
               </span>
+              {onOpenArchive && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenArchive('holdings')}
+                    title="直达国家队季报重仓底仓与行业增减持"
+                    className="cursor-pointer rounded border border-sky-400/35 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/20"
+                  >
+                    底仓{holdingsCount ? ` ${holdingsCount}只` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenArchive('etf')}
+                    title="直达12只宽基ETF实时监测"
+                    className="cursor-pointer rounded border border-white/[0.12] bg-[#101520] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-200 transition hover:border-sky-400/45 hover:text-white"
+                  >
+                    12宽基{alertCount > 0 ? `·${alertCount}放量` : ''}
+                  </button>
+                </div>
+              )}
             </div>
 
             <strong
-              className={`font-mono text-lg font-bold tracking-tight ${
+              className={`shrink-0 whitespace-nowrap font-mono text-2xl font-black tracking-tight ${
                 (net10d ?? 0) >= 0 ? 'text-red-400' : 'text-emerald-400'
               }`}
             >
-              {net10d !== undefined ? formatArrowYiSmart(net10d) : '--'}
+              {net10d !== undefined ? (
+                <LiveFlashNumber value={net10d} format={formatArrowYiSmart} />
+              ) : (
+                '--'
+              )}
             </strong>
           </div>
 
@@ -594,29 +627,26 @@ export default function CapitalSignalBar({
           )}
 
           <div className="grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-1.5 text-xs tabular-nums">
-            <div className="flex items-center justify-between gap-1 rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
-              <span className="inline-flex items-center gap-0.5 text-slate-300">
-                <span>宽基</span>
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-slate-400">
+                <span>
+                  {etfSharePct !== null ? `宽基(占${etfSharePct}%)` : '宽基成交'}
+                </span>
                 <TermTip
                   term="宽基ETF成交占比 & 脉冲"
                   desc="宽基是沪深300/中证500等指数基金。因盘中不公布实时份额，系统按每5分钟宽基K线涨跌成交额拆分「脉冲买(↑)/卖(↓)」来提前追踪，并统计宽基占两市成交比。"
                   tip="盘中脉冲看方向，占比看国家队/被动指数存在感，收盘后看上交所申赎定真假。"
                 />
               </span>
-              <span className="truncate font-mono font-bold text-white">
+              <span className="mt-0.5 truncate font-mono text-[13px] font-black whitespace-nowrap text-white">
                 {totalTurnoverYi !== undefined ? `${totalTurnoverYi.toFixed(0)}亿` : '--'}
-                {etfSharePct !== null && (
-                  <span className="ml-0.5 font-normal text-slate-400">
-                    ({etfSharePct}%)
-                  </span>
-                )}
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-1 rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
-              <span className="text-slate-300">5日份额</span>
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="whitespace-nowrap text-xs text-slate-400">5日份额</span>
               <strong
-                className={`font-mono font-bold ${
+                className={`mt-0.5 truncate font-mono text-[13px] font-black whitespace-nowrap ${
                   (net5d ?? 0) >= 0 ? 'text-red-400' : 'text-emerald-400'
                 }`}
               >
@@ -624,15 +654,15 @@ export default function CapitalSignalBar({
               </strong>
             </div>
 
-            <div className="flex items-center justify-between gap-1 rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
-              <span className="inline-flex items-center gap-0.5 text-slate-300">
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-slate-400">
                 <span>护盘分</span>
                 <TermTip
                   term="护盘共振评分"
                   desc="综合12只大盘宽基ETF实时放量倍数、涨幅协同度计算的 0–100 分护盘强度。"
                 />
               </span>
-              <strong className="font-mono font-bold text-sky-300">
+              <strong className="mt-0.5 truncate font-mono text-[13px] font-black whitespace-nowrap text-sky-300">
                 {score !== undefined ? `${score}分` : '--'}
               </strong>
             </div>
@@ -641,7 +671,7 @@ export default function CapitalSignalBar({
 
         {/* Column 3: Position Sizing (Cheng + 10-Segment Meter + Short Action) */}
         <div
-          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums xl:col-span-4 ${
+          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums lg:col-span-4 ${
             advice.regime === '积极做多'
               ? 'border-red-500/35'
               : advice.regime === '撤退避险'
@@ -655,7 +685,7 @@ export default function CapitalSignalBar({
               <span className="text-turbopack font-bold">建议仓位</span>
               <TermTip
                 term="双层风控仓位模型"
-                desc="底层用20日年化波动率锚定波控上限（11%目标波动率），再结合主力净流向、国家队托底与全球12资产四象限得出建议总仓位（10成=满仓）。"
+                desc="底层用20日年化波动率锚定波控上限（11%目标波动率），再结合主力净流向、国家队托底与全球18核心/24风向标四象限得出建议总仓位（10成=满仓）。"
                 tip={`综合打分 ${advice.score}/100 · ${advice.riskModel.guardrailSummary}`}
               />
               <span
@@ -684,10 +714,10 @@ export default function CapitalSignalBar({
             </div>
 
             <div className="flex shrink-0 items-baseline gap-1.5 font-mono">
-              <strong className={`text-lg font-bold ${rStyle.text}`}>
+              <strong className={`text-2xl font-black tracking-tight ${rStyle.text}`}>
                 {chengLabel}
               </strong>
-              <span className="text-xs text-slate-400">
+              <span className="text-[13px] font-semibold text-slate-300">
                 ({advice.positionMin}–{advice.positionMax}%)
               </span>
             </div>
@@ -744,7 +774,7 @@ export default function CapitalSignalBar({
                 desc={
                   advice.globalMacro.ready
                     ? `${advice.globalMacro.quadrantNote}（${advice.globalMacro.summary}）`
-                    : '追踪欧美、亚太半导体链、汇率与油金等12项全球指标。'
+                    : '追踪美股、日韩、虚拟币、金银、大宗商品与国内外期货全球指标。'
                 }
                 tip={advice.riskModel.guardrailSummary}
               />
@@ -810,7 +840,7 @@ export default function CapitalSignalBar({
             <TermTip
               term="盘面量化体检数据"
               desc={verdictTechTip}
-              tip="下方「板块资金雷达」右侧同步常驻展示大盘体检与四大风险警报灯。"
+              tip="下方「板块资金雷达」右侧同步常驻展示大盘体检与五大风险警报灯（含外盘与大宗）。"
             />
           </div>
         </div>

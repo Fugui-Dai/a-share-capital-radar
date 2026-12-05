@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDynamicCacheTtlMs } from '@/lib/market-utils';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 import type { LimitUpStockItem } from '@/lib/types';
 
 export interface LadderHistoryPoint {
@@ -79,6 +80,7 @@ interface DaySnapshot {
 }
 
 const daySnapshotCache = new Map<string, DaySnapshot>();
+const dayPoolInFlight = new Map<string, Promise<DaySnapshot | null>>();
 let historyResponseCache: {
   expiresAt: number;
   latestDate: string;
@@ -88,13 +90,19 @@ let historyResponseCache: {
   latestDate: '',
   dates: [],
 };
+let datesInFlight: Promise<string[]> | null = null;
+
+registerServerCacheClearer('api-trace-ladder', () => {
+  daySnapshotCache.clear();
+  historyResponseCache = { expiresAt: 0, latestDate: '', dates: [] };
+});
 
 function toTsCode(code: string, marketNum?: number): string {
   if (marketNum === 1) return `${code}.SH`;
-  if (code.startsWith('6') || code.startsWith('9')) return `${code}.SH`;
   if (code.startsWith('8') || code.startsWith('4') || code.startsWith('92')) {
     return `${code}.BJ`;
   }
+  if (code.startsWith('6') || code.startsWith('9')) return `${code}.SH`;
   return `${code}.SZ`;
 }
 
@@ -104,13 +112,44 @@ function fmtHhmmss(raw: number | string | undefined): string {
   return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
 }
 
+function buildRecentWeekdays(count: number): string[] {
+  const out: string[] = [];
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+  });
+  let cursor = new Date();
+  for (let i = 0; i < count * 2 + 14 && out.length < count; i++) {
+    const parts = fmt.formatToParts(cursor);
+    const weekday = parts.find((p) => p.type === 'weekday')?.value ?? '';
+    const y = parts.find((p) => p.type === 'year')?.value ?? '';
+    const m = parts.find((p) => p.type === 'month')?.value ?? '';
+    const d = parts.find((p) => p.type === 'day')?.value ?? '';
+    if (weekday !== 'Sat' && weekday !== 'Sun' && y && m && d) {
+      out.push(`${y}-${m}-${d}`);
+    }
+    cursor = new Date(cursor.getTime() - 24 * 3600 * 1000);
+  }
+  return out.reverse();
+}
+
 async function fetchJson<T>(url: string): Promise<T | null> {
   try {
+    const referer = url.includes('eastmoney.com')
+      ? 'https://quote.eastmoney.com/'
+      : url.includes('sina.com.cn')
+        ? 'https://finance.sina.com.cn/'
+        : 'https://gu.qq.com/';
     const res = await fetch(url, {
       cache: 'no-store',
       headers: {
-        'User-Agent': 'Mozilla/5.0',
-        Referer: 'https://quote.eastmoney.com/',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        Referer: referer,
+        Connection: 'close',
       },
       signal: AbortSignal.timeout(5500),
     });
@@ -123,40 +162,75 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 
 async function getRecentTradingDates(count = 10): Promise<string[]> {
   const now = Date.now();
-  if (now < historyResponseCache.expiresAt && historyResponseCache.dates.length >= 3) {
+  if (now < historyResponseCache.expiresAt && historyResponseCache.dates.length >= count) {
     return historyResponseCache.dates.slice(-count);
   }
 
-  let dates: string[] = [];
-  const txUrl = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000001,day,,,${count + 4},qfq`;
-  const txJson = await fetchJson<{
-    data?: { sh000001?: { qfqday?: unknown[][]; day?: unknown[][] } };
-  }>(txUrl);
-  const txRows =
-    txJson?.data?.sh000001?.qfqday ?? txJson?.data?.sh000001?.day ?? [];
-  if (Array.isArray(txRows) && txRows.length > 0) {
-    dates = txRows
-      .map((r) => (Array.isArray(r) ? String(r[0] || '').trim() : ''))
-      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  if (datesInFlight) {
+    const shared = await datesInFlight;
+    return shared.slice(-count);
   }
 
-  if (dates.length === 0) {
-    const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000001&fields1=f1&fields2=f51&klt=101&fqt=0&end=20500101&lmt=${count + 2}`;
-    const json = await fetchJson<{ data?: { klines?: string[] } }>(url);
-    const klines = json?.data?.klines ?? [];
-    dates = klines
-      .map((line) => String(line).split(',')[0].trim())
-      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
-  }
+  const reqCount = Math.max(count, 16);
+  datesInFlight = (async () => {
+    let dates: string[] = [];
 
-  if (dates.length > 0) {
-    historyResponseCache = {
-      expiresAt: now + getDynamicCacheTtlMs(60_000, 300_000),
-      latestDate: dates[dates.length - 1],
-      dates,
-    };
+    // Primary: Sina daily K-line (reliable HTTP 200 without EastMoney socket drop or Tencent WAF)
+    const sinaUrl = `http://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=sh000001&scale=240&ma=no&datalen=${reqCount + 4}`;
+    const sinaJson = await fetchJson<Array<{ day?: string }>>(sinaUrl);
+    if (Array.isArray(sinaJson) && sinaJson.length > 0) {
+      dates = sinaJson
+        .map((r) => String(r?.day || '').trim())
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    }
+
+    // Fallback 1: EastMoney push2his
+    if (dates.length === 0) {
+      const emUrl = `http://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000001&fields1=f1&fields2=f51&klt=101&fqt=0&end=20500101&lmt=${reqCount + 2}`;
+      const emJson = await fetchJson<{ data?: { klines?: string[] } }>(emUrl);
+      const klines = emJson?.data?.klines ?? [];
+      dates = klines
+        .map((line) => String(line).split(',')[0].trim())
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+    }
+
+    // Fallback 2: Tencent daily K-line
+    if (dates.length === 0) {
+      const txUrl = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000001,day,,,${reqCount + 4},qfq`;
+      const txJson = await fetchJson<{
+        data?: { sh000001?: { qfqday?: unknown[][]; day?: unknown[][] } };
+      }>(txUrl);
+      const txRows =
+        txJson?.data?.sh000001?.qfqday ?? txJson?.data?.sh000001?.day ?? [];
+      if (Array.isArray(txRows) && txRows.length > 0) {
+        dates = txRows
+          .map((r) => (Array.isArray(r) ? String(r[0] || '').trim() : ''))
+          .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+      }
+    }
+
+    if (dates.length > 0) {
+      historyResponseCache = {
+        expiresAt: Date.now() + getDynamicCacheTtlMs(60_000, 300_000),
+        latestDate: dates[dates.length - 1],
+        dates,
+      };
+      return dates;
+    }
+
+    if (historyResponseCache.dates.length > 0) {
+      return historyResponseCache.dates;
+    }
+
+    return buildRecentWeekdays(reqCount);
+  })();
+
+  try {
+    const resolved = await datesInFlight;
+    return resolved.slice(-count);
+  } finally {
+    datesInFlight = null;
   }
-  return dates.slice(-count);
 }
 
 async function fetchDayPool(
@@ -172,82 +246,96 @@ async function fetchDayPool(
     return cached;
   }
 
-  const base = 'https://push2ex.eastmoney.com';
-  const ut = 'ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt';
-  const [zt, dt, zb] = await Promise.all([
-    fetchJson<ZtPoolResponse>(
-      `${base}/getTopicZTPool?${ut}&Pageindex=0&pagesize=150&sort=lbc%3Adesc&date=${compactDate}`
-    ),
-    fetchJson<ZtPoolResponse>(
-      `${base}/getTopicDTPool?${ut}&Pageindex=0&pagesize=5&sort=fund%3Adesc&date=${compactDate}`
-    ),
-    fetchJson<ZtPoolResponse>(
-      `${base}/getTopicZBPool?${ut}&Pageindex=0&pagesize=5&sort=zdp%3Adesc&date=${compactDate}`
-    ),
-  ]);
-
-  const rawPool = Array.isArray(zt?.data?.pool) ? zt.data.pool : [];
-  const limitUpCount = Number(zt?.data?.tc) || rawPool.length;
-  const limitDownCount = Number(dt?.data?.tc) || 0;
-  const zbCount = Number(zb?.data?.tc) || 0;
-  if (limitUpCount === 0 && limitDownCount === 0 && zbCount === 0) {
-    return cached ?? null;
+  const inflight = dayPoolInFlight.get(compactDate);
+  if (inflight) {
+    return inflight;
   }
 
-  const ladder: LimitUpStockItem[] = rawPool
-    .filter((item) => item.c && item.n)
-    .map((item) => {
-      const code = String(item.c);
-      const streak = Math.max(1, Number(item.lbc) || 1);
-      const days = Number(item.zttj?.days) || 0;
-      const ct = Number(item.zttj?.ct) || 0;
-      return {
-        code,
-        tsCode: toTsCode(code, item.m),
-        name: String(item.n),
-        streak,
-        industry: String(item.hybk || '--'),
-        changePct: Number((Number(item.zdp) || 0).toFixed(2)),
-        sealYi: Number(((Number(item.fund) || 0) / 1e8).toFixed(2)),
-        firstTime: fmtHhmmss(item.fbt),
-        zbCount: Number(item.zbc) || 0,
-        stats: days > 1 && ct > 1 ? `${days}天${ct}板` : '',
-      };
-    })
-    .sort((a, b) => b.streak - a.streak || b.sealYi - a.sealYi);
+  const job = (async () => {
+    const base = 'https://push2ex.eastmoney.com';
+    const ut = 'ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt';
+    const [zt, dt, zb] = await Promise.all([
+      fetchJson<ZtPoolResponse>(
+        `${base}/getTopicZTPool?${ut}&Pageindex=0&pagesize=150&sort=lbc%3Adesc&date=${compactDate}`
+      ),
+      fetchJson<ZtPoolResponse>(
+        `${base}/getTopicDTPool?${ut}&Pageindex=0&pagesize=5&sort=fund%3Adesc&date=${compactDate}`
+      ),
+      fetchJson<ZtPoolResponse>(
+        `${base}/getTopicZBPool?${ut}&Pageindex=0&pagesize=5&sort=zdp%3Adesc&date=${compactDate}`
+      ),
+    ]);
 
-  const codesSet = new Set(ladder.map((s) => s.code));
-  const multiCodesSet = new Set(
-    ladder.filter((s) => s.streak >= 2).map((s) => s.code)
-  );
-  const multiBoardCount = multiCodesSet.size;
-  const firstBoardCount = Math.max(0, limitUpCount - multiBoardCount);
-  const sealDenom = limitUpCount + zbCount;
-  const sealRatePct =
-    sealDenom > 0 ? Math.round((limitUpCount / sealDenom) * 100) : 100;
-  const maxStreak = ladder.reduce((m, s) => Math.max(m, s.streak), 0);
-  const topLeader = ladder[0];
+    const rawPool = Array.isArray(zt?.data?.pool) ? zt.data.pool : [];
+    const limitUpCount = Number(zt?.data?.tc) || rawPool.length;
+    const limitDownCount = Number(dt?.data?.tc) || 0;
+    const zbCount = Number(zb?.data?.tc) || 0;
+    if (limitUpCount === 0 && limitDownCount === 0 && zbCount === 0) {
+      return cached ?? null;
+    }
 
-  const snapshot: DaySnapshot = {
-    date,
-    compactDate,
-    limitUpCount,
-    limitDownCount,
-    zbCount,
-    sealRatePct,
-    maxStreak,
-    multiBoardCount,
-    firstBoardCount,
-    topLeaderName: topLeader?.name ?? '--',
-    topLeaderTsCode: topLeader?.tsCode ?? '',
-    codesSet,
-    multiCodesSet,
-    ladder,
-    fetchedAt: now,
-  };
+    const ladder: LimitUpStockItem[] = rawPool
+      .filter((item) => item.c && item.n)
+      .map((item) => {
+        const code = String(item.c);
+        const streak = Math.max(1, Number(item.lbc) || 1);
+        const days = Number(item.zttj?.days) || 0;
+        const ct = Number(item.zttj?.ct) || 0;
+        return {
+          code,
+          tsCode: toTsCode(code, item.m),
+          name: String(item.n),
+          streak,
+          industry: String(item.hybk || '--'),
+          changePct: Number((Number(item.zdp) || 0).toFixed(2)),
+          sealYi: Number(((Number(item.fund) || 0) / 1e8).toFixed(2)),
+          firstTime: fmtHhmmss(item.fbt),
+          zbCount: Number(item.zbc) || 0,
+          stats: days > 1 && ct > 1 ? `${days}天${ct}板` : '',
+        };
+      })
+      .sort((a, b) => b.streak - a.streak || b.sealYi - a.sealYi);
 
-  daySnapshotCache.set(compactDate, snapshot);
-  return snapshot;
+    const codesSet = new Set(ladder.map((s) => s.code));
+    const multiCodesSet = new Set(
+      ladder.filter((s) => s.streak >= 2).map((s) => s.code)
+    );
+    const multiBoardCount = multiCodesSet.size;
+    const firstBoardCount = Math.max(0, limitUpCount - multiBoardCount);
+    const sealDenom = limitUpCount + zbCount;
+    const sealRatePct =
+      sealDenom > 0 ? Math.round((limitUpCount / sealDenom) * 100) : 100;
+    const maxStreak = ladder.reduce((m, s) => Math.max(m, s.streak), 0);
+    const topLeader = ladder[0];
+
+    const snapshot: DaySnapshot = {
+      date,
+      compactDate,
+      limitUpCount,
+      limitDownCount,
+      zbCount,
+      sealRatePct,
+      maxStreak,
+      multiBoardCount,
+      firstBoardCount,
+      topLeaderName: topLeader?.name ?? '--',
+      topLeaderTsCode: topLeader?.tsCode ?? '',
+      codesSet,
+      multiCodesSet,
+      ladder,
+      fetchedAt: now,
+    };
+
+    daySnapshotCache.set(compactDate, snapshot);
+    return snapshot;
+  })();
+
+  dayPoolInFlight.set(compactDate, job);
+  try {
+    return await job;
+  } finally {
+    dayPoolInFlight.delete(compactDate);
+  }
 }
 
 function classifyCyclePhase(history: LadderHistoryPoint[]): {

@@ -49,6 +49,7 @@ interface CapitalTrajectoryCardProps {
   onHorizonChange?: (mode: TrajectoryHorizon) => void;
   threshold?: number;
   aggregate20d?: AggregateDailyBar[];
+  cacheResetSeq?: number;
 }
 
 const INDEX_PREF_KEY = 'ntm_traj_indices_v1';
@@ -446,7 +447,7 @@ function renderEtfTurnoverSvgOverlay(params: {
         x={pL + 4}
         y={Math.max(bandTop + 8, ySurge - 3)}
         fill="#fda4af"
-        fontSize="9.5"
+        fontSize="12"
         opacity={0.85}
         className="font-mono"
       >
@@ -522,6 +523,7 @@ export default function CapitalTrajectoryCard({
   onHorizonChange,
   threshold = 1.5,
   aggregate20d = [],
+  cacheResetSeq = 0,
 }: CapitalTrajectoryCardProps) {
   const [internalMode, setInternalMode] = useState<TrajectoryMode>('intraday');
   const [subTab, setSubTab] = useState<'interval' | null>(null);
@@ -575,6 +577,15 @@ export default function CapitalTrajectoryCard({
   const [aggExtraCache, setAggExtraCache] = useState<
     Partial<Record<'6m' | '1y' | '3y' | '10y', AggregateDailyBar[]>>
   >({});
+
+  useEffect(() => {
+    if (cacheResetSeq <= 0) return;
+    const id = requestAnimationFrame(() => {
+      setAggExtraCache({});
+      setInternalLongData(null);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [cacheResetSeq]);
   const [selectedIndices, setSelectedIndices] = useState<OverlayIndexKey[]>(
     DEFAULT_OVERLAY_INDEX_KEYS
   );
@@ -674,7 +685,7 @@ export default function CapitalTrajectoryCard({
     return () => {
       cancelled = true;
     };
-  }, [longDataProp]);
+  }, [longDataProp, cacheResetSeq]);
 
   useEffect(() => {
     if (
@@ -942,11 +953,11 @@ export default function CapitalTrajectoryCard({
   return (
     <section className="bd-card flex h-full flex-col justify-between overflow-hidden rounded-xl border p-4">
       <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-1.5">
-        {/* Row 1: Unified Header + Horizon & Interval Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Row 1: Unified Fixed Header + Horizon & Interval Tabs (strictly single-line, no wrap) */}
+        <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+          <div className="flex min-w-0 shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
             <TrendingUp className="h-4 w-4 shrink-0 text-red-400" />
-            <h2 className="text-turbopack whitespace-nowrap text-base font-bold">
+            <h2 className="text-turbopack shrink-0 whitespace-nowrap text-base font-bold">
               资金走势：国家队 vs 主力
             </h2>
             <TermTip
@@ -955,16 +966,16 @@ export default function CapitalTrajectoryCard({
               tip="分时页红线用宽基「5分钟涨跌脉冲」实时估测；20日及以上看上交所官方份额申赎。"
               size="sm"
             />
-            <span className="whitespace-nowrap rounded bg-slate-800/90 px-1.5 py-0.5 text-xs text-slate-300">
+            <span className="hidden shrink-0 whitespace-nowrap rounded bg-slate-800/90 px-1.5 py-0.5 text-xs text-slate-300 sm:inline-flex">
               {mode === 'intraday'
-                ? '今日实盘分时'
+                ? '今日分时'
                 : mode === 'interval'
                 ? '区间统计'
                 : isQuarterlyMode
                 ? '官方季报'
                 : '盘后日更'}
             </span>
-            <span className="whitespace-nowrap rounded bg-slate-800/70 px-2 py-0.5 font-mono text-xs text-slate-300">
+            <span className="hidden shrink-0 whitespace-nowrap rounded bg-slate-800/70 px-2 py-0.5 font-mono text-xs text-slate-300 2xl:inline-flex">
               {mode === 'daily'
                 ? daily.length > 0
                   ? `${daily[0].date} ~ ${latestDaily?.date}`
@@ -987,7 +998,7 @@ export default function CapitalTrajectoryCard({
             </span>
           </div>
 
-          <div className="bd-inset flex shrink-0 items-center gap-0.5 rounded-lg border p-1 text-xs">
+          <div className="bd-inset flex shrink-0 flex-nowrap items-center gap-0.5 whitespace-nowrap rounded-lg border p-1 text-xs">
             {(
               [
                 { id: 'intraday', label: '分时' },
@@ -1003,7 +1014,7 @@ export default function CapitalTrajectoryCard({
                 key={tab.id}
                 type="button"
                 onClick={() => setMode(tab.id)}
-                className={`whitespace-nowrap rounded-md px-2 py-1 font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 font-semibold transition ${
                   mode === tab.id
                     ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                     : 'text-slate-300 hover:text-white'
@@ -1015,34 +1026,34 @@ export default function CapitalTrajectoryCard({
           </div>
         </div>
 
-        {/* Row 2: Compact Legend & KPI Pill Strip */}
-        <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-red-400" />
+        {/* Row 2: Fixed Single-Line Legend & KPI Pill Strip */}
+        <div className="flex h-9 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
+          <div className="flex shrink-0 flex-nowrap items-center gap-3 whitespace-nowrap text-xs text-slate-300">
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-400" />
               <span>{mode === 'intraday' ? '宽基脉冲估测' : '汪汪队(国家队)'}</span>
             </span>
             {(mode === 'intraday' || mode === 'daily' || mode === '6m') && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-cyan-400" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400" />
                 <span>全市场主力</span>
               </span>
             )}
             {mode !== 'interval' && showEtfVolume && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-xs bg-amber-400" />
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <span className="h-2 w-2 shrink-0 rounded-xs bg-amber-400" />
                 <span>ETF成交放量</span>
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs tabular-nums">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap text-xs tabular-nums">
             {mode === 'daily' && latestDaily && (
               <>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1">
                   <span className="text-xs text-slate-300">{`汪汪队${daily.length}日`}</span>
                   <strong
-                    className={`font-mono text-[13px] font-bold ${
+                    className={`font-mono text-[15px] font-black ${
                       (latestEtfCum ?? 0) >= 0 ? 'text-red-300' : 'text-emerald-300'
                     }`}
                   >
@@ -1054,7 +1065,7 @@ export default function CapitalTrajectoryCard({
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1">
                   <span className="text-xs text-slate-300">{`主力${daily.length}日`}</span>
                   <strong
-                    className={`font-mono text-[13px] font-bold ${
+                    className={`font-mono text-[15px] font-black ${
                       latestDaily.cumMainForceYi >= 0
                         ? 'text-red-300'
                         : 'text-emerald-300'
@@ -1071,7 +1082,7 @@ export default function CapitalTrajectoryCard({
                 {intraday.length > 0 && (
                   <span className="bd-inset inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1">
                     <span className="text-xs text-slate-300">大盘ETF成交</span>
-                    <strong className="font-mono text-[13px] font-bold text-white">
+                    <strong className="font-mono text-[15px] font-black text-white">
                       {formatYiSmart(totalIntradayTurnoverYi)}
                     </strong>
                   </span>
@@ -1080,7 +1091,7 @@ export default function CapitalTrajectoryCard({
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1">
                     <span className="text-xs text-slate-300">ETF估测净流</span>
                     <strong
-                      className={`font-mono text-[13px] font-bold ${
+                      className={`font-mono text-[15px] font-black ${
                         latestIntraday.cumEtfSignedYi >= 0
                           ? 'text-red-300'
                           : 'text-emerald-300'
@@ -1094,7 +1105,7 @@ export default function CapitalTrajectoryCard({
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1">
                     <span className="text-xs text-slate-300">今日主力</span>
                     <strong
-                      className={`font-mono text-[13px] font-bold ${
+                      className={`font-mono text-[15px] font-black ${
                         displayTodayMainYi >= 0 ? 'text-red-300' : 'text-emerald-300'
                       }`}
                     >
@@ -1180,16 +1191,16 @@ export default function CapitalTrajectoryCard({
           </div>
         </div>
 
-        {/* Row 3: Overlay Index Chips OR Custom Interval Picker (locked min-height across mode switches) */}
+        {/* Row 3: Overlay Index Chips OR Custom Interval Picker (strictly locked 36px height, no wrap) */}
         {mode === 'interval' ? (
-          <div className="bd-inset flex min-h-[38px] flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1 text-xs">
-            <div className="flex flex-wrap items-center gap-1">
+          <div className="bd-inset flex h-9 shrink-0 flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs">
+            <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap">
               {INTERVAL_PRESETS.map((p) => (
                 <button
                   key={p.key}
                   type="button"
                   onClick={() => applyIntervalPreset(p)}
-                  className={`rounded px-2 py-0.5 font-semibold transition ${
+                  className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-semibold transition ${
                     activePreset === p.key
                       ? 'bg-cyan-500/25 text-cyan-100 ring-1 ring-cyan-400/50'
                       : 'text-slate-300 hover:bg-white/[0.1] hover:text-white'
@@ -1200,7 +1211,7 @@ export default function CapitalTrajectoryCard({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+            <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap font-mono text-xs">
               <span className="text-slate-300">起</span>
               <select
                 aria-label="起始日期"
@@ -1239,8 +1250,8 @@ export default function CapitalTrajectoryCard({
             </div>
           </div>
         ) : (
-          <div className="flex min-h-[28px] flex-wrap items-center gap-1 text-xs">
-            <span className="shrink-0 text-slate-300">叠加：</span>
+          <div className="flex h-9 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
+            <span className="shrink-0 whitespace-nowrap text-slate-300">叠加：</span>
             {TRAJECTORY_OVERLAY_INDICES.map((meta) => {
               const active = selectedIndices.includes(meta.key);
               return (
@@ -1248,7 +1259,7 @@ export default function CapitalTrajectoryCard({
                   key={meta.key}
                   type="button"
                   onClick={() => toggleOverlayIndex(meta.key)}
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 transition ${
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 py-0.5 transition ${
                     active
                       ? 'border-slate-600 bg-slate-800/90 text-slate-100'
                       : 'border-slate-700/80 bg-transparent text-slate-300 hover:border-slate-700 hover:text-slate-300'
@@ -1625,16 +1636,16 @@ export default function CapitalTrajectoryCard({
                       }
                     }}
                   >
-                    <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#22d3ee" fontSize="11">
+                    <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#22d3ee" fontSize="12">
                       {maxMain.toFixed(0)}亿
                     </text>
-                    <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#22d3ee" fontSize="11">
+                    <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#22d3ee" fontSize="12">
                       {minMain.toFixed(0)}亿
                     </text>
-                    <text x={W - pR + 6} y={pT + 6} textAnchor="start" fill="#f87171" fontSize="11">
+                    <text x={W - pR + 6} y={pT + 6} textAnchor="start" fill="#f87171" fontSize="12">
                       {maxEtf.toFixed(0)}亿
                     </text>
-                    <text x={W - pR + 6} y={pT + pH} textAnchor="start" fill="#f87171" fontSize="11">
+                    <text x={W - pR + 6} y={pT + pH} textAnchor="start" fill="#f87171" fontSize="12">
                       {minEtf.toFixed(0)}亿
                     </text>
 
@@ -1683,7 +1694,7 @@ export default function CapitalTrajectoryCard({
                                 fill={
                                   idx === daily.length - 1 ? '#e2e8f0' : '#64748b'
                                 }
-                                fontSize="11"
+                                fontSize="12"
                                 className="font-mono"
                               >
                                 {d.date.slice(5)}
@@ -1709,7 +1720,7 @@ export default function CapitalTrajectoryCard({
                                   y={zeroBarY - barH - 3}
                                   textAnchor="middle"
                                   fill="#fbbf24"
-                                  fontSize="11.5"
+                                  fontSize="12"
                                 >
                                   ★
                                 </text>
@@ -1815,7 +1826,7 @@ export default function CapitalTrajectoryCard({
                             y={yEtf(lastPt.d.cumEtfNetYi!) - 8}
                             textAnchor="end"
                             fill="#fca5a5"
-                            fontSize="11.5"
+                            fontSize="12"
                             fontWeight="600"
                             className="font-mono"
                           >
@@ -1910,17 +1921,17 @@ export default function CapitalTrajectoryCard({
               {/* Left Y-axis: Today Real Main Force Cumulative (Cyan) or 5-min Turnover */}
               {hasIntraMainCurve ? (
                 <>
-                  <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#22d3ee" fontSize="11">
+                  <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#22d3ee" fontSize="12">
                     {maxIntraMain >= 0 ? '+' : ''}
                     {maxIntraMain.toFixed(0)}亿
                   </text>
-                  <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#22d3ee" fontSize="11">
+                  <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#22d3ee" fontSize="12">
                     {minIntraMain.toFixed(0)}亿
                   </text>
                 </>
               ) : (
                 <>
-                  <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#cbd5e1" fontSize="11">
+                  <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#cbd5e1" fontSize="12">
                     0亿
                   </text>
                   <text
@@ -1928,7 +1939,7 @@ export default function CapitalTrajectoryCard({
                     y={pT + pH - pH * 0.45}
                     textAnchor="end"
                     fill="#cbd5e1"
-                    fontSize="11"
+                    fontSize="12"
                   >
                     {maxBarYi.toFixed(1)}亿
                   </text>
@@ -1936,11 +1947,11 @@ export default function CapitalTrajectoryCard({
               )}
 
               {/* Right Y-axis: National Team Broad-Cap ETF Signed Pulse */}
-              <text x={W - pR + 6} y={pT + 6} textAnchor="start" fill="#f87171" fontSize="11">
+              <text x={W - pR + 6} y={pT + 6} textAnchor="start" fill="#f87171" fontSize="12">
                 {maxSig >= 0 ? '+' : ''}
                 {maxSig.toFixed(0)}亿
               </text>
-              <text x={W - pR + 6} y={pT + pH} textAnchor="start" fill="#34d399" fontSize="11">
+              <text x={W - pR + 6} y={pT + pH} textAnchor="start" fill="#34d399" fontSize="12">
                 {minSig.toFixed(0)}亿
               </text>
 
@@ -1961,7 +1972,7 @@ export default function CapitalTrajectoryCard({
                       y={H - 8}
                       textAnchor="middle"
                       fill="#cbd5e1"
-                      fontSize="11"
+                      fontSize="12"
                       className="font-mono"
                     >
                       {tk.label}
@@ -2033,7 +2044,7 @@ export default function CapitalTrajectoryCard({
                               x={pL + 4}
                               y={Math.max(pT + 12, y5mSurge - 3)}
                               fill="#fda4af"
-                              fontSize="9.5"
+                              fontSize="12"
                               opacity={0.85}
                               className="font-mono"
                             >
@@ -2345,18 +2356,18 @@ export default function CapitalTrajectoryCard({
                       }
                     }}
                   >
-                    <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#f87171" fontSize="11">
+                    <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#f87171" fontSize="12">
                       {maxC >= 0 ? '+' : ''}
                       {maxC.toFixed(0)}亿
                     </text>
-                    <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#fca5a5" fontSize="11">
+                    <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#fca5a5" fontSize="12">
                       {minC.toFixed(0)}亿
                     </text>
-                    <text x={W - pR + 6} y={pT + 6} textAnchor="start" fill="#22d3ee" fontSize="11">
+                    <text x={W - pR + 6} y={pT + 6} textAnchor="start" fill="#22d3ee" fontSize="12">
                       {pHi >= 0 ? '+' : ''}
                       {pHi.toFixed(1)}%
                     </text>
-                    <text x={W - pR + 6} y={pT + pH} textAnchor="start" fill="#22d3ee" fontSize="11">
+                    <text x={W - pR + 6} y={pT + pH} textAnchor="start" fill="#22d3ee" fontSize="12">
                       {pLo.toFixed(1)}%
                     </text>
 
@@ -2386,7 +2397,7 @@ export default function CapitalTrajectoryCard({
                               y={H - 7}
                               textAnchor="middle"
                               fill="#cbd5e1"
-                              fontSize="11"
+                              fontSize="12"
                               className="font-mono"
                             >
                               {sList.length > 24
@@ -2579,11 +2590,11 @@ export default function CapitalTrajectoryCard({
                     }
                   }}
                 >
-                  <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#f87171" fontSize="11">
+                  <text x={pL - 6} y={pT + 6} textAnchor="end" fill="#f87171" fontSize="12">
                     {maxCum >= 0 ? '+' : ''}
                     {maxCum.toFixed(0)}亿
                   </text>
-                  <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#fca5a5" fontSize="11">
+                  <text x={pL - 6} y={pT + pH} textAnchor="end" fill="#fca5a5" fontSize="12">
                     {minCum.toFixed(0)}亿
                   </text>
 
@@ -2596,7 +2607,7 @@ export default function CapitalTrajectoryCard({
                         ? '#22d3ee'
                         : '#94a3b8'
                     }
-                    fontSize="11"
+                    fontSize="12"
                   >
                     {useMainForceRight
                       ? `${maxRight >= 0 ? '+' : ''}${maxRight.toFixed(0)}亿`
@@ -2611,7 +2622,7 @@ export default function CapitalTrajectoryCard({
                         ? '#22d3ee'
                         : '#94a3b8'
                     }
-                    fontSize="11"
+                    fontSize="12"
                   >
                     {useMainForceRight
                       ? `${minRight.toFixed(0)}亿`
@@ -2647,7 +2658,7 @@ export default function CapitalTrajectoryCard({
                           y={H - 8}
                           textAnchor="middle"
                           fill={i === pts.length - 1 ? '#e2e8f0' : '#64748b'}
-                          fontSize="11"
+                          fontSize="12"
                           className="font-mono"
                         >
                           {mode === '6m'
@@ -2685,7 +2696,7 @@ export default function CapitalTrajectoryCard({
                             y={isPos ? by - 3 : by + bh + 9}
                             textAnchor="middle"
                             fill={isPos ? '#fca5a5' : '#6ee7b7'}
-                            fontSize="11.5"
+                            fontSize="12"
                             fontWeight="600"
                             className="font-mono"
                           >
@@ -2809,7 +2820,7 @@ export default function CapitalTrajectoryCard({
                     }
                     textAnchor="end"
                     fill="#fecaca"
-                    fontSize="11"
+                    fontSize="12"
                     fontWeight="600"
                     paintOrder="stroke"
                     stroke="#121212"
@@ -2853,10 +2864,10 @@ export default function CapitalTrajectoryCard({
 
       {/* Bottom Compact Real-Data Footer (keeps Intraday chart area full-size like 40D) */}
       {mode === 'intraday' && intradaySummary && intradayAssess && (
-        <div className="bd-inset mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-2.5 py-1.5 text-xs tabular-nums">
+        <div className="bd-inset mt-1.5 flex shrink-0 flex-nowrap items-center justify-between gap-3 overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs tabular-nums">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <span
-              className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold leading-none ${intradayAssess.badgeClass}`}
+              className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-semibold leading-none ${intradayAssess.badgeClass}`}
             >
               {intradayAssess.badge}
             </span>
@@ -2864,7 +2875,7 @@ export default function CapitalTrajectoryCard({
               {intradayAssess.conclusion}
             </span>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 font-mono text-xs text-slate-300">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap font-mono text-xs text-slate-300">
             {intradaySummary.morningEtfPulseYi !== null && (
               <span>早盘 {formatArrowYiSmart(intradaySummary.morningEtfPulseYi)}</span>
             )}

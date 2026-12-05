@@ -55,19 +55,19 @@ export default function SectorRotation5dCard({
     return base;
   }, [rows, filter]);
 
-  const visibleRows = showAll ? filteredRows : filteredRows.slice(0, 12);
+  const visibleRows = showAll ? filteredRows : filteredRows.slice(0, 20);
 
   return (
     <section
       id="sec-rotation"
-      className="hud-frame flex h-full min-h-0 flex-col scroll-mt-16 rounded-2xl border p-4"
+      className="hud-frame flex h-full min-h-0 flex-col overflow-hidden scroll-mt-16 rounded-2xl border p-3"
     >
       {/* Header */}
-      <div className="shrink-0 space-y-2 border-b border-slate-800 pb-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="shrink-0 space-y-1.5 border-b border-slate-800 pb-2">
+        <div className="flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <CalendarRange className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
-            <h2 className="text-turbopack text-[15px] font-bold">
+            <h2 className="text-turbopack truncate text-[15px] font-bold">
               近5日行业资金轮动与连买持久化矩阵
             </h2>
             <TermTip
@@ -77,13 +77,13 @@ export default function SectorRotation5dCard({
               size="sm"
             />
           </div>
-          <span className="shrink-0 rounded bg-[#171d28] px-2 py-0.5 font-mono text-xs text-slate-300">
+          <span className="shrink-0 whitespace-nowrap rounded bg-[#171d28] px-2 py-0.5 font-mono text-xs text-slate-300">
             连续吸金 {counts.streak} · 今日转正 {counts.turn}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="bd-inset inline-flex flex-wrap rounded-lg border p-0.5 text-xs">
+        <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+          <div className="bd-inset inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border p-0.5 text-xs">
             {(
               [
                 { id: 'all', label: `全部 (${counts.total})` },
@@ -96,7 +96,7 @@ export default function SectorRotation5dCard({
                 key={tab.id}
                 type="button"
                 onClick={() => setFilter(tab.id)}
-                className={`whitespace-nowrap rounded-md px-2 py-1 font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 font-semibold transition ${
                   filter === tab.id
                     ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                     : 'text-slate-300 hover:text-white'
@@ -107,13 +107,13 @@ export default function SectorRotation5dCard({
             ))}
           </div>
 
-          {filteredRows.length > 12 && (
+          {filteredRows.length > 20 && (
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="rounded-lg border border-white/[0.1] bg-[#131822] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-indigo-400/50 hover:text-white"
+              className="shrink-0 whitespace-nowrap rounded-lg border border-white/[0.1] bg-[#131822] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-indigo-400/50 hover:text-white"
             >
-              {showAll ? '收起至前12' : `展开全部 (${filteredRows.length})`}
+              {showAll ? '收起至前20' : `展开全部 (${filteredRows.length})`}
             </button>
           )}
         </div>
@@ -166,17 +166,17 @@ export default function SectorRotation5dCard({
                       </div>
                       <div className="mt-0.5 flex items-center gap-1.5">
                         {row.streakInflowDays >= 2 ? (
-                          <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-amber-200">
+                          <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold leading-none text-amber-200">
                             <Flame className="h-2.5 w-2.5 text-amber-300" />
                             {row.streakInflowDays}连买
                           </span>
                         ) : row.streakInflowDays === 1 ? (
-                          <span className="inline-flex items-center gap-0.5 rounded border border-red-400/30 bg-red-500/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-red-200">
+                          <span className="inline-flex items-center gap-0.5 rounded border border-red-400/30 bg-red-500/10 px-1.5 py-0.5 text-xs font-semibold leading-none text-red-200">
                             <TrendingUp className="h-2.5 w-2.5" />
                             转正
                           </span>
                         ) : (
-                          <span className="text-[11px] leading-none text-slate-500">流出中</span>
+                          <span className="text-xs leading-none text-slate-500">流出中</span>
                         )}
                         <div
                           className="inline-flex h-3 items-end gap-[2px] rounded border border-white/[0.06] bg-[#0b0f17] px-1 py-0.5"
@@ -231,7 +231,7 @@ export default function SectorRotation5dCard({
                               {formatArrowYiSmart(cell.netYi)}
                             </div>
                             <div
-                              className={`mt-0.5 text-[11px] font-medium whitespace-nowrap ${
+                              className={`mt-0.5 text-xs font-medium whitespace-nowrap ${
                                 cell.changePct > 0
                                   ? 'text-red-300'
                                   : cell.changePct < 0

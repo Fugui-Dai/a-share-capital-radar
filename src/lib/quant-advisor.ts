@@ -1,6 +1,6 @@
 import type { EtfSharesPayload } from '@/app/api/etf/shares/route';
 import type { LongTrajectoryPayload } from '@/app/api/market/long-trajectory/route';
-import type { UnusualAlertItem } from '@/app/api/market/news/route';
+import type { MarketNewsItem, UnusualAlertItem } from '@/app/api/market/news/route';
 import type {
   DailyTrajectoryPoint,
   IntradayBucketPoint,
@@ -50,6 +50,53 @@ export type MacroQuadrantKey =
   | 'stagflation'
   | 'neutral';
 
+export type CrossMarketTrackKey =
+  | 'us'
+  | 'asia'
+  | 'crypto'
+  | 'metals'
+  | 'commodities'
+  | 'futures'
+  | 'fx';
+
+export type CrossMarketTone = 'rose' | 'emerald' | 'amber' | 'sky';
+
+export interface CrossMarketSignalTrack {
+  key: CrossMarketTrackKey;
+  title: string;
+  sessionLabel: string;
+  tone: CrossMarketTone;
+  statusBadge: string;
+  metricsText: string;
+  reason: string;
+  judgment: string;
+  advice: string;
+}
+
+export interface CrossMarketSummaryItem {
+  key: string;
+  title: string;
+  content: string;
+  tone?: CrossMarketTone;
+}
+
+export interface CrossMarketContextInput {
+  indices?: MarketFlowPayload['indices'];
+  breadth?: MarketFlowPayload['breadth'];
+  sectors?: MarketFlowPayload['sectors'];
+  mainNetYi?: number;
+  newsItems?: MarketNewsItem[];
+}
+
+export interface CrossMarketBrief {
+  ready: boolean;
+  overallTone: CrossMarketTone;
+  overallBadge: string;
+  overallVerdict: string;
+  summaryItems: CrossMarketSummaryItem[];
+  tracks: CrossMarketSignalTrack[];
+}
+
 export interface GlobalMacroSignal {
   ready: boolean;
   level: GlobalMacroLevel;
@@ -67,9 +114,15 @@ export interface GlobalMacroSignal {
     fxPressurePct: number | null;
     oilPct: number | null;
     goldPct: number | null;
+    silverPct: number | null;
+    copperPct: number | null;
+    btcPct: number | null;
+    ethPct: number | null;
+    nqPct: number | null;
     dxyPct: number | null;
     cnhPct: number | null;
   };
+  crossMarket: CrossMarketBrief;
 }
 
 export interface WallStreetRiskModel {
@@ -195,29 +248,819 @@ function avgDefined(vals: (number | undefined | null)[]): number | null {
   return Number((valid.reduce((s, v) => s + v, 0) / valid.length).toFixed(2));
 }
 
+function fmtPct(v: number | undefined | null, digits = 2): string {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '--';
+  return `${v > 0 ? '+' : ''}${v.toFixed(digits)}%`;
+}
+
+function getZonedDayMinutes(now: Date, timeZone: string): { isWeekday: boolean; mins: number } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const wd = parts.find((p) => p.type === 'weekday')?.value ?? '';
+    const hh = Number(parts.find((p) => p.type === 'hour')?.value ?? '0') % 24;
+    const mm = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+    return {
+      isWeekday: wd !== 'Sat' && wd !== 'Sun',
+      mins: hh * 60 + mm,
+    };
+  } catch {
+    const bj = new Date(now.getTime() + 8 * 3600 * 1000);
+    const day = bj.getUTCDay();
+    return {
+      isWeekday: day !== 0 && day !== 6,
+      mins: bj.getUTCHours() * 60 + bj.getUTCMinutes(),
+    };
+  }
+}
+
+interface CrossMarketSessionClocks {
+  usLabel: string;
+  usIsOpen: boolean;
+  usIsPreMarket: boolean;
+  asiaLabel: string;
+  asiaIsPreAShare: boolean;
+  asiaIsClosed: boolean;
+  futuresLabel: string;
+  futuresIsNight: boolean;
+}
+
+function getCrossMarketSessionClocks(now?: Date): CrossMarketSessionClocks {
+  if (!now) {
+    return {
+      usLabel: '美股与期指实时联动',
+      usIsOpen: false,
+      usIsPreMarket: false,
+      asiaLabel: '日韩与亚太联动',
+      asiaIsPreAShare: false,
+      asiaIsClosed: true,
+      futuresLabel: '国内外期指接力',
+      futuresIsNight: false,
+    };
+  }
+  const et = getZonedDayMinutes(now, 'America/New_York');
+  const bjt = getZonedDayMinutes(now, 'Asia/Shanghai');
+
+  let usLabel = '美股休市(看期指)';
+  let usIsOpen = false;
+  let usIsPreMarket = false;
+  if (et.isWeekday) {
+    if (et.mins >= 9 * 60 + 30 && et.mins < 16 * 60) {
+      usLabel = '美股盘中交易中';
+      usIsOpen = true;
+    } else if (et.mins >= 4 * 60 && et.mins < 9 * 60 + 30) {
+      usLabel = '美股盘前期指';
+      usIsPreMarket = true;
+    } else {
+      usLabel = '美股已收盘';
+    }
+  } else if (bjt.isWeekday && bjt.mins < 9 * 60) {
+    usLabel = '美股已收盘';
+  }
+
+  let asiaLabel = '日韩休市';
+  let asiaIsPreAShare = false;
+  let asiaIsClosed = true;
+  if (bjt.isWeekday) {
+    if (bjt.mins >= 8 * 60 && bjt.mins < 9 * 60 + 30) {
+      asiaLabel = '日韩早盘领先A股';
+      asiaIsPreAShare = true;
+      asiaIsClosed = false;
+    } else if (bjt.mins >= 9 * 60 + 30 && bjt.mins <= 14 * 60 + 30) {
+      asiaLabel = '日韩与A股同步';
+      asiaIsClosed = false;
+    } else if (bjt.mins > 14 * 60 + 30) {
+      asiaLabel = '日韩已收盘定调';
+    } else {
+      asiaLabel = '昨日日韩收盘';
+    }
+  }
+
+  const futuresIsNight = bjt.mins >= 21 * 60 || bjt.mins < 5 * 60 + 30;
+  const futuresLabel = futuresIsNight
+    ? '夜盘紧盯明日开盘'
+    : bjt.isWeekday && bjt.mins >= 9 * 60 && bjt.mins <= 15 * 60 + 15
+      ? '期货日盘联动'
+      : '外盘期指接力';
+
+  return {
+    usLabel,
+    usIsOpen,
+    usIsPreMarket,
+    asiaLabel,
+    asiaIsPreAShare,
+    asiaIsClosed,
+    futuresLabel,
+    futuresIsNight,
+  };
+}
+
+function findCrossMarketHeadline(
+  newsItems: MarketNewsItem[] | undefined,
+  patterns: RegExp
+): string | null {
+  if (!newsItems || newsItems.length === 0) return null;
+  for (const item of newsItems) {
+    const raw = (item.title || item.summary || '').replace(/\s+/g, ' ').trim();
+    if (!raw || !patterns.test(raw)) continue;
+    const clean = raw.replace(/^【[^】]{1,18}】/, '').trim() || raw;
+    return clean.length > 44 ? `${clean.slice(0, 44)}…` : clean;
+  }
+  return null;
+}
+
+/**
+ * Evaluates all 6 cross-market categories (US Equities, JP/KR/Asia Tech, 24/7 Crypto,
+ * Gold & Silver, Commodities Oil/Copper, Domestic & Offshore Futures + FX) with live timezone
+ * session states, explicit rise/fall reasons, overall synthesis summary, and A-share guidance.
+ */
+export function evaluateCrossMarketBrief(
+  windvanes?: GlobalWindvaneItem[],
+  now?: Date,
+  context?: CrossMarketContextInput
+): CrossMarketBrief {
+  const items = windvanes ?? [];
+  if (items.length === 0) {
+    return {
+      ready: false,
+      overallTone: 'sky',
+      overallBadge: '跨市场连接中',
+      overallVerdict: '正在拉取美股、日韩、虚拟币、黄金白银、原油伦铜与期货实时报价...',
+      summaryItems: [],
+      tracks: [],
+    };
+  }
+
+  const bySym = new Map(items.map((i) => [i.symbol, i]));
+  const clocks = getCrossMarketSessionClocks(now);
+  const newsItems = context?.newsItems;
+
+  const a50 = bySym.get('CHA50');
+  const nq = bySym.get('NQ');
+  const if0 = bySym.get('IF0');
+  const au0 = bySym.get('AU0');
+  const cu0 = bySym.get('CU0');
+
+  const ixic = bySym.get('IXIC');
+  const spx = bySym.get('SPX');
+  const dji = bySym.get('DJI');
+
+  const n225 = bySym.get('N225');
+  const kospi = bySym.get('KOSPI');
+  const twii = bySym.get('TWII');
+  const hsi = bySym.get('HSI');
+  const hstech = bySym.get('HSTECH');
+
+  const btc = bySym.get('BTC');
+  const eth = bySym.get('ETH');
+
+  const xau = bySym.get('XAU');
+  const xag = bySym.get('XAG');
+  const cl = bySym.get('CL');
+  const cad = bySym.get('CAD');
+  const dxy = bySym.get('DXY');
+  const usdcnh = bySym.get('USDCNH');
+  const usdjpy = bySym.get('USDJPY');
+  const eurusd = bySym.get('EURUSD');
+  const gbpusd = bySym.get('GBPUSD');
+
+  const dxyPct = dxy?.changePct ?? 0;
+  const cnhPct = usdcnh?.changePct ?? 0;
+  const jpyPct = usdjpy?.changePct ?? 0;
+  const eurPct = eurusd?.changePct ?? 0;
+
+  // 1. US Equities & Index Futures
+  const usRefPct = clocks.usIsPreMarket && nq
+    ? nq.changePct
+    : avgDefined([ixic?.changePct, spx?.changePct, nq?.changePct]) ?? 0;
+  const usSpreadTechVsDow =
+    ixic && dji ? Number((ixic.changePct - dji.changePct).toFixed(2)) : 0;
+  const usNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:美股|纳斯达克|纳指|标普500|道琼斯|道指|美联储|美债收益率|非农)/
+  );
+  let usReasonCore = '';
+  if (usSpreadTechVsDow >= 0.45) {
+    usReasonCore = `纳指跑赢道指 ${usSpreadTechVsDow.toFixed(2)}%${
+      dxyPct <= -0.12 ? '叠加美元指数走弱减轻估值压制' : ''
+    }，华尔街资金集中流向AI算力与成长科技、传统蓝筹偏稳。`;
+  } else if (usSpreadTechVsDow <= -0.45) {
+    usReasonCore = `道指强于纳指 ${Math.abs(usSpreadTechVsDow).toFixed(2)}%，美股资金高切低从高估值科技流向金融、工业等防御蓝筹。`;
+  } else if (usRefPct >= 0.45) {
+    usReasonCore = dxyPct <= -0.12
+      ? `美元指数回落(${fmtPct(dxyPct)})缓解无风险利率压力，带动美股科技与大盘同步修复走强。`
+      : `隔夜/期指风险偏好抬升，增量买盘推动纳指与标普权重同步回暖。`;
+  } else if (usRefPct <= -0.45) {
+    usReasonCore = dxyPct >= 0.18
+      ? `美元指数走强(${fmtPct(dxyPct)})抬高融资与估值分母，触发美股高位科技与指数获利回吐。`
+      : `前期获利盘兑现与避险情绪升温，导致纳指/标普及期指重心下移。`;
+  } else {
+    usReasonCore = `美元指数(${fmtPct(dxyPct)})平稳且科技/蓝筹无剧烈剪刀差，美股处于温和换手整理。`;
+  }
+  const usReason = usNews ? `${usReasonCore}（快讯：${usNews}）` : usReasonCore;
+
+  let usTone: CrossMarketTone = 'sky';
+  let usBadge = '震荡分化';
+  let usJudgment = '美股涨跌温和，科技与传统蓝筹暂未出现单边破位或共振暴涨。';
+  let usAdvice = '美股暂不构成强拖累，A股按自身主线轮动低吸即可。';
+  if (ixic && dji && ixic.changePct >= 0.45 && dji.changePct <= -0.25) {
+    usTone = 'amber';
+    usBadge = '科技强于蓝筹';
+    usJudgment = `${clocks.usLabel}，纳指与科技期指明显跑赢道指，华尔街资金仍在抱团AI与算力科技。`;
+    usAdvice = '明天A股科技/算力/CPO板块开盘有情绪催化，但大盘蓝筹权重大概率偏稳。';
+  } else if (usRefPct >= 0.85) {
+    usTone = 'rose';
+    usBadge = '偏暖风偏';
+    usJudgment = `${clocks.usLabel}，美股风险偏好显著回暖，科技与大盘同步走强。`;
+    usAdvice = '利好A股次日开盘风险偏好与成长科技修复，适合顺势关注领涨硬件与软件。';
+  } else if (usRefPct <= -0.95) {
+    usTone = 'emerald';
+    usBadge = '美股承压防联动';
+    usJudgment = `${clocks.usLabel}，美股/纳指期指走弱释放避险情绪，易对亚太科技估值形成压制。`;
+    usAdvice = '明日A股成长科技开盘防低开分歧，早盘前15分钟先观察承接、切忌急着追高。';
+  }
+  const usTrack: CrossMarketSignalTrack = {
+    key: 'us',
+    title: '① 美股与美期指',
+    sessionLabel: clocks.usLabel,
+    tone: usTone,
+    statusBadge: usBadge,
+    metricsText: [
+      ixic ? `纳指 ${fmtPct(ixic.changePct)}` : null,
+      spx ? `标普 ${fmtPct(spx.changePct)}` : null,
+      dji ? `道指 ${fmtPct(dji.changePct)}` : null,
+      nq ? `纳期 ${fmtPct(nq.changePct)}` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: usReason,
+    judgment: usJudgment,
+    advice: usAdvice,
+  };
+
+  // 2. JP / KR / HK / TW Asia Tech Chain
+  const jpKrAvg = avgDefined([n225?.changePct, kospi?.changePct]) ?? 0;
+  const asiaAllAvg = avgDefined([n225?.changePct, kospi?.changePct, hstech?.changePct, twii?.changePct]) ?? jpKrAvg;
+  const asiaVals = [n225?.changePct, kospi?.changePct, hstech?.changePct, twii?.changePct].filter(
+    (v): v is number => typeof v === 'number'
+  );
+  const asiaSpread =
+    asiaVals.length >= 2 ? Math.max(...asiaVals) - Math.min(...asiaVals) : 0;
+  const asiaNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:日经|日本央行|韩国股市|KOSPI|恒生指数|恒生科技|港股|亚太股市|台股)/
+  );
+  let asiaReasonCore = '';
+  if (asiaAllAvg >= 0.7) {
+    asiaReasonCore =
+      usRefPct >= 0.35
+        ? '受隔夜美股走强外溢带动，东亚半导体、存储与高端制造链迎来外资顺周期加仓。'
+        : '港股/日韩迎来区域外资独立回流与估值修复，亚太风偏强于欧美基准。';
+  } else if (asiaAllAvg <= -0.7) {
+    asiaReasonCore =
+      usRefPct <= -0.35
+        ? '受隔夜美股/纳指走弱传导，亚太半导体与外资重仓科技股同步承压回调。'
+        : '区域外资兑现获利筹码叠加汇率波动扰动，日韩港台权重买盘阶段性收缩。';
+  } else if (asiaSpread >= 1.4) {
+    asiaReasonCore =
+      '亚太内部冷热分化明显：日韩半导体链与港股内需科技各走本地产业景气逻辑，尚未共振。';
+  } else {
+    asiaReasonCore =
+      '隔夜外盘波动可控叠加亚太汇率平稳，日经、韩国与港股以窄幅震荡整固为主。';
+  }
+  const asiaReason = asiaNews ? `${asiaReasonCore}（快讯：${asiaNews}）` : asiaReasonCore;
+
+  let asiaTone: CrossMarketTone = 'sky';
+  let asiaBadge = '东亚平稳';
+  let asiaJudgment = `${clocks.asiaLabel}，日韩港股市波动温和，亚太外资资金面正常。`;
+  let asiaAdvice = '关注恒生科技与日韩半导体的日内切仓方向，A股跟谁强就偏向哪条线。';
+  if (jpKrAvg >= 1.2 || asiaAllAvg >= 1.1) {
+    asiaTone = 'rose';
+    asiaBadge = '半导体/科技领涨';
+    asiaJudgment = `${clocks.asiaLabel}，日韩股市强势领涨（日经${fmtPct(n225?.changePct, 1)} / 韩${fmtPct(kospi?.changePct, 1)}），东亚芯片与高端制造风险偏好活跃。`;
+    asiaAdvice = clocks.asiaIsPreAShare
+      ? '日韩早盘提前打样走强，利好A股今天竞价与半导体、存储芯片、消费电子板块表现！'
+      : '亚太制造与半导体链形成正反馈，回调的A股芯片/AI硬件更值得留意低吸。';
+  } else if (jpKrAvg <= -1.2 || asiaAllAvg <= -1.1) {
+    asiaTone = 'emerald';
+    asiaBadge = '亚太回调谨慎';
+    asiaJudgment = `${clocks.asiaLabel}，日韩股市与港股科技偏弱，东亚外资出现阶段性风险回避。`;
+    asiaAdvice = clocks.asiaIsPreAShare
+      ? '日韩早上率先低开走弱，A股开盘易受外资联动拖累，先防守少接飞刀。'
+      : '外资整体风险偏好偏低，A股权重股及外资重仓成长股注意防补跌。';
+  }
+  const asiaTrack: CrossMarketSignalTrack = {
+    key: 'asia',
+    title: '② 日韩与亚太盘',
+    sessionLabel: clocks.asiaLabel,
+    tone: asiaTone,
+    statusBadge: asiaBadge,
+    metricsText: [
+      n225 ? `日经 ${fmtPct(n225.changePct)}` : null,
+      kospi ? `韩 ${fmtPct(kospi.changePct)}` : null,
+      hstech ? `恒科 ${fmtPct(hstech.changePct)}` : null,
+      hsi ? `恒指 ${fmtPct(hsi.changePct)}` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: asiaReason,
+    judgment: asiaJudgment,
+    advice: asiaAdvice,
+  };
+
+  // 3. Crypto (24/7 Liquidity & Speculation Canary)
+  const btcPct = btc?.changePct ?? null;
+  const ethPct = eth?.changePct ?? null;
+  const cryptoNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:比特币|以太坊|\bBTC\b|\bETH\b|加密货币|虚拟货币)/
+  );
+  let cryptoReasonCore = '';
+  if ((btcPct ?? 0) <= -2.2) {
+    cryptoReasonCore =
+      dxyPct >= 0.15
+        ? `美元走强(${fmtPct(dxyPct)})收紧美元边际流动性，引发24H高杠杆多头连锁止损去杠杆。`
+        : usRefPct <= -0.35
+          ? '与纳指风险偏好降温共振，全球最敏感的24小时投机资金率先降仓撤离。'
+          : '冲高后缺乏新增合规买盘承接，高位多头获利兑现引发程序化杠杆清理。';
+  } else if ((btcPct ?? 0) >= 2.0) {
+    cryptoReasonCore =
+      dxyPct <= -0.12
+        ? `美元走弱(${fmtPct(dxyPct)})放大宽松流动性预期，高敏感资金做多叠加空头回补推升币价。`
+        : '全球风险偏好升温，BTC与ETH现货买盘活跃带动高弹性投机资产领涨。';
+  } else if (btcPct !== null && ethPct !== null && Math.abs(ethPct - btcPct) >= 1.8) {
+    cryptoReasonCore =
+      '比特币主仓横盘蓄势、以太坊高Beta弹性放大，属币圈场内高低切换轮动。';
+  } else {
+    cryptoReasonCore =
+      '美元利率预期稳定且未现集中爆仓清算，24H投机流动性保持均衡换手。';
+  }
+  const cryptoReason = cryptoNews
+    ? `${cryptoReasonCore}（快讯：${cryptoNews}）`
+    : cryptoReasonCore;
+
+  let cryptoTone: CrossMarketTone = 'sky';
+  let cryptoBadge = '情绪温和';
+  let cryptoJudgment = '比特币与以太坊波动在常规区间，全球24小时高风险流动性暂未抽血。';
+  let cryptoAdvice = '虚拟币未对高弹性资金形成踩踏传导，A股题材与游资可按常态节奏观察。';
+  if (btcPct !== null && btcPct <= -4.5) {
+    cryptoTone = 'emerald';
+    cryptoBadge = '去杠杆降温警报';
+    cryptoJudgment = `比特币24H大跌 ${fmtPct(btcPct)}${ethPct !== null ? `（以太坊同步 ${fmtPct(ethPct)}）` : ''}，代表全球最敏感的高风险资金正在主动去杠杆收缩。`;
+    cryptoAdvice = '历史经验看，币圈暴跌次日易拖累高估值成长与A股高位纯题材小票：少追连板、控仓防高波。';
+  } else if (btcPct !== null && btcPct <= -2.2) {
+    cryptoTone = 'amber';
+    cryptoBadge = '风险偏好偏谨慎';
+    cryptoJudgment = `比特币走弱(${fmtPct(btcPct)}${ethPct !== null ? ` / 以太坊 ${fmtPct(ethPct)}` : ''})，说明夜间美元高风险投机盘偏向谨慎。`;
+    cryptoAdvice = '对高估值小票题材少一点激进追涨，优先看有业绩或有主力真买的板块。';
+  } else if (btcPct !== null && btcPct >= 3.5) {
+    cryptoTone = 'rose';
+    cryptoBadge = '全球风偏亢奋';
+    cryptoJudgment = `比特币大涨 ${fmtPct(btcPct)}${ethPct !== null ? `（以太坊 ${fmtPct(ethPct)}）` : ''}，全球投机与宽松流动性预期偏热。`;
+    cryptoAdvice = '利于全球高风险资产情绪回暖，A股AI算力、数字经济与活跃题材股易受带动。';
+  } else if (ethPct !== null && Math.abs(ethPct) >= 5.0) {
+    cryptoTone = ethPct > 0 ? 'rose' : 'amber';
+    cryptoBadge = ethPct > 0 ? '山寨/风险偏暖' : '边缘风险回落';
+    cryptoJudgment = `以太坊大幅波动(${fmtPct(ethPct)})而比特币相对平稳，关注风偏是否由点及面扩散。`;
+  }
+  const cryptoTrack: CrossMarketSignalTrack = {
+    key: 'crypto',
+    title: '③ 虚拟币 (流动性哨兵)',
+    sessionLabel: '24H全天候温度计',
+    tone: cryptoTone,
+    statusBadge: cryptoBadge,
+    metricsText: [
+      btc ? `BTC $${btc.price.toLocaleString('en-US')} (${fmtPct(btc.changePct)})` : null,
+      eth ? `ETH $${eth.price.toLocaleString('en-US')} (${fmtPct(eth.changePct)})` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: cryptoReason,
+    judgment: cryptoJudgment,
+    advice: cryptoAdvice,
+  };
+
+  // 4. Gold & Silver (Safe Haven vs Rate Cuts / Industrial Silver)
+  const goldPct = xau?.changePct ?? null;
+  const silverPct = xag?.changePct ?? null;
+  const metalNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:现货黄金|伦敦金|COMEX黄金|黄金价格|金价|现货白银|伦敦银|COMEX白银|白银价格|银价)/
+  );
+  let metalReasonCore = '';
+  if ((goldPct ?? 0) >= 0.7 || (silverPct ?? 0) >= 1.1) {
+    const reasonsArr: string[] = [];
+    if (dxyPct <= -0.12) reasonsArr.push(`美元指数走弱(${fmtPct(dxyPct)})直接抬升计价估值`);
+    if ((btcPct ?? 0) <= -2.2 || usRefPct <= -0.45) {
+      reasonsArr.push('股市/币圈走弱催化避险抢筹买盘');
+    }
+    if ((silverPct ?? 0) - (goldPct ?? 0) >= 0.6) {
+      reasonsArr.push('白银兼具工业补涨弹性吸引顺周期资金跟进');
+    }
+    if (reasonsArr.length === 0) {
+      reasonsArr.push('央行购金与通胀/降息对冲配置资金持续流入');
+    }
+    metalReasonCore = `${reasonsArr.join('，')}。`;
+  } else if ((goldPct ?? 0) <= -0.7 || (silverPct ?? 0) <= -1.1) {
+    const reasonsArr: string[] = [];
+    if (dxyPct >= 0.15) reasonsArr.push(`美元反弹(${fmtPct(dxyPct)})压制贵金属估值`);
+    if (usRefPct >= 0.5) reasonsArr.push('美股风偏回暖分流避险资金');
+    if (reasonsArr.length === 0) reasonsArr.push('前期多头获利回吐导致避险溢价小幅回撤');
+    metalReasonCore = `${reasonsArr.join('，')}。`;
+  } else {
+    metalReasonCore = `美元(${fmtPct(dxyPct)})与避险情绪暂处平衡区，金银窄幅震荡消化前高浮筹。`;
+  }
+  const metalReason = metalNews
+    ? `${metalReasonCore}（快讯：${metalNews}）`
+    : metalReasonCore;
+
+  let metalTone: CrossMarketTone = 'sky';
+  let metalBadge = '金银平稳';
+  let metalJudgment = '黄金白银波动不大，未见极端避险恐慌或抢跑交易。';
+  let metalAdvice = '贵金属板块暂以震荡看待，不必因为避险情绪刻意削减权益仓位。';
+  if ((goldPct ?? 0) >= 1.2 || (silverPct ?? 0) >= 2.0) {
+    const silverLeading = (silverPct ?? 0) > (goldPct ?? 0) + 0.8;
+    const marketWeak = (btcPct ?? 0) <= -3 || usRefPct <= -0.6;
+    metalTone = marketWeak ? 'amber' : 'rose';
+    metalBadge = silverLeading ? '金银齐飙 · 白银领涨' : '避险抢筹升温';
+    metalJudgment = `金 ${fmtPct(goldPct)} / 银 ${fmtPct(silverPct)}${
+      silverLeading ? '（白银弹性显著跑赢黄金，兼具宽松+工业补涨预期）' : '（资金大举涌入实物贵金属避险）'
+    }。`;
+    metalAdvice = marketWeak
+      ? '大盘防震荡的同时，明天A股【黄金、白银、贵金属】板块直接高看一线，可作对冲抓手！'
+      : '直接催化明天A股【黄金/白银/有色金属及光伏白银耗材】情绪走强，注意早盘别顶一字追高，看回踩承接。';
+  } else if ((goldPct ?? 0) <= -1.2 && (silverPct ?? 0) <= -1.5) {
+    metalTone = 'sky';
+    metalBadge = '避险退潮';
+    metalJudgment = `黄金(${fmtPct(goldPct)})、白银(${fmtPct(silverPct)})同步回落，避险与抗通胀溢价消退。`;
+    metalAdvice = '暂避A股黄金股冲高回落风险，资金更容易回流成长制造与泛科技。';
+  }
+  const metalsTrack: CrossMarketSignalTrack = {
+    key: 'metals',
+    title: '④ 黄金与白银',
+    sessionLabel: au0 ? `沪金夜盘 ${fmtPct(au0.changePct)}` : '避险与宽松交易',
+    tone: metalTone,
+    statusBadge: metalBadge,
+    metricsText: [
+      xau ? `伦敦金 ${fmtPct(xau.changePct)}` : null,
+      xag ? `伦敦银 ${fmtPct(xag.changePct)}` : null,
+      au0 ? `沪金 ${fmtPct(au0.changePct)}` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: metalReason,
+    judgment: metalJudgment,
+    advice: metalAdvice,
+  };
+
+  // 5. Commodities (WTI Oil + Copper "Dr. Copper")
+  const oilPct = cl?.changePct ?? null;
+  const copperPct = cad?.changePct ?? cu0?.changePct ?? null;
+  const commNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:WTI原油|布伦特原油|国际油价|美油|布油|OPEC|LME铜|伦铜|沪铜)/
+  );
+  let commReasonCore = '';
+  if ((oilPct ?? 0) >= 1.2 && (copperPct ?? 0) >= 0.4) {
+    commReasonCore = '油铜共振上行，源于全球制造业补库与再通胀交易同步升温。';
+  } else if ((oilPct ?? 0) >= 1.2 && (copperPct ?? 0) < 0) {
+    commReasonCore = '原油独涨而铜走弱，主要由供给端扰动或地缘风险溢价推升油价，并非需求全面复苏。';
+  } else if ((oilPct ?? 0) <= -1.2 && (copperPct ?? 0) >= 0.3) {
+    commReasonCore = '油价回落缓和通胀担心、伦铜走坚印证电网与制造工业需求韧性，宏观组合偏良性。';
+  } else if ((oilPct ?? 0) <= -1.2 && (copperPct ?? 0) <= -0.5) {
+    commReasonCore = '油铜双双回落，主因市场担忧全球工业需求放缓及上游累库压制大宗估值。';
+  } else if ((oilPct ?? 0) <= -1.2) {
+    commReasonCore = '原油供应宽松预期压低能源成本，工业金属铜暂稳，通胀输入压力明显减轻。';
+  } else if ((copperPct ?? 0) >= 0.9) {
+    commReasonCore = '伦铜/沪铜单独领涨，受益于电网投资、AI电力基建及美元回落带动有色补涨。';
+  } else if ((copperPct ?? 0) <= -0.9) {
+    commReasonCore = '工业铜承压回落，反映顺周期补库力度减弱及美元压制基本金属价格。';
+  } else {
+    commReasonCore = '原油供需博弈与工业金属需求均在稳态区间，上游通胀与成本冲击可控。';
+  }
+  const commReason = commNews
+    ? `${commReasonCore}（快讯：${commNews}）`
+    : commReasonCore;
+
+  let commTone: CrossMarketTone = 'sky';
+  let commBadge = '商品均衡';
+  let commJudgment = '原油与工业金属铜波动温和，大宗通胀或需求压力可控。';
+  let commAdvice = '资源周期与下游制造业成本两端平衡，按A股各自板块景气度选股即可。';
+  if ((oilPct ?? 0) >= 1.8 && (copperPct ?? 0) >= 0.6) {
+    commTone = 'amber';
+    commBadge = '油铜齐涨 · 再通胀';
+    commJudgment = `原油(${fmtPct(oilPct)})与伦铜(${fmtPct(copperPct)})齐涨，显示上游大宗再通胀交易升温。`;
+    commAdvice = '利于A股【煤炭/油气/有色资源】顺周期表现，但高油价会略微压制航空运输与高估值成长。';
+  } else if ((oilPct ?? 0) >= 1.8 && (copperPct ?? 0) < 0) {
+    commTone = 'emerald';
+    commBadge = '油涨滞胀压力';
+    commJudgment = `原油急涨(${fmtPct(oilPct)})但铜偏弱(${fmtPct(copperPct)})，偏供给或地缘推高成本而非真需求复苏。`;
+    commAdvice = '防范滞胀避险，远离航空与高估值长久期成长，偏向油气、黄金或高股息红利。';
+  } else if ((oilPct ?? 0) <= -1.3 && (copperPct ?? 0) >= 0.4) {
+    commTone = 'rose';
+    commBadge = '油跌铜涨 · 温和偏多';
+    commJudgment = `原油回落(${fmtPct(oilPct)})减轻通胀压制，同时“铜博士”上涨(${fmtPct(copperPct)})验证工业制造韧性！`;
+    commAdvice = '较舒服的宏观组合：减油气追高，重点关注A股【有色铜、电网设备、制造与成长科技】！';
+  } else if ((oilPct ?? 0) <= -1.5 && (copperPct ?? 0) <= -0.8) {
+    commTone = 'emerald';
+    commBadge = '需求降温信号';
+    commJudgment = `原油(${fmtPct(oilPct)})与铜(${fmtPct(copperPct)})同步下跌，市场担忧全球工业需求走弱。`;
+    commAdvice = '顺周期强资源股注意避险回吐，配置更偏向内需政策、消费或红利稳健板块。';
+  }
+  const commoditiesTrack: CrossMarketSignalTrack = {
+    key: 'commodities',
+    title: '⑤ 大宗商品 (油/铜)',
+    sessionLabel: cu0 ? `沪铜夜盘 ${fmtPct(cu0.changePct)}` : '通胀与需求晴雨表',
+    tone: commTone,
+    statusBadge: commBadge,
+    metricsText: [
+      cl ? `WTI原油 ${fmtPct(cl.changePct)}` : null,
+      cad ? `伦铜 ${fmtPct(cad.changePct)}` : null,
+      cu0 ? `沪铜 ${fmtPct(cu0.changePct)}` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: commReason,
+    judgment: commJudgment,
+    advice: commAdvice,
+  };
+
+  // 6. Index, Domestic Futures & FX (A50, NQ, IF0, DXY, USDCNH)
+  const a50Pct = a50?.changePct ?? 0;
+  const nqPct = nq?.changePct ?? 0;
+  const futNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:富时A50|A50期指|沪深300期指|离岸人民币|在岸人民币|美元指数|DXY|中国央行|人民银行|降准|LPR)/
+  );
+  let futReasonCore = '';
+  if (a50Pct >= 0.35) {
+    futReasonCore =
+      cnhPct <= -0.08
+        ? `离岸人民币走强(${fmtPct(cnhPct)})叠加外围偏暖，外资通过A50期指主动溢价定价。`
+        : '海外风险情绪改善叠加对A股政策与权重估值修复预期，推动A50期指领涨。';
+  } else if (a50Pct <= -0.35) {
+    futReasonCore =
+      cnhPct >= 0.08 || dxyPct >= 0.15
+        ? `美元走强(${fmtPct(dxyPct)})带动人民币承压(${fmtPct(cnhPct)})，外资通过A50期指对冲汇率及隔夜风险。`
+        : '受外盘偏弱与国内权重获利兑现影响，A50期指隔夜定价小幅折价收敛。';
+  } else if ((au0?.changePct ?? 0) >= 1.2 || (cu0?.changePct ?? 0) >= 1.0) {
+    futReasonCore = `美元(${fmtPct(dxyPct)})与人民币(${fmtPct(cnhPct)})平稳使指数期指A50维持平盘，夜盘投机资金主要聚焦国内沪金/沪铜商品期货。`;
+  } else {
+    futReasonCore = `美元(${fmtPct(dxyPct)})与离岸人民币(${fmtPct(cnhPct)})波动不大，外资对A股次日开盘暂无单边升贴水指引。`;
+  }
+  const futReason = futNews
+    ? `${futReasonCore}（快讯：${futNews}）`
+    : futReasonCore;
+
+  let futTone: CrossMarketTone = 'sky';
+  let futBadge = '明早大概率平开';
+  let futJudgment = `富时A50(${fmtPct(a50?.changePct)})幅度平缓，外资对A股次日开盘定价暂未大幅偏离。`;
+  let futAdvice = `重点看早盘9:15–9:25集合竞价与沪深300/A50方向确认；${
+    au0 && au0.changePct >= 1.2 ? '国内夜盘沪金/资源强，资源板块有望早盘率先活跃。' : '维持计划仓位按节奏低吸。'
+  }`;
+  if (a50Pct >= 0.45 && nqPct >= 0.3) {
+    futTone = 'rose';
+    futBadge = '高开风向占优';
+    futJudgment = `富时A50(${fmtPct(a50Pct)})与纳指期指(${fmtPct(nqPct)})携手走强，外资隔夜对A股与科技资产定价积极。`;
+    futAdvice = '明日A股有望高开或强承接，持有主线可耐心拿住等冲高检验成交量，别急于开盘就卖飞。';
+  } else if (a50Pct <= -0.45) {
+    futTone = 'emerald';
+    futBadge = '谨防低开震荡';
+    futJudgment = `富时A50期指承压(${fmtPct(a50Pct)})，反映外资盘后定价偏向谨慎。`;
+    futAdvice = '明天A股早盘大概率小幅低开消化抛压：开盘不乱抄底也不慌着割，等9:45后看主力是否回流承接。';
+  } else if (au0 && au0.changePct >= 1.5) {
+    futTone = 'amber';
+    futBadge = '资源夜盘躁动 · 指数平开';
+    futJudgment = `A50期指(${fmtPct(a50Pct)})稳住指数平盘，而国内期货夜盘贵金属/金属(${fmtPct(au0.changePct)})明显走强。`;
+    futAdvice = '明天指数整体平开震荡概率大，结构机会偏向前排有色、黄金白银及科技局部补涨。';
+  }
+  const futuresTrack: CrossMarketSignalTrack = {
+    key: 'futures',
+    title: '⑥ 国内外期货风向',
+    sessionLabel: clocks.futuresLabel,
+    tone: futTone,
+    statusBadge: futBadge,
+    metricsText: [
+      a50 ? `A50 ${fmtPct(a50.changePct)}` : null,
+      nq ? `纳期 ${fmtPct(nq.changePct)}` : null,
+      if0 ? `IF期指 ${fmtPct(if0.changePct)}` : null,
+      au0 ? `沪金 ${fmtPct(au0.changePct)}` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: futReason,
+    judgment: futJudgment,
+    advice: futAdvice,
+  };
+
+  // 7. Global FX (DXY, USDCNH, USDJPY, EURUSD, GBPUSD)
+  const fxNews = findCrossMarketHeadline(
+    newsItems,
+    /(?:美元指数|离岸人民币|在岸人民币|汇率|人民币兑美元|日元汇率|欧元兑美元|日本央行|美联储)/
+  );
+  let fxReasonCore = '';
+  if (dxyPct >= 0.2 || cnhPct >= 0.15) {
+    fxReasonCore = `美元指数走强(${fmtPct(dxyPct)})叠加欧系(${fmtPct(eurPct)})承压，非美货币与人民币(${fmtPct(cnhPct)})小幅受压。`;
+  } else if (dxyPct <= -0.2 || cnhPct <= -0.15) {
+    fxReasonCore = `美元指数回落(${fmtPct(dxyPct)})带动非美及离岸人民币(${fmtPct(cnhPct)})走强，海外资金汇兑阻力下降。`;
+  } else if (Math.abs(jpyPct) >= 0.45) {
+    fxReasonCore = jpyPct <= -0.45
+      ? `日元快速升值(${fmtPct(jpyPct)})引发套息资金平仓警觉，波动主要集中在美元/日元汇率端。`
+      : `日元走贬(${fmtPct(jpyPct)})配合温和美元，利好日本出口与套息风偏维持稳定。`;
+  } else {
+    fxReasonCore = `美元指数(${fmtPct(dxyPct)})与人民币(${fmtPct(cnhPct)})、欧元/日元波动均窄，全球外汇交叉盘处于均衡整理。`;
+  }
+  const fxReason = fxNews ? `${fxReasonCore}（快讯：${fxNews}）` : fxReasonCore;
+
+  let fxTone: CrossMarketTone = 'sky';
+  let fxBadge = '汇率平稳';
+  let fxJudgment = `美元指数(${dxy?.price ?? '--'})与离岸人民币(${usdcnh?.price ?? '--'})平稳，暂未触发外资流出警报。`;
+  let fxAdvice = '汇率不对A股构成额外抽血或刺激，维持正常仓位按板块轮动节奏低吸。';
+  if (cnhPct >= 0.25 || dxyPct >= 0.35 || jpyPct <= -0.8) {
+    fxTone = 'emerald';
+    fxBadge = cnhPct >= 0.25 || dxyPct >= 0.35 ? '强美元/RMB承压' : '日元骤升防套息平仓';
+    fxJudgment = cnhPct >= 0.25 || dxyPct >= 0.35
+      ? `美元(${fmtPct(dxyPct)})与离岸RMB(${fmtPct(cnhPct)})偏强压制外资风险偏好，需防北向与外资重仓股阶段性抛压。`
+      : `美元/日元急跌(${fmtPct(jpyPct)})触发套息平仓警示，历史上易连带日韩与亚太科技权益去杠杆。`;
+    fxAdvice = '避免盲目重仓外资高控盘消费/权重大票与高位小票，等待人民币或美元回落企稳后再加仓。';
+  } else if (cnhPct <= -0.2 || dxyPct <= -0.3) {
+    fxTone = 'rose';
+    fxBadge = '人民币升值 · 利好外资';
+    fxJudgment = `离岸人民币升值(${fmtPct(cnhPct)})配合美元走软(${fmtPct(dxyPct)})，外资增配人民币核心资产动力增强！`;
+    fxAdvice = '明显利好A股外资权重、港股恒生科技及核心资产蓝筹（白酒/大金融/核心科技龙头）。';
+  }
+
+  const fxTrack: CrossMarketSignalTrack = {
+    key: 'fx',
+    title: '⑦ 全球外汇市场',
+    sessionLabel: '24H宏观估值总阀门',
+    tone: fxTone,
+    statusBadge: fxBadge,
+    metricsText: [
+      usdcnh ? `离岸RMB ${usdcnh.price} (${fmtPct(usdcnh.changePct)})` : null,
+      dxy ? `美元 ${dxy.price} (${fmtPct(dxy.changePct)})` : null,
+      usdjpy ? `日元 ${usdjpy.price} (${fmtPct(usdjpy.changePct)})` : null,
+      eurusd ? `欧元 ${eurusd.price} (${fmtPct(eurusd.changePct)})` : null,
+      gbpusd ? `英镑 ${gbpusd.price} (${fmtPct(gbpusd.changePct)})` : null,
+    ].filter(Boolean).join(' · ') || '--',
+    reason: fxReason,
+    judgment: fxJudgment,
+    advice: fxAdvice,
+  };
+
+  const tracks = [
+    usTrack,
+    asiaTrack,
+    cryptoTrack,
+    metalsTrack,
+    commoditiesTrack,
+    futuresTrack,
+    fxTrack,
+  ];
+
+  const roseCount = tracks.filter((t) => t.tone === 'rose').length;
+  const emeraldCount = tracks.filter((t) => t.tone === 'emerald').length;
+  const amberCount = tracks.filter((t) => t.tone === 'amber').length;
+
+  let overallTone: CrossMarketTone = 'sky';
+  let overallBadge = '跨市场平稳分化';
+  if (emeraldCount >= 2 || (btcPct !== null && btcPct <= -5 && a50Pct < 0)) {
+    overallTone = 'emerald';
+    overallBadge = '外盘承压 · 防控波动';
+  } else if (roseCount >= 3 && emeraldCount === 0) {
+    overallTone = 'rose';
+    overallBadge = '全球多路共振偏暖';
+  } else if (amberCount >= 2 || (roseCount >= 1 && emeraldCount >= 1)) {
+    overallTone = 'amber';
+    overallBadge = '冷热分化 · 做结构少追高';
+  } else if (roseCount >= 2) {
+    overallTone = 'rose';
+    overallBadge = '外盘偏暖 · 利好修复';
+  }
+
+  const parts: string[] = [];
+  if (a50) parts.push(`A50${fmtPct(a50.changePct, 2)}`);
+  if (ixic) parts.push(`纳指${fmtPct(ixic.changePct, 2)}`);
+  if (kospi || n225) {
+    parts.push(`日韩${fmtPct(jpKrAvg, 1)}`);
+  }
+  if (btc) parts.push(`BTC${fmtPct(btc.changePct, 1)}`);
+  if (xau || xag) {
+    parts.push(`金${fmtPct(goldPct, 1)}/银${fmtPct(silverPct, 1)}`);
+  }
+  const summarySnapshot = parts.join(' · ');
+
+  let overallAction = '明天/盘中A股指数预期震荡轮动，顺着大资金流入主线低吸为主。';
+  if (overallTone === 'emerald') {
+    overallAction = '外盘或虚拟币发出高波降温信号，次日别追高高位纯题材，控好仓位等早盘分歧落地再说。';
+  } else if (overallTone === 'amber') {
+    overallAction = `当前呈现典型跨市场冷热分化（${summarySnapshot}）：避险资源/科技各有催化，切忌乱追高，重点围绕有资金承接的结构主线（${
+      (goldPct ?? 0) >= 1.2 || (silverPct ?? 0) >= 2 ? '贵金属/有色资源' : '景气科技/核心权重'
+    }）低吸。`;
+  } else if (overallTone === 'rose') {
+    overallAction = `跨市场多数风向偏暖（${summarySnapshot}），外部不拖累甚至添柴加火，A股重点聚焦主力增仓前排。`;
+  }
+
+  // Synthesize A-share + Global summary bullets (涨跌全貌 / 共性原因 / 综合建议)
+  const shIdx = context?.indices?.find((i) => i.symbol === 'sh000001');
+  const cybIdx = context?.indices?.find((i) => i.symbol === 'sz399006');
+  const breadth = context?.breadth;
+  const allUp = breadth?.allStocksUp ?? 0;
+  const allTotal = allUp + (breadth?.allStocksDown ?? 0) + (breadth?.allStocksFlat ?? 0);
+  const upPct = allTotal > 0 ? Math.round((allUp / allTotal) * 100) : null;
+  const sortedSectors = [...(context?.sectors ?? [])].sort(
+    (a, b) => b.mainNetInflowYi - a.mainNetInflowYi
+  );
+  const topSector = sortedSectors[0];
+  const botSector = sortedSectors[sortedSectors.length - 1];
+  const mainNet = context?.mainNetYi;
+
+  const sortedByMove = [...items]
+    .filter((i) => !i.invertColor)
+    .sort((a, b) => b.changePct - a.changePct);
+  const strongestGlobal = sortedByMove[0];
+  const weakestGlobal = sortedByMove[sortedByMove.length - 1];
+
+  let overviewContent = '';
+  if (shIdx || cybIdx) {
+    const ashareHead = `A股：上证${fmtPct(shIdx?.changePct, 2)}${cybIdx ? ` · 创业板${fmtPct(cybIdx.changePct, 2)}` : ''}${upPct !== null ? `（${upPct}%个股上涨）` : ''}`;
+    const flowPart =
+      typeof mainNet === 'number'
+        ? `，主力${formatArrowYiSmart(mainNet)}`
+        : '';
+    const secPart = topSector
+      ? `，领涨流入【${topSector.name}】、流出【${botSector?.name ?? '--'}】`
+      : '';
+    const extPart = strongestGlobal && weakestGlobal
+      ? `；外盘领涨【${strongestGlobal.name} ${fmtPct(strongestGlobal.changePct)}】、领跌【${weakestGlobal.name} ${fmtPct(weakestGlobal.changePct)}】。`
+      : '。';
+    overviewContent = `${ashareHead}${flowPart}${secPart}${extPart}`;
+  } else {
+    overviewContent = `全球${items.length}项资产中${items.filter((i) => i.changePct > 0).length}项收红、${items.filter((i) => i.changePct < 0).length}项收绿：领涨【${strongestGlobal?.name ?? '--'} ${fmtPct(strongestGlobal?.changePct)}】，最弱【${weakestGlobal?.name ?? '--'} ${fmtPct(weakestGlobal?.changePct)}】。`;
+  }
+
+  let macroDriverReason = '';
+  const upReasons: string[] = [];
+  if (dxyPct <= -0.15) upReasons.push(`美元走弱(${fmtPct(dxyPct)})抬升全球资产与金属估值`);
+  else if (dxyPct >= 0.2) upReasons.push(`美元走强(${fmtPct(dxyPct)})抽紧非美与高波风险偏好`);
+  if ((btcPct ?? 0) <= -2.5) upReasons.push('币圈主动去杠杆提示高波投机降温');
+  else if ((btcPct ?? 0) >= 2.5) upReasons.push('币圈大涨释放高风险投机流动性外溢');
+  if ((goldPct ?? 0) >= 1.0 || (silverPct ?? 0) >= 1.5) upReasons.push('金银走强印证避险/抗通胀买盘抢筹');
+  if ((oilPct ?? 0) <= -1.2 && (copperPct ?? 0) >= 0.3) upReasons.push('油跌铜涨降低滞胀焦虑、利好制造');
+  if (typeof mainNet === 'number' && breadth?.turnoverDeltaPct !== undefined) {
+    const volVerb = breadth.turnoverDeltaPct >= 3 ? '放量' : breadth.turnoverDeltaPct <= -3 ? '缩量' : '平量';
+    upReasons.push(`A股内部呈「${volVerb}${mainNet >= 0 ? '主力净买' : '主力偏流出'}」结构轮动`);
+  }
+  macroDriverReason =
+    upReasons.length > 0
+      ? `${upReasons.slice(0, 3).join('；')}。`
+      : `当前美元(${fmtPct(dxyPct)})与商品波动温和，全球股市与A股主受各自板块轮动与获利消化驱动，未现单边系统性冲击。`;
+
+  const summaryItems: CrossMarketSummaryItem[] = [
+    {
+      key: 'overview',
+      title: '1. 各大市场涨跌全貌',
+      content: overviewContent,
+      tone: overallTone,
+    },
+    {
+      key: 'drivers',
+      title: '2. 涨跌核心原因归因',
+      content: macroDriverReason,
+      tone: 'amber',
+    },
+    {
+      key: 'conclusion',
+      title: '3. 综合总结与A股策略',
+      content: overallAction,
+      tone: overallTone,
+    },
+  ];
+
+  return {
+    ready: true,
+    overallTone,
+    overallBadge,
+    overallVerdict: overallAction,
+    summaryItems,
+    tracks,
+  };
+}
+
 /**
  * Cross-Market Global Macro Quadrant Engine (Bridgewater All-Weather Inspired):
- * Activates all 12 real-time global benchmarks:
- * - US Risk: S&P 500, Nasdaq
- * - Asia-Pacific & Semi Chain: FTSE A50, HSI, HSTECH, Nikkei 225, KOSPI, Taiwan TWII
- * - USD / Offshore RMB Liquidity: DXY, USDCNH
- * - Inflation & Safe-Haven Commodities: WTI Crude Oil (CL), Spot Gold (XAU)
+ * Synthesizes US stocks & futures, JP/KR/HK/TW Asia tech chain, 24/7 Crypto liquidity,
+ * Gold & Silver precious metals, Crude Oil & Copper commodities, FX, and A50/domestic futures.
  */
 export function evaluateGlobalMacroSignal(
   windvanes?: GlobalWindvaneItem[]
 ): GlobalMacroSignal {
   const items = windvanes ?? [];
+  const crossMarket = evaluateCrossMarketBrief(items);
   if (items.length === 0) {
     return {
       ready: false,
       level: 'neutral',
       quadrant: 'neutral',
       quadrantLabel: '外盘连接中',
-      quadrantNote: '正在聚合12大全球股指、汇市与大宗商品报价',
+      quadrantNote: '正在聚合美股、日韩、虚拟币、黄金白银、大宗商品与期货实时报价',
       label: '外盘连接中',
       score: 60,
       positionCap: null,
-      summary: '等待富时A50、标普500、WTI原油、亚太半导体链与离岸汇率实时行情',
+      summary: '等待富时A50、纳指期货、日韩亚太、比特币、金银与原油伦铜实时行情',
       reasons: [],
       buckets: {
         usRiskPct: null,
@@ -225,14 +1068,21 @@ export function evaluateGlobalMacroSignal(
         fxPressurePct: null,
         oilPct: null,
         goldPct: null,
+        silverPct: null,
+        copperPct: null,
+        btcPct: null,
+        ethPct: null,
+        nqPct: null,
         dxyPct: null,
         cnhPct: null,
       },
+      crossMarket,
     };
   }
 
   const bySym = new Map(items.map((i) => [i.symbol, i]));
   const a50 = bySym.get('CHA50');
+  const nq = bySym.get('NQ');
   const hsi = bySym.get('HSI');
   const hstech = bySym.get('HSTECH');
   const n225 = bySym.get('N225');
@@ -240,12 +1090,17 @@ export function evaluateGlobalMacroSignal(
   const twii = bySym.get('TWII');
   const spx = bySym.get('SPX');
   const ixic = bySym.get('IXIC');
+  const dji = bySym.get('DJI');
   const xau = bySym.get('XAU');
+  const xag = bySym.get('XAG');
   const cl = bySym.get('CL');
+  const cad = bySym.get('CAD');
+  const btc = bySym.get('BTC');
+  const eth = bySym.get('ETH');
   const dxy = bySym.get('DXY');
   const cnh = bySym.get('USDCNH');
 
-  const usRiskPct = avgDefined([spx?.changePct, ixic?.changePct]);
+  const usRiskPct = avgDefined([spx?.changePct, ixic?.changePct, dji?.changePct, nq?.changePct]);
   const asiaSemiAvg = avgDefined([n225?.changePct, kospi?.changePct, twii?.changePct]);
   const hkA50Avg = avgDefined([a50?.changePct, hsi?.changePct, hstech?.changePct]);
   const asiaTechPct =
@@ -288,10 +1143,20 @@ export function evaluateGlobalMacroSignal(
     if (usRiskPct <= -1.2) {
       score -= 10;
       reasons.push(
-        `隔夜美股走弱(标普${spx?.changePct.toFixed(2) ?? '--'}%/纳指${ixic?.changePct.toFixed(2) ?? '--'}%)`
+        `美股/期指走弱(标普${spx?.changePct.toFixed(2) ?? '--'}%/纳指${ixic?.changePct.toFixed(2) ?? '--'}%)`
       );
     } else if (usRiskPct >= 1.0) {
       reasons.push(`美股风偏回暖(+${usRiskPct.toFixed(2)}%)`);
+    }
+  }
+
+  if (btc) {
+    if (btc.changePct <= -5.0) {
+      score -= 6;
+      reasons.push(`比特币大跌(${btc.changePct.toFixed(1)}%)预警高风偏去杠杆`);
+    } else if (btc.changePct >= 4.0) {
+      score += 3;
+      reasons.push(`比特币大涨(+${btc.changePct.toFixed(1)}%)反映风险偏好偏强`);
     }
   }
 
@@ -314,10 +1179,16 @@ export function evaluateGlobalMacroSignal(
     score -= 5;
     reasons.push(`WTI原油大跌(${cl.changePct.toFixed(2)}%)折射需求担忧`);
   }
+  if (cad && cad.changePct >= 1.0 && (cl?.changePct ?? 0) <= 0.5) {
+    score += 3;
+    reasons.push(`伦铜走强(+${cad.changePct.toFixed(2)}%)支撑全球工业景气`);
+  }
 
   if (xau && xau.changePct >= 1.2 && eqWeighted < -0.25) {
     score -= 10;
     reasons.push(`黄金避险急涨(+${xau.changePct.toFixed(2)}%)`);
+  } else if (xau && xag && (xau.changePct >= 1.5 || xag.changePct >= 2.5)) {
+    reasons.push(`金银贵金属走强(金+${xau.changePct.toFixed(1)}%/银+${xag.changePct.toFixed(1)}%)`);
   }
 
   score = Math.round(clamp(score, 10, 96));
@@ -325,15 +1196,15 @@ export function evaluateGlobalMacroSignal(
   // Classify Cross-Asset Macro Quadrant
   let quadrant: MacroQuadrantKey = 'neutral';
   let quadrantLabel = '跨市场均衡';
-  let quadrantNote = '欧美股指、汇率与商品暂无单边极值共振，外盘不构成硬约束。';
+  let quadrantNote = '美股日韩、汇率、虚拟币与金银商品暂无单边极值共振，外盘不构成硬约束。';
 
   if (
     ((cl && cl.changePct >= 1.8) || (xau && xau.changePct >= 1.2)) &&
-    eqWeighted <= -0.15
+    (eqWeighted <= -0.15 || (btc && btc.changePct <= -4.5))
   ) {
     quadrant = 'stagflation';
-    quadrantLabel = '通胀避险冲击';
-    quadrantNote = '能源/黄金等实物避险飙升叠加风险资产回落，华尔街偏向收缩久期成长股、配置资源与现金。';
+    quadrantLabel = '避险抗通胀占优';
+    quadrantNote = '金银或能源飙升叠加风险资产/高波筹码回落，资金偏向防守与黄金资源对冲，追高题材需谨慎。';
   } else if (
     ((cnh && cnh.changePct >= 0.25) || (dxy && dxy.changePct >= 0.42)) &&
     eqWeighted <= 0.2
@@ -356,7 +1227,7 @@ export function evaluateGlobalMacroSignal(
   ) {
     quadrant = 'asia_decouple';
     quadrantLabel = '亚太独立修复';
-    quadrantNote = '隔夜美股虽一般，但A50/恒科与日韩台科技链领涨，东亚风险偏好独立回暖。';
+    quadrantNote = '欧美表现平平但A50/恒科与日韩台科技链领涨，东亚风险偏好独立回暖。';
   }
 
   let level: GlobalMacroLevel = 'neutral';
@@ -364,7 +1235,7 @@ export function evaluateGlobalMacroSignal(
   let positionCap: number | null = null;
   if (score <= 34) {
     level = 'shock';
-    label = quadrant === 'stagflation' ? '通胀避险冲击' : '全球避险动荡';
+    label = quadrant === 'stagflation' ? '避险动荡预警' : '全球避险动荡';
     positionCap = 45;
   } else if (score <= 48) {
     level = 'headwind';
@@ -376,14 +1247,13 @@ export function evaluateGlobalMacroSignal(
   }
 
   const keyBrief = [
-    a50 ? `A50 ${a50.changePct >= 0 ? '+' : ''}${a50.changePct.toFixed(2)}%` : null,
-    asiaSemiAvg !== null
-      ? `日韩台 ${asiaSemiAvg >= 0 ? '+' : ''}${asiaSemiAvg.toFixed(2)}%`
-      : null,
-    spx ? `标普 ${spx.changePct >= 0 ? '+' : ''}${spx.changePct.toFixed(2)}%` : null,
-    cl ? `WTI油 ${cl.changePct >= 0 ? '+' : ''}${cl.changePct.toFixed(2)}%` : null,
-    xau ? `金 ${xau.changePct >= 0 ? '+' : ''}${xau.changePct.toFixed(2)}%` : null,
-    cnh ? `RMB ${cnh.price}` : null,
+    a50 ? `A50 ${fmtPct(a50.changePct)}` : null,
+    asiaSemiAvg !== null ? `日韩台 ${fmtPct(asiaSemiAvg)}` : null,
+    ixic ? `纳指 ${fmtPct(ixic.changePct)}` : null,
+    btc ? `BTC ${fmtPct(btc.changePct, 1)}` : null,
+    xau ? `金 ${fmtPct(xau.changePct, 1)}` : null,
+    xag ? `银 ${fmtPct(xag.changePct, 1)}` : null,
+    cl ? `油 ${fmtPct(cl.changePct, 1)}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -405,9 +1275,15 @@ export function evaluateGlobalMacroSignal(
       fxPressurePct,
       oilPct: cl ? Number(cl.changePct.toFixed(2)) : null,
       goldPct: xau ? Number(xau.changePct.toFixed(2)) : null,
+      silverPct: xag ? Number(xag.changePct.toFixed(2)) : null,
+      copperPct: cad ? Number(cad.changePct.toFixed(2)) : null,
+      btcPct: btc ? Number(btc.changePct.toFixed(2)) : null,
+      ethPct: eth ? Number(eth.changePct.toFixed(2)) : null,
+      nqPct: nq ? Number(nq.changePct.toFixed(2)) : null,
       dxyPct: dxy ? Number(dxy.changePct.toFixed(2)) : null,
       cnhPct: cnh ? Number(cnh.changePct.toFixed(2)) : null,
     },
+    crossMarket,
   };
 }
 
@@ -1472,8 +2348,8 @@ export function evaluateStockHealthScore(params: {
   } = params;
 
   // 1. Valuation (25%)
-  let valScore = 52;
-  let valNote = '估值中性区间';
+  let valScore = 50;
+  let valNote = '估值数据暂缺';
   if (valuation) {
     if (valuation.verdictTone === 'undervalued') valScore = 86;
     else if (valuation.verdictTone === 'fair_low') valScore = 72;
@@ -1490,8 +2366,8 @@ export function evaluateStockHealthScore(params: {
   }
 
   // 2. Chip & 60D Position (25%)
-  let chipScore = 54;
-  let chipNote = '筹码区间震荡';
+  let chipScore = 50;
+  let chipNote = '筹码数据暂缺';
   if (chipProfile60d || structure60d) {
     if (chipProfile60d?.maAlignment === '多头排列') chipScore += 14;
     else if (chipProfile60d?.maAlignment === '空头压制') chipScore -= 14;
@@ -1603,7 +2479,7 @@ export function evaluateStockHealthScore(params: {
 export type DeskTriggerStatus = 'ok' | 'watch' | 'fired';
 
 export interface DeskTriggerItem {
-  id: 'smart_money' | 'sector_handoff' | 'team_retreat' | 'quant_churn';
+  id: 'smart_money' | 'sector_handoff' | 'team_retreat' | 'quant_churn' | 'cross_market';
   title: string;
   status: DeskTriggerStatus;
   statusLabel: string;
@@ -1981,7 +2857,35 @@ export function evaluateWallStreetDesk(params: {
     ? `${qa.headline} 核心依据：${qa.signals.slice(0, 2).join('；')}。`
     : qa.headline;
 
-  const triggers = [trigger1, trigger2, trigger3, trigger4];
+  const gm = advice.globalMacro;
+  const cm = gm.crossMarket;
+  const t5Status: DeskTriggerStatus =
+    gm.level === 'shock' || cm.overallTone === 'emerald'
+      ? 'fired'
+      : gm.level === 'headwind' || cm.overallTone === 'amber'
+        ? 'watch'
+        : 'ok';
+  const t5Metric = [
+    a50 ? `A50 ${fmtPct(a50.changePct)}` : null,
+    gm.buckets.btcPct !== null ? `BTC ${fmtPct(gm.buckets.btcPct, 1)}` : null,
+    gm.buckets.goldPct !== null ? `金 ${fmtPct(gm.buckets.goldPct, 1)}` : null,
+    gm.buckets.silverPct !== null ? `银 ${fmtPct(gm.buckets.silverPct, 1)}` : null,
+    gm.buckets.oilPct !== null ? `油 ${fmtPct(gm.buckets.oilPct, 1)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || '等待外盘报价';
+
+  const trigger5: DeskTriggerItem = {
+    id: 'cross_market',
+    title: '⑤ 跨市场 (美股/日韩/币圈/金银期货)',
+    status: t5Status,
+    statusLabel: cm.ready ? cm.overallBadge : '外盘连接中',
+    metricText: t5Metric,
+    thresholdText: '警报线: 比特币暴跌超5% / 黄金原油避险飙升 / 美股与A50共振下跌',
+    meaning: cm.ready ? cm.overallVerdict : '正在拉取美股、日韩、虚拟币与大宗商品报价。',
+  };
+
+  const triggers = [trigger1, trigger2, trigger3, trigger4, trigger5];
   const warnOrFiredCount = triggers.filter((t) => t.status !== 'ok').length;
 
   // 6. Three 1~5D Scenarios summing to 100%
@@ -2034,8 +2938,8 @@ export function evaluateWallStreetDesk(params: {
 
   const headline =
     warnOrFiredCount === 0
-      ? `盘面温度与聪明钱配合良好，暂按「${advice.regime}」推进（0/4 触发器预警）。`
-      : `当前共 ${warnOrFiredCount}/4 项变盘触发器进入观察/警戒状态，重节奏轻追高。`;
+      ? `盘面温度与聪明钱配合良好，暂按「${advice.regime}」推进（0/5 触发器预警）。`
+      : `当前共 ${warnOrFiredCount}/5 项变盘触发器进入观察/警戒状态，重节奏轻追高。`;
 
   const chiefMemo = buildChiefMacroMemo({
     advice,
@@ -2128,6 +3032,7 @@ export function evaluateStockTrendProjection(params: {
   } = params;
 
   if (!Number.isFinite(latestPrice) || latestPrice <= 0) return null;
+  if (!chipProfile60d && !levels20d && !structure60d) return null;
 
   // 1. Key Price Anchors from real MA, 20D/60D bounds & chip cost
   const ma20 = chipProfile60d?.ma20 ?? levels20d?.avg20Close ?? latestPrice * 0.97;
@@ -2503,6 +3408,16 @@ export function evaluateWallStreetSessionNote(params: {
             ? '大资金整体偏卖出兑现'
             : '大资金小幅进出，观望为主';
 
+  const cm = advice.globalMacro.crossMarket;
+  const cmTileTone: SessionRecapTile['metricTone'] =
+    cm.overallTone === 'rose'
+      ? 'red'
+      : cm.overallTone === 'emerald'
+        ? 'emerald'
+        : cm.overallTone === 'amber'
+          ? 'amber'
+          : 'sky';
+
   const recapTiles: SessionRecapTile[] = [
     {
       key: 'breadth',
@@ -2531,6 +3446,17 @@ export function evaluateWallStreetSessionNote(params: {
         topOut.map((s) => `${s.name}(${formatArrowYiSmart(s.mainNetInflowYi)})`).join('、') || '--'
       }。`,
     },
+    ...(cm.ready
+      ? [
+          {
+            key: 'cross_market',
+            title: '4. 外盘/金银/币圈/期货影响',
+            metric: cm.overallBadge,
+            metricTone: cmTileTone,
+            summary: cm.overallVerdict,
+          } satisfies SessionRecapTile,
+        ]
+      : []),
   ];
 
   const baseBranch = desk.scenarios.find((s) => s.key === 'base');
@@ -2540,6 +3466,10 @@ export function evaluateWallStreetSessionNote(params: {
   const leadName = topIn[0]?.name ?? '领涨主线';
   const outName = topOut[0]?.name ?? '流出较多板块';
   const nextWord = isMidday || sessionPhase === 'morning' ? '下午' : '明天';
+  const metalHot =
+    (advice.globalMacro.buckets.goldPct ?? 0) >= 1.2 ||
+    (advice.globalMacro.buckets.silverPct ?? 0) >= 2.0;
+  const btcDrop = (advice.globalMacro.buckets.btcPct ?? 0) <= -4.5;
 
   const outlookBranches: SessionOutlookBranch[] = [
     {
@@ -2547,17 +3477,21 @@ export function evaluateWallStreetSessionNote(params: {
       title: `最可能：继续震荡轮动`,
       probPct: baseBranch?.probPct ?? 55,
       tone: 'cyan',
-      trigger: `${nextWord}成交稳住、主力没有大幅流出`,
-      expectation: `${nextWord}大概率指数小幅波动，资金继续围着【${leadName}】来回切换，避开一直流出的【${outName}】。`,
-      action: `保持 ${advice.positionMin}~${advice.positionMax}% 仓位，只买回调下来的热门股，涨高了别追。`,
+      trigger: `${nextWord}成交稳住、A50期指波动可控且主力不大幅砸盘`,
+      expectation: `${nextWord}大概率指数小幅波动，资金围着【${leadName}${
+        metalHot ? ' / 贵金属资源' : ''
+      }】来回切换，避开一直流出的【${outName}】。`,
+      action: `保持 ${advice.positionMin}~${advice.positionMax}% 仓位，只买回调下来的热门股${
+        btcDrop ? '（注意虚拟币大跌后少追高位题材）' : '，涨高了别追'
+      }。`,
     },
     {
       key: 'bull',
       title: `转强：放量往上冲`,
       probPct: bullBranch?.probPct ?? 25,
       tone: 'rose',
-      trigger: `${nextWord}大资金翻正大买，涨停封住不炸板`,
-      expectation: `只要机构和主力继续加钱进来，市场就会摆脱小震荡，带动大盘一起走强。`,
+      trigger: `${nextWord}大资金翻正大买，叠加美股/A50/日韩风险偏好配合`,
+      expectation: `只要机构和主力继续加钱进来、外盘不拖后腿，市场就会摆脱小震荡，带动大盘一起走强。`,
       action: `看到大资金放量回流，再顺势加仓当天领涨的前排板块。`,
     },
     {
@@ -2565,19 +3499,21 @@ export function evaluateWallStreetSessionNote(params: {
       title: `防跌：冲高回落`,
       probPct: bearBranch?.probPct ?? 20,
       tone: 'emerald',
-      trigger: `${nextWord}主力越卖越多、炸板变多`,
-      expectation: `如果大单加速跑路、只剩散户接盘，高位票容易集体跳水拖累大盘。`,
+      trigger: `${nextWord}主力越卖越多、炸板变多，或隔夜美股/A50大跌拖累`,
+      expectation: `如果大单加速跑路、外盘避险抽血，高位纯题材小票容易集体跳水拖累大盘。`,
       action: `一旦出现走弱信号，手里破位的票先减仓保护利润，别急着抄底。`,
     },
   ];
 
-  let analystQuote = '核心原则：跟着大资金真买的方向做低吸，别去追刚拉高的股票。';
+  let analystQuote = '核心原则：跟着大资金真买的方向做低吸，外盘动荡时把仓位收一收。';
   if (diag.isBullTrap) {
     analystQuote = '核心提醒：指数涨但主力在撤，趁还有买盘时记得分批落袋，别追高接最后一棒。';
   } else if (diag.isBottomWindow || diag.isBearTrap) {
     analystQuote = '核心提醒：下跌时只要大资金和国家队在接，别慌着低位割肉，耐心等企稳。';
   } else if (caution.level === 'evacuate') {
     analystQuote = '核心提醒：护盘大资金连续撤退期，保住本金比什么都重要，先管住手。';
+  } else if (btcDrop && metalHot) {
+    analystQuote = '核心提醒：币圈大跌+金银避险抢筹时，别去追高位连板小票，资源对冲+等主力低吸更稳。';
   }
 
   return {

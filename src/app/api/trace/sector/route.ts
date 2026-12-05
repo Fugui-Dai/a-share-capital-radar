@@ -4,6 +4,7 @@ import {
   httpGetJsonWithRetry,
 } from '@/lib/eastmoney-etf';
 import { getDynamicCacheTtlMs } from '@/lib/market-utils';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
 export type SectorTraceRange = '1d' | '1m' | '6m' | '1y' | '3y';
 
@@ -72,6 +73,11 @@ let histCache: CachedSectorHistory = {
 };
 let lastValidSectors: SinaBkRow[] = [];
 let histInflight: Promise<void> | null = null;
+
+registerServerCacheClearer('api-trace-sector', () => {
+  histCache = { dateStr: '', expiresAt: 0, rawMap: new Map() };
+  lastValidSectors = [];
+});
 
 function calcWindowStats(
   rows: { date: string; netYi: number; r0NetYi: number; changePct: number }[],

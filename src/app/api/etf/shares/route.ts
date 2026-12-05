@@ -1,8 +1,9 @@
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 import { NATIONAL_TEAM_ETFS } from '@/lib/constants';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DAILY_SHARES_CACHE_PATH = path.join(DATA_DIR, 'sse-daily-shares-cache.json');
@@ -75,6 +76,10 @@ let sharesCache: {
   expiresAt: 0,
   payload: null,
 };
+
+registerServerCacheClearer('api-etf-shares', () => {
+  sharesCache = { expiresAt: 0, payload: null };
+});
 
 const SSE_ETFS = NATIONAL_TEAM_ETFS.filter((e) => e.market === 'sh');
 const SSE_CODE_SET = new Set(SSE_ETFS.map((e) => e.code));
@@ -274,6 +279,7 @@ async function fetchPingzhongMeta(code: string): Promise<{
 }
 
 export async function GET() {
+  await connection();
   const now = Date.now();
   if (now < sharesCache.expiresAt && sharesCache.payload) {
     return NextResponse.json(sharesCache.payload);
@@ -342,11 +348,17 @@ export async function GET() {
         const pShare = prevMap.get(etf.code) ?? 0;
         const cShare = currMap.get(etf.code) ?? 0;
         if (pShare <= 0 || cShare <= 0) continue;
+        const pPrice = priceMap.get(etf.code)?.get(prevD) ?? 0;
+        const cPrice = priceMap.get(etf.code)?.get(currD) ?? 0;
+        const price = cPrice > 0 ? cPrice : pPrice;
+        if (price <= 0) continue;
+        const ratio = cShare / pShare;
+        const priceRatio = pPrice > 0 && cPrice > 0 ? cPrice / pPrice : 1;
+        const likelySplit =
+          (ratio > 1.85 && priceRatio < 0.65) ||
+          (ratio < 0.52 && priceRatio > 1.55);
+        if (likelySplit) continue;
         const deltaShareYi = cShare - pShare;
-        const price =
-          priceMap.get(etf.code)?.get(currD) ??
-          priceMap.get(etf.code)?.get(prevD) ??
-          1;
         const flowYi = deltaShareYi * price;
         if (etf.tier === '核心主力') core300Yi += flowYi;
         else otherYi += flowYi;

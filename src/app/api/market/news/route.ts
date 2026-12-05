@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 import { httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
 import { getDynamicCacheTtlMs } from '@/lib/market-utils';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
 export interface MarketNewsItem {
   id: string;
@@ -201,6 +202,11 @@ let lhbCache: {
   list: [],
 };
 
+registerServerCacheClearer('api-market-news', () => {
+  newsCache = { expiresAt: 0, payload: null };
+  lhbCache = { expiresAt: 0, date: null, list: [] };
+});
+
 function stockCodeToTsCode(code: string): string {
   const c = String(code || '').trim();
   if (/^6/.test(c)) return `${c}.SH`;
@@ -284,7 +290,7 @@ async function fetchDailyLhbList(): Promise<{
 
 async function fetchMainForceRank(po: 0 | 1): Promise<MainForceStockRankItem[]> {
   try {
-    const url = `http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=25&po=${po}&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f62&fs=m:0+t:6+f:!2,m:0+t:13+f:!2,m:0+t:80+f:!2,m:1+t:2+f:!2,m:1+t:23+f:!2&fields=f12,f13,f14,f2,f3,f62,f184,f66`;
+    const url = `http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=45&po=${po}&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f62&fs=m:0+t:6+f:!2,m:0+t:13+f:!2,m:0+t:80+f:!2,m:1+t:2+f:!2,m:1+t:23+f:!2&fields=f12,f13,f14,f2,f3,f62,f184,f66`;
     const json = await httpGetJsonWithRetry<{
       data?: {
         diff?: {
@@ -350,6 +356,7 @@ function splitSinaRichText(raw: string): { title: string; summary: string } {
 }
 
 export async function GET() {
+  await connection();
   const now = Date.now();
   if (now < newsCache.expiresAt && newsCache.payload) {
     return NextResponse.json(newsCache.payload);

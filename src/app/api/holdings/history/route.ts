@@ -81,7 +81,7 @@ async function fetchRecentLhbSeats(code6: string): Promise<LhbSeatDetail[]> {
   const rows: LhbSeatDetail[] = [];
   const parseSide = async (res: Response | null, side: 'buy' | 'sell') => {
     if (!res || !res.ok) return;
-    const j = (await res.json()) as { result?: { data?: EmLhbSeatRow[] } };
+    const j = (await res.json().catch(() => null)) as { result?: { data?: EmLhbSeatRow[] } } | null;
     const list = j?.result?.data ?? [];
     const latestDate = list[0]?.TRADE_DATE?.slice(0, 10);
     if (!latestDate) return;
@@ -216,7 +216,8 @@ async function fetchOrderBook5(tsCode: string): Promise<StockOrderBook5 | null> 
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    const text = await res.text();
+    const buf = await res.arrayBuffer();
+    const text = new TextDecoder('gbk').decode(buf);
     const parts = text.split('~');
     if (parts.length < 30) return null;
     const preClose = Number(parts[4]) || 0;
@@ -343,10 +344,7 @@ export async function GET(req: NextRequest) {
 
     const mainFlow20d = mainFlow60d.slice(-20);
 
-    if (!emRes.ok) {
-      return NextResponse.json({ error: '东财历史接口请求失败' }, { status: 502 });
-    }
-    const json = await emRes.json();
+    const json = emRes.ok ? await emRes.json().catch(() => null) : null;
     const rows: EmHistoryRow[] = json?.result?.data ?? [];
 
     const periodMap = new Map<

@@ -115,12 +115,22 @@ export interface MultiIndexSeries {
   daily20d: { date: string; pct: number }[];
 }
 
+export type GlobalAssetCategory =
+  | 'futures'
+  | 'us'
+  | 'asia'
+  | 'crypto'
+  | 'metal'
+  | 'commodity'
+  | 'fx';
+
 export interface GlobalWindvaneItem {
   symbol: string;
   name: string;
   price: number;
   changePct: number;
   invertColor?: boolean;
+  category?: GlobalAssetCategory;
 }
 
 export interface MarketBreadth {

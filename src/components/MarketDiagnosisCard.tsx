@@ -53,13 +53,17 @@ const PLAIN_TRIGGER_LABELS: Record<
     title: '4. 短线收割灯',
     rule: '盘中急拉急砸、炸板明显增多时亮红灯',
   },
+  cross_market: {
+    title: '5. 外盘与大宗扰动灯',
+    rule: '美股/A50/比特币大跌或黄金原油避险飙升时亮灯',
+  },
 };
 
 function simplifyBucketLabel(key: string, fallback: string): string {
-  if (key === 'core') return '大盘蓝筹底仓';
-  if (key === 'growth') return '热点板块进攻';
-  if (key === 'hedge') return '黄金/能源避险';
-  if (key === 'cash') return '手留现金防守';
+  if (key === 'core') return '蓝筹底仓';
+  if (key === 'growth') return '热点进攻';
+  if (key === 'hedge') return '避险对冲';
+  if (key === 'cash') return '现金防守';
   return fallback;
 }
 
@@ -150,7 +154,7 @@ export default function MarketDiagnosisCard({
           </h2>
         </div>
 
-        <span className="shrink-0 rounded-md border border-indigo-400/40 bg-indigo-500/15 px-2 py-0.5 font-mono text-xs font-bold text-indigo-100">
+        <span className="shrink-0 whitespace-nowrap rounded-md border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-0.5 font-mono text-[13px] font-black text-indigo-100">
           建议 {advice.positionMin}~{advice.positionMax}% 仓
         </span>
       </div>
@@ -182,13 +186,13 @@ export default function MarketDiagnosisCard({
                       {f.label}
                     </span>
                     <strong
-                      className={
+                      className={`text-[14px] font-black ${
                         f.score >= 65
                           ? 'text-red-400'
                           : f.score <= 40
                             ? 'text-emerald-400'
                             : 'text-slate-100'
-                      }
+                      }`}
                     >
                       {f.score}分
                     </strong>
@@ -249,7 +253,7 @@ export default function MarketDiagnosisCard({
                       <span className="truncate font-sans text-xs text-slate-200">
                         {simplifyBucketLabel(b.key, b.label)}
                       </span>
-                      <strong className={`shrink-0 ${toneCls}`}>
+                      <strong className={`shrink-0 text-[13px] font-black ${toneCls}`}>
                         {b.weightPct}%
                       </strong>
                     </div>
@@ -272,12 +276,12 @@ export default function MarketDiagnosisCard({
             </p>
           </div>
 
-          {/* 4. Four Live Risk Warning Lamps */}
+          {/* 4. Five Live Risk Warning Lamps */}
           <div className="space-y-1.5 border-t border-white/[0.07] pt-2">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-white">四大风险警报灯</span>
+              <span className="font-bold text-white">五大风险警报灯</span>
               <span className="font-mono text-xs text-slate-300">
-                {desk.warnOrFiredCount} / 4 项预警
+                {desk.warnOrFiredCount} / 5 项预警
               </span>
             </div>
             {desk.triggers.map((t) => {

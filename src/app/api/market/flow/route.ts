@@ -1,5 +1,5 @@
 import http from 'http';
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 import { isASharePreOpenAuction } from '@/lib/ashare-time';
 import {
   fetchEtfDailyBars,
@@ -7,6 +7,7 @@ import {
   getBeijingDateString,
 } from '@/lib/eastmoney-etf';
 import { getDynamicCacheTtlMs } from '@/lib/market-utils';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 import {
   fetchFourTierCapitalFlow,
   fetchMarginFlowSummary,
@@ -126,6 +127,109 @@ let sectorRotationCache: {
   expiresAt: 0,
   payload: null,
 };
+
+let lastGoodFlowPayload: Record<string, unknown> | null = null;
+let flowInflight: Promise<Record<string, unknown>> | null = null;
+
+registerServerCacheClearer('api-market-flow', () => {
+  daily20dCache = { expiresAt: 0, map: new Map() };
+  intradayCache = { expiresAt: 0, map: new Map() };
+  sectorCache = { expiresAt: 0, rows: [] };
+  stockBreadthCache = { expiresAt: 0, up: 0, down: 0, flat: 0 };
+  globalWindvaneCache = { expiresAt: 0, items: [] };
+  sectorRotationCache = { expiresAt: 0, payload: null };
+  lastGoodFlowPayload = null;
+  flowInflight = null;
+});
+
+async function fetchIndexQuotesResilient(
+  defs: typeof INDEX_DEFS
+): Promise<{ indices: MarketIndexQuote[]; totalTurnoverYi: number }> {
+  const qtSymbols = defs.map((i) => i.txCode).join(',');
+  for (const url of [
+    `https://qt.gtimg.cn/q=${qtSymbols}`,
+    `http://qt.gtimg.cn/q=${qtSymbols}`,
+  ]) {
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        headers: { Referer: 'https://gu.qq.com/', 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(4500),
+      });
+      if (!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      const text = new TextDecoder('gbk').decode(buf);
+      const lines = text.split('\n').filter((l) => l.includes('="'));
+      const indices: MarketIndexQuote[] = [];
+      let totalTurnoverYi = 0;
+      for (const def of defs) {
+        const line = lines.find((l) => l.startsWith(`v_${def.txCode}=`));
+        if (!line) continue;
+        const match = line.match(/="([^"]*)"/);
+        if (!match) continue;
+        const fields = match[1].split('~');
+        if (fields.length < 38) continue;
+        const price = Number(fields[3]) || 0;
+        const changePct = Number(fields[32]) || 0;
+        const turnoverYi = Number(((Number(fields[37]) || 0) / 10000).toFixed(2));
+        indices.push({
+          symbol: def.txCode,
+          name: def.name,
+          price,
+          changePct,
+          turnoverYi,
+          color: def.color,
+        });
+        if (def.txCode === 'sh000001' || def.txCode === 'sz399001') {
+          totalTurnoverYi += turnoverYi;
+        }
+      }
+      if (indices.length > 0) return { indices, totalTurnoverYi };
+    } catch {
+      // try next URL
+    }
+  }
+
+  // Fallback to Eastmoney ulist.np/get real-time index quotes
+  try {
+    const secids = defs.map((d) => d.secid).join(',');
+    const res = await fetch(
+      `http://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&fields=f2,f3,f6,f12,f13&secids=${encodeURIComponent(secids)}`,
+      { cache: 'no-store', headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(4500) }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: { diff?: { f2?: number; f3?: number; f6?: number; f12?: string; f13?: number }[] };
+      };
+      const bySecid = new Map<string, { f2?: number; f3?: number; f6?: number }>();
+      for (const r of json?.data?.diff ?? []) {
+        bySecid.set(`${r.f13}.${r.f12}`, r);
+      }
+      const indices: MarketIndexQuote[] = [];
+      let totalTurnoverYi = 0;
+      for (const def of defs) {
+        const r = bySecid.get(def.secid);
+        if (!r || !r.f2) continue;
+        const turnoverYi = Number(((Number(r.f6) || 0) / 1e8).toFixed(2));
+        indices.push({
+          symbol: def.txCode,
+          name: def.name,
+          price: Number(r.f2) || 0,
+          changePct: Number(r.f3) || 0,
+          turnoverYi,
+          color: def.color,
+        });
+        if (def.txCode === 'sh000001' || def.txCode === 'sz399001') {
+          totalTurnoverYi += turnoverYi;
+        }
+      }
+      if (indices.length > 0) return { indices, totalTurnoverYi };
+    }
+  } catch {
+    // ignore
+  }
+  return { indices: [], totalTurnoverYi: 0 };
+}
 
 interface SinaSectorDayRow {
   opendate?: string;
@@ -266,15 +370,106 @@ async function getSectorRotation5d(
   }
 }
 
+async function fetchCryptoWindvanes(): Promise<GlobalWindvaneItem[]> {
+  // Primary: OKX spot tickers (low latency, reliable 24h open benchmark)
+  try {
+    const [btcRes, ethRes] = await Promise.all([
+      fetch('https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3500),
+      }).catch(() => null),
+      fetch('https://www.okx.com/api/v5/market/ticker?instId=ETH-USDT', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3500),
+      }).catch(() => null),
+    ]);
+
+    const parseOkx = async (
+      res: Response | null,
+      symbol: string,
+      name: string,
+      decimals: number
+    ): Promise<GlobalWindvaneItem | null> => {
+      if (!res || !res.ok) return null;
+      const json = (await res.json()) as {
+        code?: string;
+        data?: { last?: string; open24h?: string }[];
+      };
+      const row = json?.data?.[0];
+      if (!row) return null;
+      const last = Number(row.last) || 0;
+      const open24h = Number(row.open24h) || 0;
+      if (last <= 0 || open24h <= 0) return null;
+      const pct = ((last - open24h) / open24h) * 100;
+      return {
+        symbol,
+        name,
+        price: Number(last.toFixed(decimals)),
+        changePct: Number(pct.toFixed(2)),
+        category: 'crypto',
+      };
+    };
+
+    const [btc, eth] = await Promise.all([
+      parseOkx(btcRes, 'BTC', '比特币', 0),
+      parseOkx(ethRes, 'ETH', '以太坊', 1),
+    ]);
+    const list = [btc, eth].filter(
+      (item): item is GlobalWindvaneItem => item !== null
+    );
+    if (list.length > 0) return list;
+  } catch {
+    // fall through to CoinGecko backup
+  }
+
+  // Backup: CoinGecko simple price API
+  try {
+    const cgRes = await fetch(
+      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true',
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3500),
+      }
+    );
+    if (!cgRes.ok) return [];
+    const cg = (await cgRes.json()) as {
+      bitcoin?: { usd?: number; usd_24h_change?: number };
+      ethereum?: { usd?: number; usd_24h_change?: number };
+    };
+    const out: GlobalWindvaneItem[] = [];
+    if (cg.bitcoin?.usd && Number.isFinite(cg.bitcoin.usd_24h_change)) {
+      out.push({
+        symbol: 'BTC',
+        name: '比特币',
+        price: Number(cg.bitcoin.usd.toFixed(0)),
+        changePct: Number((cg.bitcoin.usd_24h_change ?? 0).toFixed(2)),
+        category: 'crypto',
+      });
+    }
+    if (cg.ethereum?.usd && Number.isFinite(cg.ethereum.usd_24h_change)) {
+      out.push({
+        symbol: 'ETH',
+        name: '以太坊',
+        price: Number(cg.ethereum.usd.toFixed(1)),
+        changePct: Number((cg.ethereum.usd_24h_change ?? 0).toFixed(2)),
+        category: 'crypto',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
   const now = Date.now();
   if (now < globalWindvaneCache.expiresAt && globalWindvaneCache.items.length > 0) {
     return globalWindvaneCache.items;
   }
   try {
-    const [res, twseRes] = await Promise.all([
+    const [res, twseRes, cryptoItems] = await Promise.all([
       fetch(
-        'https://hq.sinajs.cn/list=hf_CHA50CFD,rt_hkHSI,rt_hkHSTECH,b_NKY,b_KOSPI,fx_susdcnh,gb_ixic,gb_inx,hf_XAU,hf_CL,DINIW',
+        'https://hq.sinajs.cn/list=hf_CHA50CFD,hf_NQ,nf_IF0,nf_AU0,nf_CU0,rt_hkHSI,rt_hkHSTECH,b_NKY,b_KOSPI,fx_susdcnh,fx_seurusd,fx_susdjpy,fx_sgbpusd,gb_ixic,gb_inx,gb_dji,hf_XAU,hf_XAG,hf_CL,hf_CAD,DINIW',
         {
           cache: 'no-store',
           headers: {
@@ -292,33 +487,98 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
             'User-Agent': 'Mozilla/5.0',
             Referer: 'https://mis.twse.com.tw/stock/index.jsp',
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(4000),
         }
       ).catch(() => null),
+      fetchCryptoWindvanes(),
     ]);
-    if (!res || !res.ok) return globalWindvaneCache.items;
-    const buf = await res.arrayBuffer();
-    const text = new TextDecoder('gbk').decode(buf);
     const items: GlobalWindvaneItem[] = [];
-
+    const text =
+      res && res.ok ? new TextDecoder('gbk').decode(await res.arrayBuffer()) : '';
     const parseLine = (key: string) => {
+      if (!text) return null;
       const m = text.match(new RegExp(`hq_str_${key}="([^"]*)"`));
       return m ? m[1].split(',') : null;
     };
 
-    const a50 = parseLine('hf_CHA50CFD');
-    if (a50 && a50.length > 7) {
-      const price = Number(a50[0]) || 0;
-      const prev = Number(a50[7]) || 0;
+    const pushHfQuote = (
+      key: string,
+      symbol: string,
+      name: string,
+      decimals: number,
+      category: GlobalWindvaneItem['category']
+    ) => {
+      const arr = parseLine(key);
+      if (!arr || arr.length <= 7) return;
+      const price = Number(arr[0]) || 0;
+      const prev = Number(arr[7]) || 0;
       if (price > 0 && prev > 0) {
         items.push({
-          symbol: 'CHA50',
-          name: '富时A50',
+          symbol,
+          name,
+          price: Number(price.toFixed(decimals)),
+          changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
+          category,
+        });
+      }
+    };
+
+    const pushShfeQuote = (
+      key: string,
+      symbol: string,
+      name: string,
+      decimals: number
+    ) => {
+      const arr = parseLine(key);
+      if (!arr || arr.length <= 10) return;
+      const price = Number(arr[8]) || 0;
+      const prev = Number(arr[10]) || 0;
+      if (price > 0 && prev > 0) {
+        items.push({
+          symbol,
+          name,
+          price: Number(price.toFixed(decimals)),
+          changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
+          category: 'futures',
+        });
+      }
+    };
+
+    const pushUsCashQuote = (key: string, symbol: string, name: string) => {
+      const arr = parseLine(key);
+      if (!arr || arr.length <= 3) return;
+      const price = Number(arr[1]) || 0;
+      const pct = Number(arr[2]);
+      if (price > 0 && Number.isFinite(pct)) {
+        items.push({
+          symbol,
+          name,
+          price: Number(price.toFixed(1)),
+          changePct: Number(pct.toFixed(2)),
+          category: 'us',
+        });
+      }
+    };
+
+    pushHfQuote('hf_CHA50CFD', 'CHA50', '富时A50', 1, 'futures');
+    pushHfQuote('hf_NQ', 'NQ', '纳指期货', 1, 'futures');
+
+    const if0 = parseLine('nf_IF0');
+    if (if0 && if0.length > 14) {
+      const price = Number(if0[3]) || 0;
+      const prev = Number(if0[14]) || Number(if0[13]) || 0;
+      if (price > 0 && prev > 0) {
+        items.push({
+          symbol: 'IF0',
+          name: '沪深期指',
           price: Number(price.toFixed(1)),
           changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
+          category: 'futures',
         });
       }
     }
+    pushShfeQuote('nf_AU0', 'AU0', '沪金期货', 2);
+    pushShfeQuote('nf_CU0', 'CU0', '沪铜期货', 0);
 
     const hsi = parseLine('rt_hkHSI');
     if (hsi && hsi.length > 8) {
@@ -330,6 +590,7 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
           name: '恒生指数',
           price: Number(price.toFixed(1)),
           changePct: Number(pct.toFixed(2)),
+          category: 'asia',
         });
       }
     }
@@ -344,6 +605,7 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
           name: '恒生科技',
           price: Number(price.toFixed(1)),
           changePct: Number(pct.toFixed(2)),
+          category: 'asia',
         });
       }
     }
@@ -358,6 +620,7 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
           name: '日经225',
           price: Number(price.toFixed(1)),
           changePct: Number(pct.toFixed(2)),
+          category: 'asia',
         });
       }
     }
@@ -372,6 +635,7 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
           name: '韩国KOSPI',
           price: Number(price.toFixed(1)),
           changePct: Number(pct.toFixed(2)),
+          category: 'asia',
         });
       }
     }
@@ -395,6 +659,7 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
               name: '台湾加权',
               price: Number(price.toFixed(1)),
               changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
+              category: 'asia',
             });
           }
         }
@@ -403,76 +668,46 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
       }
     }
 
-    const cnh = parseLine('fx_susdcnh');
-    if (cnh && cnh.length > 10) {
-      const price = Number(cnh[1]) || 0;
-      const pct = Number(cnh[10]);
+    pushUsCashQuote('gb_ixic', 'IXIC', '纳斯达克');
+    pushUsCashQuote('gb_inx', 'SPX', '标普500');
+    pushUsCashQuote('gb_dji', 'DJI', '道琼斯');
+
+    for (const c of cryptoItems) {
+      items.push(c);
+    }
+
+    pushHfQuote('hf_XAU', 'XAU', '现货黄金', 1, 'metal');
+    pushHfQuote('hf_XAG', 'XAG', '现货白银', 2, 'metal');
+    pushHfQuote('hf_CL', 'CL', 'WTI原油', 2, 'commodity');
+    pushHfQuote('hf_CAD', 'CAD', '伦铜', 0, 'commodity');
+
+    const pushFxQuote = (
+      key: string,
+      symbol: string,
+      name: string,
+      decimals: number,
+      invertColor = false
+    ) => {
+      const arr = parseLine(key);
+      if (!arr || arr.length <= 10) return;
+      const price = Number(arr[1]) || 0;
+      const pct = Number(arr[10]);
       if (price > 0 && Number.isFinite(pct)) {
         items.push({
-          symbol: 'USDCNH',
-          name: '离岸RMB',
-          price: Number(price.toFixed(4)),
+          symbol,
+          name,
+          price: Number(price.toFixed(decimals)),
           changePct: Number(pct.toFixed(2)),
-          invertColor: true,
+          invertColor,
+          category: 'fx',
         });
       }
-    }
+    };
 
-    const ixic = parseLine('gb_ixic');
-    if (ixic && ixic.length > 3) {
-      const price = Number(ixic[1]) || 0;
-      const pct = Number(ixic[2]);
-      if (price > 0 && Number.isFinite(pct)) {
-        items.push({
-          symbol: 'IXIC',
-          name: '纳斯达克',
-          price: Number(price.toFixed(1)),
-          changePct: Number(pct.toFixed(2)),
-        });
-      }
-    }
-
-    const spx = parseLine('gb_inx');
-    if (spx && spx.length > 3) {
-      const price = Number(spx[1]) || 0;
-      const pct = Number(spx[2]);
-      if (price > 0 && Number.isFinite(pct)) {
-        items.push({
-          symbol: 'SPX',
-          name: '标普500',
-          price: Number(price.toFixed(1)),
-          changePct: Number(pct.toFixed(2)),
-        });
-      }
-    }
-
-    const xau = parseLine('hf_XAU');
-    if (xau && xau.length > 7) {
-      const price = Number(xau[0]) || 0;
-      const prev = Number(xau[7]) || 0;
-      if (price > 0 && prev > 0) {
-        items.push({
-          symbol: 'XAU',
-          name: '现货黄金',
-          price: Number(price.toFixed(1)),
-          changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
-        });
-      }
-    }
-
-    const cl = parseLine('hf_CL');
-    if (cl && cl.length > 7) {
-      const price = Number(cl[0]) || 0;
-      const prev = Number(cl[7]) || 0;
-      if (price > 0 && prev > 0) {
-        items.push({
-          symbol: 'CL',
-          name: 'WTI原油',
-          price: Number(price.toFixed(2)),
-          changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
-        });
-      }
-    }
+    pushFxQuote('fx_susdcnh', 'USDCNH', '离岸RMB', 4, true);
+    pushFxQuote('fx_susdjpy', 'USDJPY', '美元/日元', 2, true);
+    pushFxQuote('fx_seurusd', 'EURUSD', '欧元/美元', 4, false);
+    pushFxQuote('fx_sgbpusd', 'GBPUSD', '英镑/美元', 4, false);
 
     const dxy = parseLine('DINIW');
     if (dxy && dxy.length > 4) {
@@ -485,6 +720,7 @@ async function getGlobalWindvanes(): Promise<GlobalWindvaneItem[]> {
           price: Number(price.toFixed(2)),
           changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
           invertColor: true,
+          category: 'fx',
         });
       }
     }
@@ -625,7 +861,16 @@ async function fetchTxIndexVolumeDeltaPct(todayStr: string): Promise<number | un
 
 function httpGetJson<T>(url: string): Promise<T | null> {
   return new Promise((resolve) => {
-    const req = http.get(url, { timeout: 8000 }, (res) => {
+    const req = http.get(
+      url,
+      {
+        timeout: 8000,
+        headers: {
+          'User-Agent': 'Mozilla/5.0',
+          Referer: 'http://vip.stock.finance.sina.com.cn/',
+        },
+      },
+      (res) => {
       if (res.statusCode !== 200) {
         res.resume();
         resolve(null);
@@ -744,71 +989,42 @@ async function getSinaSectors(): Promise<SinaSectorRow[]> {
 }
 
 export async function GET() {
+  await connection();
   try {
-    const todayStr = getBeijingDateString();
-    const qtSymbols = INDEX_DEFS.map((i) => i.txCode).join(',');
-    const [
-      qtRes,
-      dailyMap,
-      intradayMap,
-      rawSectors,
-      allABreadth,
-      shBars,
-      szBars,
-      volumeDeltaPct,
-      globalWindvanes,
-      fourTierFlow,
-      marginFlow,
-    ] = await Promise.all([
-      fetch(`https://qt.gtimg.cn/q=${qtSymbols}`, {
-        cache: 'no-store',
-        headers: { Referer: 'https://gu.qq.com/' },
-      }),
-      getDaily20dMap(),
-      getIntradayMap(),
-      getSinaSectors(),
-      getAllAStockBreadth(),
-      fetchEtfDailyBars('sh000001', 21),
-      fetchEtfDailyBars('sz399001', 21),
-      fetchTxIndexVolumeDeltaPct(todayStr),
-      getGlobalWindvanes(),
-      fetchFourTierCapitalFlow(),
-      fetchMarginFlowSummary(),
-    ]);
-
-    const indices: MarketIndexQuote[] = [];
-    let totalTurnoverYi = 0;
-
-    if (qtRes.ok) {
-      const buf = await qtRes.arrayBuffer();
-      const text = new TextDecoder('gbk').decode(buf);
-      const lines = text.split('\n').filter((l) => l.includes('="'));
-
-      for (const def of INDEX_DEFS) {
-        const line = lines.find((l) => l.startsWith(`v_${def.txCode}=`));
-        if (!line) continue;
-        const match = line.match(/="([^"]*)"/);
-        if (!match) continue;
-        const fields = match[1].split('~');
-        if (fields.length < 38) continue;
-
-        const price = Number(fields[3]) || 0;
-        const changePct = Number(fields[32]) || 0;
-        const turnoverYi = Number(((Number(fields[37]) || 0) / 10000).toFixed(2));
-        indices.push({
-          symbol: def.txCode,
-          name: def.name,
-          price,
-          changePct,
-          turnoverYi,
-          color: def.color,
-        });
-
-        if (def.txCode === 'sh000001' || def.txCode === 'sz399001') {
-          totalTurnoverYi += turnoverYi;
-        }
-      }
+    if (flowInflight) {
+      const shared = await flowInflight;
+      return NextResponse.json(shared);
     }
+
+    const task = (async (): Promise<Record<string, unknown>> => {
+      const todayStr = getBeijingDateString();
+      const [
+        indexQuoteRes,
+        dailyMap,
+        intradayMap,
+        rawSectors,
+        allABreadth,
+        shBars,
+        szBars,
+        volumeDeltaPct,
+        globalWindvanes,
+        fourTierFlow,
+        marginFlow,
+      ] = await Promise.all([
+        fetchIndexQuotesResilient(INDEX_DEFS),
+        getDaily20dMap().catch(() => new Map<string, { date: string; pct: number }[]>()),
+        getIntradayMap().catch(() => new Map<string, { time: string; pct: number }[]>()),
+        getSinaSectors().catch(() => sectorCache.rows),
+        getAllAStockBreadth().catch(() => stockBreadthCache),
+        fetchEtfDailyBars('sh000001', 21).catch(() => []),
+        fetchEtfDailyBars('sz399001', 21).catch(() => []),
+        fetchTxIndexVolumeDeltaPct(todayStr).catch(() => undefined),
+        getGlobalWindvanes().catch(() => globalWindvaneCache.items),
+        fetchFourTierCapitalFlow().catch(() => undefined),
+        fetchMarginFlowSummary().catch(() => undefined),
+      ]);
+
+      const { indices, totalTurnoverYi } = indexQuoteRes;
 
     const sectors: SectorCapitalFlowItem[] = [];
     let upCount = 0;
@@ -901,29 +1117,45 @@ export async function GET() {
       shBars.filter((b) => b.date < todayStr).slice(-1)[0]?.date ??
       shBars.slice(-1)[0]?.date;
 
-    const [sectorRotation5d, sentimentPool] = await Promise.all([
-      getSectorRotation5d(
-        sectors,
-        todayStr,
-        isASharePreOpenAuction()
-      ),
-      fetchMarketSentimentPool(latestClosedShDate),
-    ]);
+      const [sectorRotation5d, sentimentPool] = await Promise.all([
+        getSectorRotation5d(
+          sectors,
+          todayStr,
+          isASharePreOpenAuction()
+        ).catch(() => undefined),
+        fetchMarketSentimentPool(latestClosedShDate).catch(() => undefined),
+      ]);
 
-    return NextResponse.json({
-      updatedAt: new Date().toISOString(),
-      indices,
-      breadth,
-      indexSeries,
-      sectors,
-      totalSectorMainNetYi,
-      globalWindvanes,
-      sectorRotation5d,
-      sentimentPool,
-      fourTierFlow,
-      marginFlow,
-    });
+      const payload: Record<string, unknown> = {
+        updatedAt: new Date().toISOString(),
+        indices,
+        breadth,
+        indexSeries,
+        sectors,
+        totalSectorMainNetYi,
+        globalWindvanes,
+        sectorRotation5d,
+        sentimentPool,
+        fourTierFlow,
+        marginFlow,
+      };
+      if (indices.length > 0 || sectors.length > 0) {
+        lastGoodFlowPayload = payload;
+      }
+      return payload;
+    })();
+
+    flowInflight = task;
+    try {
+      const payload = await task;
+      return NextResponse.json(payload);
+    } finally {
+      if (flowInflight === task) flowInflight = null;
+    }
   } catch (err) {
+    if (lastGoodFlowPayload) {
+      return NextResponse.json({ ...lastGoodFlowPayload, stale: true });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : '大盘与行业资金流获取失败' },
       { status: 500 }

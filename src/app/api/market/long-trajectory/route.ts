@@ -8,6 +8,7 @@ import {
   TRAJECTORY_OVERLAY_INDICES,
 } from '@/lib/constants';
 import { fetchEtfWeeklyBars } from '@/lib/eastmoney-etf';
+import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
 export interface WeeklyTrajectoryPoint {
   date: string;
@@ -79,6 +80,10 @@ let memPayloadCache: {
   expiresAt: 0,
   payload: null,
 };
+
+registerServerCacheClearer('api-market-long-trajectory', () => {
+  memPayloadCache = { expiresAt: 0, payload: null };
+});
 
 function httpGetJson<T>(url: string): Promise<T | null> {
   return new Promise((resolve) => {
@@ -421,7 +426,7 @@ export async function GET() {
         };
       }
 
-      const baseIdxClose = hs300CloseMap.get(sliceDates[0]) || 1;
+      const baseIdxClose = hs300CloseMap.get(sliceDates[0]) || 0;
       const baseOverlayClose = new Map<OverlayIndexKey, number>();
       for (const meta of TRAJECTORY_OVERLAY_INDICES) {
         const m = overlayCloseMaps.get(meta.key);
@@ -489,7 +494,7 @@ export async function GET() {
         }
 
         const hsClose = hs300CloseMap.get(d) ?? baseIdxClose;
-        const hsRet = ((hsClose - baseIdxClose) / baseIdxClose) * 100;
+        const hsRet = baseIdxClose > 0 ? ((hsClose - baseIdxClose) / baseIdxClose) * 100 : 0;
         const indexReturnPct: Partial<Record<OverlayIndexKey, number>> = {};
         for (const meta of TRAJECTORY_OVERLAY_INDICES) {
           const bc = baseOverlayClose.get(meta.key);
@@ -593,12 +598,12 @@ export async function GET() {
 
       let cumNet = 0;
       const points: WeeklyTrajectoryPoint[] = sliceQ.map((q, idx) => {
-        const avgNav = q.totalSharesYi > 0 ? q.totalMvYi / q.totalSharesYi : 3.2;
-        const qNetYi = Number((q.netSubYiShares * avgNav).toFixed(2));
+        const avgNav = q.totalSharesYi > 0 ? q.totalMvYi / q.totalSharesYi : 0;
+        const qNetYi = avgNav > 0 ? Number((q.netSubYiShares * avgNav).toFixed(2)) : 0;
         if (idx > 0) cumNet += qNetYi;
 
         const hsClose = findNearestClose(hs300Weekly, q.quarter) || baseHsClose;
-        const hsRet = ((hsClose - baseHsClose) / baseHsClose) * 100;
+        const hsRet = baseHsClose > 0 ? ((hsClose - baseHsClose) / baseHsClose) * 100 : 0;
         const indexReturnPct: Partial<Record<OverlayIndexKey, number>> = {};
         TRAJECTORY_OVERLAY_INDICES.forEach((meta, mIdx) => {
           const bc = baseOverlay.get(meta.key);
@@ -683,10 +688,12 @@ export async function GET() {
       },
     };
 
-    memPayloadCache = {
-      expiresAt: now + 60 * 60 * 1000,
-      payload,
-    };
+    if (h3m.points.length > 0 && quarterlyScale.length > 0) {
+      memPayloadCache = {
+        expiresAt: now + 60 * 60 * 1000,
+        payload,
+      };
+    }
 
     return NextResponse.json(payload);
   } catch (err) {

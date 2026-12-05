@@ -2,6 +2,7 @@ import http from 'http';
 import { isASharePreOpenAuction, isAShareTradingDay } from './ashare-time';
 import { getBeijingDateString } from './eastmoney-etf';
 import { getDynamicCacheTtlMs } from './market-utils';
+import { registerServerCacheClearer } from './server-cache-registry';
 import type {
   FourTierCapitalFlow,
   LimitUpStockItem,
@@ -47,10 +48,10 @@ function httpGetJson<T>(url: string, referer = 'http://quote.eastmoney.com/'): P
 
 function toTsCode(code: string, marketNum?: number): string {
   if (marketNum === 1) return `${code}.SH`;
-  if (code.startsWith('6') || code.startsWith('9')) return `${code}.SH`;
   if (code.startsWith('8') || code.startsWith('4') || code.startsWith('92')) {
     return `${code}.BJ`;
   }
+  if (code.startsWith('6') || code.startsWith('9')) return `${code}.SH`;
   return `${code}.SZ`;
 }
 
@@ -100,6 +101,12 @@ let marginCache: {
   expiresAt: number;
   payload: MarginFlowSummary | undefined;
 } = { expiresAt: 0, payload: undefined };
+
+registerServerCacheClearer('market-sentiment', () => {
+  sentimentCache = { expiresAt: 0, payload: undefined };
+  fourTierCache = { expiresAt: 0, payload: undefined };
+  marginCache = { expiresAt: 0, payload: undefined };
+});
 
 async function queryPoolForDate(compactDate: string) {
   const base = 'http://push2ex.eastmoney.com';

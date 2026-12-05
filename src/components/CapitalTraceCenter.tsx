@@ -110,6 +110,7 @@ type StockChartWindow = '20d' | '60d' | '120d' | '3y';
 interface CapitalTraceCenterProps {
   mode: 'stock' | 'sector';
   embedded?: boolean;
+  cacheResetSeq?: number;
   marketNews: MarketNewsPayload | null;
   holdingsRecords: HoldingRecord[];
   sentimentPool?: MarketSentimentPool | null;
@@ -179,6 +180,7 @@ function verdictTone(phaseTag: string): {
 export default function CapitalTraceCenter({
   mode,
   embedded = false,
+  cacheResetSeq = 0,
   marketNews,
   holdingsRecords,
   sentimentPool,
@@ -257,6 +259,25 @@ export default function CapitalTraceCenter({
 
   const [searchQ, setSearchQ] = useState('');
   const [suggestions, setSuggestions] = useState<SuggestItem[]>([]);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (suggestions.length === 0) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setSuggestions([]);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSuggestions([]);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [suggestions.length]);
 
   // ---- Sector Trace State ----
   const [sectorRange, setSectorRange] = useState<SectorTraceRange>('1m');
@@ -369,7 +390,7 @@ export default function CapitalTraceCenter({
     return () => {
       cancelled = true;
     };
-  }, [mode, activeTsCode]);
+  }, [mode, activeTsCode, cacheResetSeq]);
 
   useEffect(() => {
     if (mode !== 'sector') return;
@@ -407,7 +428,7 @@ export default function CapitalTraceCenter({
     return () => {
       cancelled = true;
     };
-  }, [mode, sectorRange, activeSectorCode]);
+  }, [mode, sectorRange, activeSectorCode, cacheResetSeq]);
 
   // Filtered flow window for stock trace (always must compute hooks cleanly before early returns)
   const displayedFlow = useMemo(() => {
@@ -475,10 +496,10 @@ export default function CapitalTraceCenter({
 
     return (
       <div className="flex h-full min-h-0 flex-col gap-2.5 text-[13px]">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 whitespace-nowrap">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <Layers className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
-            <h2 className="text-turbopack text-[15px] font-bold">
+            <h2 className="text-turbopack truncate text-[15px] font-bold">
               {allRanks.length || 48}行业五周期操盘手法与资金背离
             </h2>
             <TermTip
@@ -489,7 +510,7 @@ export default function CapitalTraceCenter({
             />
           </div>
 
-          <div className="bd-inset inline-flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5 text-xs">
+          <div className="bd-inset inline-flex shrink-0 flex-nowrap items-center gap-0.5 whitespace-nowrap rounded-lg border p-0.5 text-xs">
             {(
               [
                 { id: '1d', label: '今日' },
@@ -503,7 +524,7 @@ export default function CapitalTraceCenter({
                 key={tab.id}
                 type="button"
                 onClick={() => setSectorRange(tab.id)}
-                className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 font-semibold transition ${
                   sectorRange === tab.id
                     ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                     : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
@@ -523,7 +544,7 @@ export default function CapitalTraceCenter({
 
         <div className="flex min-h-0 flex-1 flex-col gap-2.5">
           {/* Top Full-Width Hero: Cumulative Sector Flow & Price Trajectory + 4 Cycle KPIs */}
-          <div className="bd-inset flex h-[310px] shrink-0 min-h-0 flex-col justify-between rounded-xl border p-2.5">
+          <div className="bd-inset flex h-[255px] shrink-0 min-h-0 flex-col justify-between rounded-xl border p-2.5">
             <div className="shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -615,7 +636,7 @@ export default function CapitalTraceCenter({
                     y={pT + 9}
                     textAnchor="end"
                     fill="#fda4af"
-                    fontSize="11.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {maxN.toFixed(0)}亿
@@ -625,7 +646,7 @@ export default function CapitalTraceCenter({
                     y={pT + pH}
                     textAnchor="end"
                     fill="#6ee7b7"
-                    fontSize="11.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {minN.toFixed(0)}亿
@@ -635,7 +656,7 @@ export default function CapitalTraceCenter({
                     y={pT + 9}
                     textAnchor="start"
                     fill="#67e8f9"
-                    fontSize="11.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {maxP >= 0 ? '+' : ''}
@@ -646,7 +667,7 @@ export default function CapitalTraceCenter({
                     y={pT + pH}
                     textAnchor="start"
                     fill="#cbd5e1"
-                    fontSize="11.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {minP.toFixed(1)}%
@@ -723,7 +744,7 @@ export default function CapitalTraceCenter({
                               : 'middle'
                         }
                         fill="#cbd5e1"
-                        fontSize="11.5"
+                        fontSize="12"
                         className="font-mono"
                       >
                         {series[idx]?.date}
@@ -892,7 +913,7 @@ export default function CapitalTraceCenter({
 
                         <div className="flex items-center justify-between gap-1 text-xs">
                           <span
-                            className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                            className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold leading-none ${
                               TACTIC_BADGE[r.tacticStyle] ??
                               TACTIC_BADGE['多空震荡换手']
                             }`}
@@ -932,7 +953,7 @@ export default function CapitalTraceCenter({
                               />
                             ))}
                           </div>
-                          <span className="shrink-0 font-mono text-[11px] text-slate-400 tabular-nums">
+                          <span className="shrink-0 font-mono text-xs text-slate-400 tabular-nums">
                             {posRatio}%
                           </span>
                         </div>
@@ -1088,7 +1109,7 @@ export default function CapitalTraceCenter({
                   }`}
                 >
                   <span className="font-semibold">{c.name}</span>
-                  <span className="rounded bg-[#0b0f17] px-1 py-0.5 text-[11px] font-medium text-indigo-200">
+                  <span className="rounded bg-[#0b0f17] px-1 py-0.5 text-xs font-medium text-indigo-200">
                     {c.tag}
                   </span>
                 </button>
@@ -1097,7 +1118,7 @@ export default function CapitalTraceCenter({
           </div>
 
           <div className="relative flex flex-wrap items-center gap-2">
-            <div className="relative">
+            <div ref={searchWrapRef} className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-300" />
               <input
                 type="text"
@@ -1133,9 +1154,9 @@ export default function CapitalTraceCenter({
             <button
               type="button"
               onClick={() => onOpenDeepStock(activeTsCode)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/45 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-500/25"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-400/45 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-500/25"
             >
-              <span>完整体检弹窗</span>
+              <span>完整体检 / 推演筹码弹窗</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -1225,7 +1246,7 @@ export default function CapitalTraceCenter({
                 <div className="relative mt-1.5 h-2 w-full rounded-full bg-slate-800">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-rose-500"
-                    style={{ width: `${verdict.pricePos3yPct ?? 50}%` }}
+                    style={{ width: `${verdict.pricePos3yPct ?? 0}%` }}
                   />
                 </div>
               </div>
@@ -1355,7 +1376,7 @@ export default function CapitalTraceCenter({
         <div className="rounded-xl border border-indigo-500/35 bg-[#0e182e] p-3.5 shadow-inner">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-400/50 bg-indigo-500/20 px-2 py-0.5 text-[11px] font-bold text-indigo-100">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-indigo-400/50 bg-indigo-500/20 px-2 py-0.5 text-xs font-bold text-indigo-100">
                 未来 1~5 日走势推演 × 大盘联动预判
               </span>
               <span
@@ -1372,7 +1393,7 @@ export default function CapitalTraceCenter({
                 {stockProjection.stanceBadge}
               </span>
               <span
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
                   stockProjection.marketCouplingBadge.includes('逆势')
                     ? 'border-rose-400/40 bg-rose-500/15 text-rose-200'
                     : stockProjection.marketCouplingBadge.includes('承压') ||
@@ -1384,14 +1405,6 @@ export default function CapitalTraceCenter({
                 {stockProjection.marketCouplingBadge}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenDeepStock(activeTsCode)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-100 transition hover:bg-cyan-500/25"
-            >
-              <span>完整推演/筹码弹窗</span>
-              <ExternalLink className="h-3 w-3" />
-            </button>
           </div>
 
           <p className="mt-2 text-xs leading-relaxed text-slate-200">
@@ -1401,31 +1414,31 @@ export default function CapitalTraceCenter({
 
           <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-5">
             <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/25 px-2.5 py-1.5">
-              <div className="text-[11px] text-emerald-200/80">破位防守线</div>
+              <div className="text-xs text-emerald-200/80">破位防守线</div>
               <div className="font-mono text-sm font-bold text-emerald-300">
                 {stockProjection.priceLadder.defensePrice.toFixed(2)}
               </div>
             </div>
             <div className="rounded-lg border border-cyan-500/35 bg-cyan-950/25 px-2.5 py-1.5">
-              <div className="text-[11px] text-cyan-200/80">强支撑/成本锚</div>
+              <div className="text-xs text-cyan-200/80">强支撑/成本锚</div>
               <div className="font-mono text-sm font-bold text-cyan-200">
                 {stockProjection.priceLadder.supportPrice.toFixed(2)}
               </div>
             </div>
             <div className="rounded-lg border border-slate-500/40 bg-slate-900/80 px-2.5 py-1.5">
-              <div className="text-[11px] text-slate-300">当前基准价</div>
+              <div className="text-xs text-slate-300">当前基准价</div>
               <div className="font-mono text-sm font-bold text-white">
                 {stockProjection.priceLadder.currentPrice.toFixed(2)}
               </div>
             </div>
             <div className="rounded-lg border border-amber-500/35 bg-amber-950/25 px-2.5 py-1.5">
-              <div className="text-[11px] text-amber-200/80">放量突破触发</div>
+              <div className="text-xs text-amber-200/80">放量突破触发</div>
               <div className="font-mono text-sm font-bold text-amber-200">
                 {stockProjection.priceLadder.breakoutPrice.toFixed(2)}
               </div>
             </div>
             <div className="rounded-lg border border-rose-500/35 bg-rose-950/25 px-2.5 py-1.5">
-              <div className="text-[11px] text-rose-200/80">第一目标/压力</div>
+              <div className="text-xs text-rose-200/80">第一目标/压力</div>
               <div className="font-mono text-sm font-bold text-rose-300">
                 {stockProjection.priceLadder.targetPrice.toFixed(2)}
               </div>
@@ -1444,17 +1457,17 @@ export default function CapitalTraceCenter({
                 <div key={sc.key} className={`rounded-lg border px-2.5 py-2 ${toneCls}`}>
                   <div className="flex items-center justify-between gap-2 text-xs font-bold">
                     <span>{sc.title}</span>
-                    <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[11px]">
+                    <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-xs">
                       {sc.probPct}%
                     </span>
                   </div>
-                  <div className="mt-1 text-[11px] leading-snug text-slate-300">
+                  <div className="mt-1 text-xs leading-snug text-slate-300">
                     触发: {sc.triggerCondition}
                   </div>
-                  <div className="mt-0.5 text-[11px] leading-snug text-slate-200">
+                  <div className="mt-0.5 text-xs leading-snug text-slate-200">
                     {sc.expectedPath}
                   </div>
-                  <div className="mt-1 text-[11px] font-semibold text-white/95">
+                  <div className="mt-1 text-xs font-semibold text-white/95">
                     策略: {sc.actionRule}
                   </div>
                 </div>
@@ -1466,10 +1479,10 @@ export default function CapitalTraceCenter({
 
       {/* Multi-Horizon Stock Trajectory Chart (20D / 60D / 120D / 3Y Price) */}
       <div className="bd-inset rounded-xl border p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap">
           <div className="flex min-w-0 items-center gap-2">
             <TrendingUp className="h-4 w-4 shrink-0 text-cyan-300" />
-            <span className="truncate text-sm font-bold text-white">
+            <span className="text-turbopack truncate text-sm font-bold">
               {is3yMode
                 ? '近3年（750个交易日）股价走势与国家队季度落点'
                 : '主力买入/卖出时间图 & 估算建仓成本线'}
@@ -1479,7 +1492,7 @@ export default function CapitalTraceCenter({
             )}
           </div>
 
-          <div className="inline-flex shrink-0 rounded-lg border border-slate-700 bg-[#0b0f17] p-0.5 text-xs">
+          <div className="inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border border-slate-700 bg-[#0b0f17] p-0.5 text-xs">
             {(
               [
                 { id: '20d', label: '20日' },
@@ -1495,7 +1508,7 @@ export default function CapitalTraceCenter({
                   setStockWindow(wTab.id);
                   setStockHoverIdx(null);
                 }}
-                className={`rounded-md px-2 py-0.5 font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 font-semibold transition ${
                   stockWindow === wTab.id
                     ? 'bg-[#1a2234] text-white ring-1 ring-indigo-400/50'
                     : 'text-slate-300 hover:text-white'
@@ -1580,7 +1593,7 @@ export default function CapitalTraceCenter({
                 y={pT + 9}
                 textAnchor="end"
                 fill="#f8fafc"
-                fontSize="11.5"
+                fontSize="12"
                 className="font-mono"
               >
                 {maxC.toFixed(1)}
@@ -1590,7 +1603,7 @@ export default function CapitalTraceCenter({
                 y={pT + priceH}
                 textAnchor="end"
                 fill="#cbd5e1"
-                fontSize="11.5"
+                fontSize="12"
                 className="font-mono"
               >
                 {minC.toFixed(1)}
@@ -1600,7 +1613,7 @@ export default function CapitalTraceCenter({
                 y={flowTop + 10}
                 textAnchor="start"
                 fill="#67e8f9"
-                fontSize="11.5"
+                fontSize="12"
                 className="font-mono"
               >
                 {maxM.toFixed(1)}亿
@@ -1610,7 +1623,7 @@ export default function CapitalTraceCenter({
                 y={flowTop + flowH}
                 textAnchor="start"
                 fill="#6ee7b7"
-                fontSize="11.5"
+                fontSize="12"
                 className="font-mono"
               >
                 {minM.toFixed(1)}亿
@@ -1632,7 +1645,7 @@ export default function CapitalTraceCenter({
                     x={pL + 6}
                     y={Math.max(pT + 12, yClose(stats.estCost120d) - 5)}
                     fill="#fde68a"
-                    fontSize="11.5"
+                    fontSize="12"
                     fontWeight="600"
                     className="font-mono"
                   >
@@ -1713,7 +1726,7 @@ export default function CapitalTraceCenter({
                           : 'middle'
                     }
                     fill="#cbd5e1"
-                    fontSize="11.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {flow[idx]?.date}
@@ -1756,7 +1769,7 @@ export default function CapitalTraceCenter({
                 y={pT + 9}
                 textAnchor="end"
                 fill="#fda4af"
-                fontSize="11.5"
+                fontSize="12"
                 className="font-mono"
               >
                 {maxC.toFixed(1)}
@@ -1766,7 +1779,7 @@ export default function CapitalTraceCenter({
                 y={pT + priceH}
                 textAnchor="end"
                 fill="#6ee7b7"
-                fontSize="11.5"
+                fontSize="12"
                 className="font-mono"
               >
                 {minC.toFixed(1)}
@@ -1846,7 +1859,7 @@ export default function CapitalTraceCenter({
                           : 'middle'
                     }
                     fill="#cbd5e1"
-                    fontSize="11.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {price3y[idx]?.date}
@@ -1927,7 +1940,7 @@ export default function CapitalTraceCenter({
                         ? `上榜 ${s.firstDate}`
                         : `${s.firstDate} → ${s.lastDate} (跨${s.spanDays}天 · ${s.appearances}次)`}
                     </span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-sans text-[11.5px] font-semibold text-cyan-200">
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-sans text-xs font-semibold text-cyan-200">
                       {s.statusTag}
                     </span>
                     <span>
@@ -1991,7 +2004,7 @@ export default function CapitalTraceCenter({
                     y={npT + 8}
                     textAnchor="end"
                     fill="#cbd5e1"
-                    fontSize="10.5"
+                    fontSize="12"
                     className="font-mono"
                   >
                     {maxQHold >= 10000
@@ -2039,7 +2052,7 @@ export default function CapitalTraceCenter({
                             y={nH - 4}
                             textAnchor="middle"
                             fill="#cbd5e1"
-                            fontSize="10"
+                            fontSize="12"
                             className="font-mono"
                           >
                             {q.period.slice(2, 7)}
@@ -2061,7 +2074,7 @@ export default function CapitalTraceCenter({
                       <span className="font-bold text-white">
                         {q.period}{' '}
                         {idx === quarters.length - 1 && (
-                          <span className="ml-1 rounded bg-purple-500/25 px-1.5 py-0.5 font-sans text-[11px] font-semibold text-purple-100">
+                          <span className="ml-1 rounded bg-purple-500/25 px-1.5 py-0.5 font-sans text-xs font-semibold text-purple-100">
                             首次进入
                           </span>
                         )}

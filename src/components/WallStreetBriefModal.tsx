@@ -49,7 +49,12 @@ function formatSignedPct(val: number | null, digits = 2): string {
   return `${val > 0 ? '↑' : '↓'}${Math.abs(val).toFixed(digits)}%`;
 }
 
-export default function WallStreetBriefModal({
+export default function WallStreetBriefModal(props: WallStreetBriefModalProps) {
+  if (!props.open) return null;
+  return <WallStreetBriefModalContent {...props} />;
+}
+
+function WallStreetBriefModalContent({
   open,
   marketFlow,
   etfItems,
@@ -323,7 +328,7 @@ export default function WallStreetBriefModal({
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-300">
                   <Globe className="h-3.5 w-3.5" />
-                  12 资产全球宏观四象限
+                  18 核心跨市场资产四象限
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                   <span className="rounded bg-slate-800 px-1.5 py-0.5 font-sans font-semibold text-white">
@@ -340,9 +345,9 @@ export default function WallStreetBriefModal({
                 {advice.globalMacro.quadrantNote} {advice.globalMacro.summary}
               </p>
               {advice.globalMacro.ready && (
-                <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-xs">
                   <div className="rounded border border-white/[0.05] bg-[#0b0f17] px-2 py-1">
-                    <div className="font-sans text-[10px] text-slate-400">欧美风偏</div>
+                    <div className="font-sans text-xs text-slate-400">欧美风偏</div>
                     <div
                       className={`font-bold ${
                         (advice.globalMacro.buckets.usRiskPct ?? 0) >= 0
@@ -354,7 +359,7 @@ export default function WallStreetBriefModal({
                     </div>
                   </div>
                   <div className="rounded border border-white/[0.05] bg-[#0b0f17] px-2 py-1">
-                    <div className="font-sans text-[10px] text-slate-400">亚太科技链</div>
+                    <div className="font-sans text-xs text-slate-400">亚太科技链</div>
                     <div
                       className={`font-bold ${
                         (advice.globalMacro.buckets.asiaTechPct ?? 0) >= 0
@@ -366,7 +371,7 @@ export default function WallStreetBriefModal({
                     </div>
                   </div>
                   <div className="rounded border border-white/[0.05] bg-[#0b0f17] px-2 py-1">
-                    <div className="font-sans text-[10px] text-slate-400">美元/RMB压力</div>
+                    <div className="font-sans text-xs text-slate-400">美元/RMB压力</div>
                     <div
                       className={`font-bold ${
                         (advice.globalMacro.buckets.fxPressurePct ?? 0) > 0.15
@@ -378,7 +383,7 @@ export default function WallStreetBriefModal({
                     </div>
                   </div>
                   <div className="rounded border border-white/[0.05] bg-[#0b0f17] px-2 py-1">
-                    <div className="font-sans text-[10px] text-slate-400">WTI油 / 黄金</div>
+                    <div className="font-sans text-xs text-slate-400">WTI油 / 黄金</div>
                     <div className="flex items-center gap-1 font-bold">
                       <span
                         className={
@@ -416,7 +421,7 @@ export default function WallStreetBriefModal({
                     华尔街首席配置备忘录 · {desk.chiefMemo.quadrantTitle}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                   <span className="rounded bg-[#1a2230] px-2 py-0.5 text-slate-200">
                     波动率{' '}
                     {advice.riskModel.realizedVol20dPct !== null
@@ -494,7 +499,7 @@ export default function WallStreetBriefModal({
                           {b.weightPct}%
                         </strong>
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-slate-300">
+                      <p className="mt-1 text-xs leading-snug text-slate-300">
                         {b.rationale}
                       </p>
                     </div>
@@ -513,10 +518,10 @@ export default function WallStreetBriefModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-white">
-                后续盯盘四大变盘触发器（实时计算）
+                后续盯盘变盘触发器（实时计算）
               </h3>
               <span className="font-mono text-xs text-slate-300">
-                当前 {desk.warnOrFiredCount} / 4 项处于观察或警戒
+                当前 {desk.warnOrFiredCount} / {desk.triggers.length} 项处于观察或警戒
               </span>
             </div>
 

@@ -208,7 +208,7 @@ export function IntelligenceRadarDeck({
         >
           <Zap className="hidden h-3 w-3 shrink-0 text-amber-400 2xl:inline" />
           <span>异动</span>
-          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-slate-200">
+          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-xs font-bold leading-none tabular-nums text-slate-200">
             {allAlerts.length}
           </span>
         </button>
@@ -224,7 +224,7 @@ export function IntelligenceRadarDeck({
         >
           <Newspaper className="hidden h-3 w-3 shrink-0 text-sky-400 2xl:inline" />
           <span>快讯</span>
-          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-slate-200">
+          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-xs font-bold leading-none tabular-nums text-slate-200">
             {allHeadlines.length}
           </span>
         </button>
@@ -241,7 +241,7 @@ export function IntelligenceRadarDeck({
           <CalendarClock className="hidden h-3 w-3 shrink-0 text-slate-300 2xl:inline" />
           <span>打新</span>
           <span
-            className={`rounded px-1 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums ${
+            className={`rounded px-1 py-0.5 font-mono text-xs font-bold leading-none tabular-nums ${
               urgentCount > 0
                 ? 'bg-amber-400 text-slate-950'
                 : 'bg-[#111620] text-slate-200'
@@ -257,12 +257,12 @@ export function IntelligenceRadarDeck({
         {/* Tab 1: Intraday Abnormal Tape Movements */}
         {activeTab === 'alerts' && (
           <div className="bd-inset flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border p-2.5">
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 text-xs">
-              <div className="inline-flex rounded-lg border border-slate-700/80 bg-[#0b1323] p-0.5">
+            <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
+              <div className="inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b1323] p-0.5">
                 <button
                   type="button"
                   onClick={() => handleDirFilterChange('all')}
-                  className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
                     alertDirFilter === 'all'
                       ? 'bg-white/[0.15] text-white'
                       : 'text-slate-300 hover:text-white'
@@ -273,7 +273,7 @@ export function IntelligenceRadarDeck({
                 <button
                   type="button"
                   onClick={() => handleDirFilterChange('bull')}
-                  className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
                     alertDirFilter === 'bull'
                       ? 'bg-red-500/25 text-red-200'
                       : 'text-slate-300 hover:text-white'
@@ -284,7 +284,7 @@ export function IntelligenceRadarDeck({
                 <button
                   type="button"
                   onClick={() => handleDirFilterChange('bear')}
-                  className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
                     alertDirFilter === 'bear'
                       ? 'bg-emerald-500/25 text-emerald-200'
                       : 'text-slate-300 hover:text-white'
@@ -394,12 +394,12 @@ export function IntelligenceRadarDeck({
         {/* Tab 2: 7x24 Live Financial News Wire */}
         {activeTab === 'news' && (
           <div className="bd-inset flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border p-2.5">
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 text-xs">
-              <div className="inline-flex rounded-lg border border-slate-700/80 bg-[#0b1323] p-0.5">
+            <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-xs">
+              <div className="inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border border-slate-700/80 bg-[#0b1323] p-0.5">
                 <button
                   type="button"
                   onClick={() => setImportantOnly(false)}
-                  className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
                     !importantOnly
                       ? 'bg-white/[0.15] text-white'
                       : 'text-slate-300 hover:text-white'
@@ -410,7 +410,7 @@ export function IntelligenceRadarDeck({
                 <button
                   type="button"
                   onClick={() => setImportantOnly(true)}
-                  className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold tabular-nums transition ${
                     importantOnly
                       ? 'bg-rose-500/25 text-rose-100'
                       : 'text-slate-300 hover:text-white'

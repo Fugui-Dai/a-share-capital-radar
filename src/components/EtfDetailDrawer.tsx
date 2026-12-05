@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Activity, ArrowRight, X } from 'lucide-react';
+import { Activity, X } from 'lucide-react';
 import { TRADING_AXIS_TICKS, timeToTradingProgress } from '@/lib/ashare-time';
 import { EtfDailyBar, EtfRealtimeItem } from '@/lib/types';
 
 interface EtfDetailDrawerProps {
   item: EtfRealtimeItem | null;
   threshold: number;
-  onJumpArchive?: () => void;
+  cacheResetSeq?: number;
   onClose: () => void;
 }
 
@@ -17,12 +17,17 @@ interface DetailPayload {
   minutePoints: { time: string; price: number }[];
 }
 
-const etfDetailCache = new Map<string, DetailPayload>();
+const ETF_DETAIL_TTL_MS = 60_000;
+const etfDetailCache = new Map<string, { data: DetailPayload; expiresAt: number }>();
+
+export function clearEtfDetailCache(): void {
+  etfDetailCache.clear();
+}
 
 export default function EtfDetailDrawer({
   item,
   threshold,
-  onJumpArchive,
+  cacheResetSeq = 0,
   onClose,
 }: EtfDetailDrawerProps) {
   const [loadedDetail, setLoadedDetail] = useState<{
@@ -30,26 +35,44 @@ export default function EtfDetailDrawer({
     data: DetailPayload;
   } | null>(null);
   const [loadingSymbol, setLoadingSymbol] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [hoverBarIdx, setHoverBarIdx] = useState<number | null>(null);
 
   const symbol = item ? `${item.market}${item.code}` : '';
 
   useEffect(() => {
-    if (!symbol) return;
-    if (etfDetailCache.has(symbol)) return;
+    if (!symbol) {
+      const id = requestAnimationFrame(() => setLoadedDetail(null));
+      return () => cancelAnimationFrame(id);
+    }
+    const cached = etfDetailCache.get(symbol);
+    if (cached && Date.now() < cached.expiresAt) {
+      const id = requestAnimationFrame(() => {
+        setLoadedDetail({ symbol, data: cached.data });
+        setDetailError(null);
+      });
+      return () => cancelAnimationFrame(id);
+    }
     let cancelled = false;
     const load = async () => {
       setLoadingSymbol(symbol);
+      setDetailError(null);
       try {
         const res = await fetch(`/api/etf/detail?symbol=${symbol}`, {
           cache: 'no-store',
         });
         if (res.ok) {
           const data: DetailPayload = await res.json();
-          etfDetailCache.set(symbol, data);
+          etfDetailCache.set(symbol, { data, expiresAt: Date.now() + ETF_DETAIL_TTL_MS });
           if (!cancelled) {
             setLoadedDetail({ symbol, data });
           }
+        } else if (!cancelled) {
+          setDetailError('加载 ETF 近20日与分时数据失败，已展示基础实时估值');
+        }
+      } catch {
+        if (!cancelled) {
+          setDetailError('网络波动导致 ETF 详情拉取超时，稍后重开可重试');
         }
       } finally {
         if (!cancelled) {
@@ -61,7 +84,7 @@ export default function EtfDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [symbol]);
+  }, [symbol, cacheResetSeq]);
 
   useEffect(() => {
     if (!item) return;
@@ -74,10 +97,7 @@ export default function EtfDetailDrawer({
 
   if (!item) return null;
 
-  const cachedData = etfDetailCache.get(symbol);
-  const detail =
-    cachedData ??
-    (loadedDetail?.symbol === symbol ? loadedDetail.data : null);
+  const detail = loadedDetail?.symbol === symbol ? loadedDetail.data : null;
   const loading = loadingSymbol === symbol && !detail;
 
   const avgYi = item.avg20dTurnoverYuan / 1e8;
@@ -126,17 +146,17 @@ export default function EtfDetailDrawer({
         onClick={(e) => e.stopPropagation()}
         className="bd-hero-frame vfx-modal-enter max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:p-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-turbopack text-lg font-extrabold tracking-tight">{item.name}</h2>
-            <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs font-semibold text-slate-200">
+        <div className="flex flex-nowrap items-center justify-between gap-2 border-b border-slate-800 pb-3 whitespace-nowrap">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+            <h2 className="text-turbopack shrink-0 whitespace-nowrap text-lg font-extrabold tracking-tight">{item.name}</h2>
+            <span className="shrink-0 whitespace-nowrap rounded bg-slate-800 px-2 py-0.5 font-mono text-xs font-semibold text-slate-200">
               {item.tsCode}
             </span>
-            <span className="rounded border border-slate-600/70 bg-slate-800/70 px-2 py-0.5 text-xs font-medium text-slate-200">
+            <span className="shrink-0 whitespace-nowrap rounded border border-slate-600/70 bg-slate-800/70 px-2 py-0.5 text-xs font-medium text-slate-200">
               {item.tier}
             </span>
             <span
-              className={`font-mono text-base font-extrabold tabular-nums ${
+              className={`shrink-0 whitespace-nowrap font-mono text-base font-extrabold tabular-nums ${
                 item.changePct >= 0 ? 'text-rose-400' : 'text-emerald-400'
               }`}
             >
@@ -144,20 +164,7 @@ export default function EtfDetailDrawer({
               {Math.abs(item.changePct).toFixed(2)}%)
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            {onJumpArchive && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onJumpArchive();
-                }}
-                className="inline-flex items-center gap-1 rounded border border-slate-600/80 bg-[#171d28] px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-amber-400/50 hover:bg-[#1f2837]"
-              >
-                <span>机构档案库对比</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            )}
+          <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
             <button
               type="button"
               aria-label="关闭宽基ETF详情"
@@ -169,7 +176,7 @@ export default function EtfDetailDrawer({
           </div>
         </div>
 
-        <div className="bd-inset mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-[13px] tabular-nums">
+        <div className="bd-inset mt-3 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap rounded-xl border px-3.5 py-2.5 text-[13px] tabular-nums">
           <span className="text-slate-200">
             实时成交{' '}
             <strong className="font-mono text-sm font-bold text-white">
@@ -204,6 +211,12 @@ export default function EtfDetailDrawer({
           <div className="mt-3 flex items-center gap-2 text-xs text-slate-300">
             <Activity className="h-3.5 w-3.5 animate-spin text-cyan-400" />
             <span>加载近20日成交柱状与实时分时...</span>
+          </div>
+        )}
+
+        {detailError && !detail && (
+          <div className="mt-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            {detailError}
           </div>
         )}
 
@@ -266,18 +279,18 @@ export default function EtfDetailDrawer({
                 />
               );
             })}
-            <text x={padL - 4} y={padT + 8} textAnchor="end" fill="#cbd5e1" fontSize="11.5">
+            <text x={padL - 4} y={padT + 8} textAnchor="end" fill="#cbd5e1" fontSize="12">
               {maxBarYi.toFixed(0)}
             </text>
-            <text x={padL - 4} y={padT + plotH} textAnchor="end" fill="#cbd5e1" fontSize="11.5">
+            <text x={padL - 4} y={padT + plotH} textAnchor="end" fill="#cbd5e1" fontSize="12">
               0
             </text>
             {bars.length > 0 && (
               <>
-                <text x={padL} y={barH - 4} fill="#cbd5e1" fontSize="11.5">
+                <text x={padL} y={barH - 4} fill="#cbd5e1" fontSize="12">
                   {bars[0].date.slice(5)}
                 </text>
-                <text x={barW - padR} y={barH - 4} textAnchor="end" fill="#e2e8f0" fontSize="11.5">
+                <text x={barW - padR} y={barH - 4} textAnchor="end" fill="#e2e8f0" fontSize="12">
                   {bars[bars.length - 1].date.slice(5)}
                 </text>
               </>
@@ -315,7 +328,7 @@ export default function EtfDetailDrawer({
                           : 'middle'
                       }
                       fill="#94a3b8"
-                      fontSize="11.5"
+                      fontSize="12"
                     >
                       {tk.label}
                     </text>
