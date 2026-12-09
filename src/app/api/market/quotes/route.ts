@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import http from 'http';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -59,7 +60,7 @@ function safeNum(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const codesParam = req.nextUrl.searchParams.get('codes') ?? '';
   const tsCodes = codesParam
     .split(',')
@@ -133,3 +134,5 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ items });
 }
+
+export const GET = withTenantRoute(handleGET);

@@ -1,7 +1,8 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { listCachedQuarters, readHoldingsCache } from '@/lib/storage';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   await connection();
   const period = req.nextUrl.searchParams.get('period') || undefined;
   const summary = readHoldingsCache(period);
@@ -11,3 +12,5 @@ export async function GET(req: NextRequest) {
     cachedQuarters,
   });
 }
+
+export const GET = withTenantRoute(handleGET);

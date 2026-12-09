@@ -1,16 +1,17 @@
 import fs from 'fs';
 import path from 'path';
+import { getCurrentTenantId, getTenantDataDir, isCurrentTenantOwner } from './tenant-context';
 import type { GlobalMarketId } from './global-markets';
 import type { GlobalPaperTradeFill, GlobalSubAccountState } from './global-paper-types';
 import type { PaperAccountState, PaperTradeFill, TradeFactorSnapshot } from './paper-types';
 import {
   DEFAULT_MULTIPLIER,
-  evolvePlaybookFactorMultipliers,
+  evolvePlaybookFactorMultipliers as evolvePlaybookFactorMultipliersShared,
   getStrategyPlaybook,
   proposeCandidateMultipliersFromScorecard,
-  recordShadowValidationOutcome,
-  rollbackPlaybookToBaseline,
-  syncStrategyFactorsMarkdown,
+  recordShadowValidationOutcome as recordShadowValidationOutcomeShared,
+  rollbackPlaybookToBaseline as rollbackPlaybookToBaselineShared,
+  syncStrategyFactorsMarkdown as syncStrategyFactorsMarkdownShared,
   type ExitCalibrationState,
   type FactorPerformanceStat,
   type MarketFactorScorecard,
@@ -19,6 +20,33 @@ import {
 } from './strategy-playbook';
 
 export type EvolutionMarketId = 'A' | GlobalMarketId;
+
+// 多租户：strategy-playbook.json 与 docs/STRATEGY_FACTORS.md 为主机共享生产参数，
+// 访客沙箱只演化自己的 strategy-evolution.json，绝不改写主机共享策略文件。
+function evolvePlaybookFactorMultipliers(
+  ...args: Parameters<typeof evolvePlaybookFactorMultipliersShared>
+): ReturnType<typeof evolvePlaybookFactorMultipliersShared> {
+  if (!isCurrentTenantOwner()) return { playbook: getStrategyPlaybook(), deltaNote: null };
+  return evolvePlaybookFactorMultipliersShared(...args);
+}
+function recordShadowValidationOutcome(
+  ...args: Parameters<typeof recordShadowValidationOutcomeShared>
+): void {
+  if (!isCurrentTenantOwner()) return;
+  recordShadowValidationOutcomeShared(...args);
+}
+function rollbackPlaybookToBaseline(
+  ...args: Parameters<typeof rollbackPlaybookToBaselineShared>
+): ReturnType<typeof rollbackPlaybookToBaselineShared> {
+  if (!isCurrentTenantOwner()) return getStrategyPlaybook();
+  return rollbackPlaybookToBaselineShared(...args);
+}
+function syncStrategyFactorsMarkdown(
+  ...args: Parameters<typeof syncStrategyFactorsMarkdownShared>
+): void {
+  if (!isCurrentTenantOwner()) return;
+  syncStrategyFactorsMarkdownShared(...args);
+}
 
 export interface SymbolCooldownEntry {
   untilIso: string;
@@ -64,8 +92,8 @@ export interface StrategyEvolutionStore {
   updatedAt: string;
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const EVOLUTION_FILE = path.join(DATA_DIR, 'strategy-evolution.json');
+// 多租户：主机 → data/；访客 → data/users/<qr_uid>/
+const evolutionFile = () => path.join(getTenantDataDir(), 'strategy-evolution.json');
 const ALL_MARKET_IDS: EvolutionMarketId[] = ['A', 'HK', 'US', 'JP', 'KR', 'TW', 'FUT', 'CRYPTO'];
 
 const STRATEGY_SOURCE_MAP: Record<EvolutionMarketId, string> = {
@@ -158,8 +186,9 @@ function normalizeProfile(
 
 export function readStrategyEvolutionStore(): StrategyEvolutionStore {
   try {
-    if (!fs.existsSync(EVOLUTION_FILE)) return createDefaultStore();
-    const parsed = JSON.parse(fs.readFileSync(EVOLUTION_FILE, 'utf-8')) as Partial<StrategyEvolutionStore>;
+    const file = evolutionFile();
+    if (!fs.existsSync(file)) return createDefaultStore();
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<StrategyEvolutionStore>;
     const profiles = {} as Record<EvolutionMarketId, EvolvedMarketStrategyProfile>;
     for (const m of ALL_MARKET_IDS) {
       profiles[m] = normalizeProfile(m, parsed?.profiles?.[m]);
@@ -171,23 +200,25 @@ export function readStrategyEvolutionStore(): StrategyEvolutionStore {
       updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
     };
   } catch {
-    return gEvo.__evoLastGoodStore ?? createDefaultStore();
+    return gEvo.__evoLastGoodStores?.get(getCurrentTenantId()) ?? createDefaultStore();
   }
 }
 
 const gEvo = globalThis as unknown as {
-  __evoLastGoodStore?: StrategyEvolutionStore;
-  __evoLockQueue?: Promise<unknown>;
+  __evoLastGoodStores?: Map<string, StrategyEvolutionStore>;
+  __evoLockQueues?: Map<string, Promise<unknown>>;
 };
 
 export async function withEvolutionLock<T>(fn: () => Promise<T> | T): Promise<T> {
-  const prev = gEvo.__evoLockQueue ?? Promise.resolve();
+  const tenantId = getCurrentTenantId();
+  const queues = (gEvo.__evoLockQueues ??= new Map());
+  const prev = queues.get(tenantId) ?? Promise.resolve();
   let resolveNext!: () => void;
   const barrier = new Promise<void>((res) => {
     resolveNext = res;
   });
   const chained = prev.then(() => barrier);
-  gEvo.__evoLockQueue = chained;
+  queues.set(tenantId, chained);
   await prev;
   try {
     return await fn();
@@ -197,25 +228,23 @@ export async function withEvolutionLock<T>(fn: () => Promise<T> | T): Promise<T>
 }
 
 export function writeStrategyEvolutionStore(store: StrategyEvolutionStore): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  const file = evolutionFile();
   const next: StrategyEvolutionStore = {
     version: 1,
     dataFile: 'data/strategy-evolution.json',
     profiles: store.profiles,
     updatedAt: new Date().toISOString(),
   };
-  gEvo.__evoLastGoodStore = next;
+  (gEvo.__evoLastGoodStores ??= new Map()).set(getCurrentTenantId(), next);
   const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  const tmpFile = `${EVOLUTION_FILE}.${suffix}`;
+  const tmpFile = `${file}.${suffix}`;
   fs.writeFileSync(tmpFile, JSON.stringify(next, null, 2), 'utf-8');
   try {
-    fs.renameSync(tmpFile, EVOLUTION_FILE);
+    fs.renameSync(tmpFile, file);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === 'EPERM' || code === 'EACCES' || code === 'EXDEV') {
-      fs.copyFileSync(tmpFile, EVOLUTION_FILE);
+      fs.copyFileSync(tmpFile, file);
       try {
         fs.unlinkSync(tmpFile);
       } catch {

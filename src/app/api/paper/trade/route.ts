@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchBatchLiveQuotes, normalizeToTsCode } from '@/lib/live-quotes';
 import {
@@ -26,7 +27,7 @@ import {
   rememberIdempotentOrderReceipt,
 } from '@/lib/trade-audit-log';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -710,3 +711,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST);

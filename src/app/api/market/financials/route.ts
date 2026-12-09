@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { computeStockValuation, type StockValuationResult } from '@/lib/stock-valuation';
 
@@ -13,7 +14,7 @@ const financialCache = new Map<string, CachedValuationEntry>();
  * GET /api/market/financials?tsCode=600519.SH&price=1500
  * Lightweight cached gateway wrapping computeStockValuation for live cockpit financial checks.
  */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams;
     const rawCode = (searchParams.get('tsCode') ?? '').trim().toUpperCase();
@@ -60,3 +61,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

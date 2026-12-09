@@ -8,6 +8,7 @@ import {
   HelpCircle,
   LayoutGrid,
   Palette,
+  ShieldCheck,
   Wifi,
   X,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ interface TerminalStatusFooterProps {
   onToggleDensity: () => void;
   onOpenPalette: () => void;
   onOpenOpsModal: () => void;
+  guestSandbox?: boolean;
 }
 
 interface MarketClockSnapshot {
@@ -53,6 +55,7 @@ export default function TerminalStatusFooter({
   onToggleDensity,
   onOpenPalette,
   onOpenOpsModal,
+  guestSandbox = false,
 }: TerminalStatusFooterProps) {
   const [clockSnap, setClockSnap] = useState<MarketClockSnapshot>({
     bjTime: '--:--:--',
@@ -155,6 +158,15 @@ export default function TerminalStatusFooter({
 
         {/* Center: Telemetry, Latency & Risk Exposure */}
         <div className="flex flex-wrap items-center gap-3 font-mono">
+          {guestSandbox && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-violet-400/30 bg-violet-500/10 px-1.5 py-0.5 text-violet-200"
+              title="访客独立沙箱账户（已与主机主账户完全隔离）"
+            >
+              <ShieldCheck className="h-3 w-3" />
+              <span>访客沙箱</span>
+            </span>
+          )}
           <span className={`inline-flex items-center gap-1 ${latencyColor}`}>
             <Wifi className="h-3 w-3" />
             <span>

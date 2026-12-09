@@ -323,7 +323,7 @@ export default function HoloWatchlistRail({
                     : 'border-white/[0.05] bg-white/[0.025] hover:border-white/[0.14] hover:bg-white/[0.06]'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={(e) => {
@@ -335,30 +335,34 @@ export default function HoloWatchlistRail({
                 >
                   <Star className={`h-3.5 w-3.5 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
                 </button>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13px] font-bold text-white">{row.name}</span>
+                    <span className="truncate text-[13px] font-bold text-white" title={row.name}>
+                      {row.name}
+                    </span>
                     {row.isHeld && (
-                      <span className="shrink-0 rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-200">
+                      <span className="shrink-0 whitespace-nowrap rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-200">
                         持仓
                       </span>
                     )}
                     {row.isHot && <Flame className="h-3 w-3 shrink-0 text-amber-400" />}
                   </div>
                   {row.isHeld && row.heldQtyText && row.heldAmountText && (
-                    <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] font-semibold text-amber-200/95">
-                      <span>{row.heldQtyText}</span>
-                      <span className="text-slate-500">·</span>
-                      <span className="text-sky-200">{row.heldAmountText}</span>
+                    <div className="mt-1 flex min-w-0 items-center gap-1 font-mono text-[11px] font-semibold text-amber-200/95">
+                      <span className="truncate">{row.heldQtyText}</span>
+                      <span className="shrink-0 text-slate-500">·</span>
+                      <span className="shrink-0 whitespace-nowrap text-sky-200">
+                        {row.heldAmountText}
+                      </span>
                     </div>
                   )}
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="font-mono text-slate-400">{row.symbol}</span>
-                    <span className={`rounded px-1.5 py-0.5 font-semibold leading-none ${tag.cls}`}>
+                    <span className="whitespace-nowrap font-mono text-slate-400">{row.symbol}</span>
+                    <span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-semibold leading-none ${tag.cls}`}>
                       {tag.text}
                     </span>
                     {isA && (typeof row.roePct === 'number' || typeof row.profitYoYPct === 'number') && (
-                      <span className="font-mono text-slate-300">
+                      <span className="whitespace-nowrap font-mono text-slate-300">
                         {typeof row.roePct === 'number' ? `ROE ${row.roePct.toFixed(0)}%` : ''}
                         {typeof row.roePct === 'number' && typeof row.profitYoYPct === 'number' ? ' · ' : ''}
                         {typeof row.profitYoYPct === 'number'
@@ -368,7 +372,7 @@ export default function HoloWatchlistRail({
                     )}
                   </div>
                   {/* Nano Banana Momentum / Strength Bar */}
-                  <div className="nb-score-track mt-1.5 max-w-[155px]">
+                  <div className="nb-score-track mt-1.5 max-w-[165px]">
                     <div
                       className={`nb-score-fill ${
                         row.score >= 76
@@ -383,29 +387,27 @@ export default function HoloWatchlistRail({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex min-w-[66px] shrink-0 flex-col items-end text-right font-mono">
+                <div className="whitespace-nowrap text-[13px] font-bold text-white tabular-nums">
+                  {formatPrice(row.price, row.decimals)}
+                </div>
+                <div
+                  className={`whitespace-nowrap text-xs font-semibold tabular-nums ${
+                    row.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
+                  }`}
+                >
+                  {formatArrowPct(row.changePct, 2)}
+                </div>
                 {row.sparkline && row.sparkline.length >= 4 && (
-                  <div className="hidden sm:block">
+                  <div className="mt-1.5">
                     <MiniSparkline
                       values={row.sparkline}
                       positive={row.changePct >= 0}
-                      width={34}
+                      width={56}
                       height={16}
                     />
                   </div>
                 )}
-                <div className="min-w-[64px] text-right font-mono">
-                  <div className="text-[13px] font-bold text-white tabular-nums">
-                    {formatPrice(row.price, row.decimals)}
-                  </div>
-                  <div
-                    className={`text-xs font-semibold tabular-nums ${
-                      row.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
-                    }`}
-                  >
-                    {formatArrowPct(row.changePct, 2)}
-                  </div>
-                </div>
               </div>
             </div>
           );

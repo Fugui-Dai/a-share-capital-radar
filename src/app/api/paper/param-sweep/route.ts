@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { fetchEtfDailyBars } from '@/lib/eastmoney-etf';
 import { fetchSymbolHistoryForChart } from '@/lib/global-market-feeds';
@@ -141,7 +142,7 @@ function runNativeSweep(
   };
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   await connection();
   try {
     const body = (await req.json().catch(() => ({}))) as {
@@ -224,3 +225,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST);

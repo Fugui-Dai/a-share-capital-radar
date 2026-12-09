@@ -244,14 +244,16 @@ export default function QuantTradingWorkspace({
       if (!cancelled) void refreshQuantPool(false);
     });
     const timer = setInterval(() => {
-      if (!cancelled) void refreshQuantPool(false);
-    }, 60_000);
+      if (!cancelled && document.visibilityState === 'visible') {
+        void refreshQuantPool(false);
+      }
+    }, inTradingSession ? 15_000 : 60_000);
     return () => {
       cancelled = true;
       cancelAnimationFrame(initRaf);
       clearInterval(timer);
     };
-  }, [isA, refreshQuantPool]);
+  }, [isA, inTradingSession, refreshQuantPool]);
 
   useEffect(() => {
     if (!isA || preOpenPlan) return;
@@ -596,6 +598,13 @@ export default function QuantTradingWorkspace({
     snap: OrderbookQuoteSnapshot | null;
   }>({ key: '', snap: null });
 
+  const activeMarketSessionOpen =
+    activeMarketTab === 'A'
+      ? inTradingSession
+      : activeMarketTab === 'CRYPTO'
+        ? true
+        : Boolean(globalFeeds?.drivers[activeMarketTab]?.sessionOpen);
+
   useEffect(() => {
     if (!activeSymbol) return;
     const reqKey = `${activeMarketTab}:${activeSymbol}:${timeframe}:${fqt}`;
@@ -609,6 +618,7 @@ export default function QuantTradingWorkspace({
       }));
     });
     const fetchKline = () => {
+      if (document.visibilityState === 'hidden') return;
       fetch(
         `/api/market/kline?market=${encodeURIComponent(activeMarketTab)}&symbol=${encodeURIComponent(activeSymbol)}&tf=${timeframe}&fqt=${fqt}&limit=120`,
         { cache: 'no-store' }
@@ -629,18 +639,21 @@ export default function QuantTradingWorkspace({
         });
     };
     fetchKline();
-    // Refresh intraday curve periodically when trading session is open
-    const pollMs =
-      timeframe === 'intraday' && (activeMarketTab === 'CRYPTO' || inTradingSession)
-        ? 6000
-        : 0;
+    // Refresh active market chart live across all markets (A-share / US / HK / JP / KR / TW / FUT / CRYPTO)
+    const pollMs = !activeMarketSessionOpen
+      ? 0
+      : timeframe === 'intraday'
+        ? 5_000
+        : timeframe === '5m' || timeframe === '15m' || timeframe === '30m' || timeframe === '1h'
+          ? 15_000
+          : 30_000;
     const timer = pollMs > 0 ? setInterval(fetchKline, pollMs) : null;
     return () => {
       cancelAnimationFrame(raf);
       if (timer) clearInterval(timer);
       cancelled = true;
     };
-  }, [activeMarketTab, activeSymbol, timeframe, fqt, inTradingSession]);
+  }, [activeMarketTab, activeSymbol, timeframe, fqt, activeMarketSessionOpen]);
 
   // Real Quote Tape Snapshot for active A-share ticker (今开/最高/最低/涨跌停/换手/量比/委比/市值)
   useEffect(() => {

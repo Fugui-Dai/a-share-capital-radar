@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { matchNationalTeamInstitution } from '@/lib/constants';
 import {
@@ -447,7 +448,7 @@ async function syncFromTushare(
   return records;
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const period: string =
@@ -499,3 +500,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST, { ownerOnly: true });

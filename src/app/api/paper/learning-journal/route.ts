@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   maybeAutoArchiveLearningJournal,
@@ -6,7 +7,7 @@ import {
   type LearningCadence,
 } from '@/lib/quant-learning-journal';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const store = await maybeAutoArchiveLearningJournal();
     const exportId = req.nextUrl.searchParams.get('exportId');
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = (await req.json().catch(() => ({}))) as { cadence?: string };
     const cadence: LearningCadence = body.cadence === 'WEEKLY' ? 'WEEKLY' : 'DAILY';
@@ -56,3 +57,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);
+export const POST = withTenantRoute(handlePOST);

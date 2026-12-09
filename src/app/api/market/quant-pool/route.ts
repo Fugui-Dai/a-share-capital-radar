@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { fetchAShareQuantPool, fetchEtfDailyBars } from '@/lib/eastmoney-etf';
 import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
@@ -37,7 +38,7 @@ function calcBarsTechMetrics(bars: { high: number; low: number; close: number }[
   return { recentCloses: closes.slice(-32), atr14Pct, rsi14 };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   await connection();
   try {
     const force = req.nextUrl.searchParams.get('force') === '1';
@@ -121,3 +122,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import http from 'http';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -96,7 +97,7 @@ function mapFlowRow(r: SinaStockFlowRow): SectorStockFlowItem {
   };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code') || '';
   if (!/^[a-z0-9_]+$/i.test(code)) {
     return NextResponse.json({ error: '无效的行业代码' }, { status: 400 });
@@ -183,3 +184,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

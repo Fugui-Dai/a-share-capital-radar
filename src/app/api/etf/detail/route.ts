@@ -1,8 +1,9 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchEtfDailyBars, fetchEtfMinuteTrends } from '@/lib/eastmoney-etf';
 import { EtfDailyBar } from '@/lib/types';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const symbol = req.nextUrl.searchParams.get('symbol') || '';
   if (!/^(sh|sz)\d{6}$/.test(symbol)) {
     return NextResponse.json({ error: '无效的 ETF 代码参数' }, { status: 400 });
@@ -38,3 +39,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { isAShareTradingSession } from '@/lib/ashare-time';
 import { NATIONAL_TEAM_ETFS } from '@/lib/constants';
@@ -11,7 +12,7 @@ import {
   type TraderTelemetryInput,
 } from '@/lib/quant-trader';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const clientEtfs: QuantEtfCandidate[] = Array.isArray(body?.etfCandidates)
@@ -155,3 +156,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST);

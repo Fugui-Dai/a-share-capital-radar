@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import http from 'http';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -62,7 +63,7 @@ function toTsCode(code: string, mktNum?: string, typeName?: string): string {
   return `${code}.SZ`;
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get('q')?.trim() ?? '';
   if (!q) {
     return NextResponse.json({ items: [] });
@@ -99,3 +100,5 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ items });
 }
+
+export const GET = withTenantRoute(handleGET);

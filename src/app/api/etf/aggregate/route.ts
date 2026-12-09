@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { NATIONAL_TEAM_ETFS } from '@/lib/constants';
 import { fetchEtfDailyBars, fetchEtfWeeklyBars } from '@/lib/eastmoney-etf';
@@ -150,7 +151,7 @@ function rebaseSlice(bars: AggregateDailyBar[], days: number): AggregateDailyBar
   }));
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const now = Date.now();
     const { searchParams } = new URL(req.url);
@@ -210,3 +211,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

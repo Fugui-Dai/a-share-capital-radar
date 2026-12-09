@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextResponse } from 'next/server';
 import { isAShareTradingSession } from '@/lib/ashare-time';
 import { httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
@@ -347,7 +348,7 @@ async function fetchSinaTencentStealthCandidates(): Promise<{
   return { scannedPoolSize: rawRows.length, candidates };
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   const g = globalThis as unknown as Record<
     string,
@@ -476,3 +477,5 @@ export async function GET() {
     });
   }
 }
+
+export const GET = withTenantRoute(handleGET);

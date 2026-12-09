@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextResponse } from 'next/server';
 import { getBeijingDateString } from '@/lib/eastmoney-etf';
 import { codeToTsCode } from '@/lib/market-utils';
@@ -95,7 +96,7 @@ const STATUS_ORDER: Record<IpoCalendarItem['status'], number> = {
   recent_list: 4,
 };
 
-export async function GET() {
+async function handleGET() {
   await connection();
   const now = Date.now();
   const today = getBeijingDateString();
@@ -276,3 +277,5 @@ export async function GET() {
     });
   }
 }
+
+export const GET = withTenantRoute(handleGET);

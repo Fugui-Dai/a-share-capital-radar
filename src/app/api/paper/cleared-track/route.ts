@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchEtfDailyBars } from '@/lib/eastmoney-etf';
 import {
@@ -13,7 +14,7 @@ function isGlobalMarketId(val: unknown): val is GlobalMarketId {
   return typeof val === 'string' && (GLOBAL_MARKET_IDS as string[]).includes(val);
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const rawMarket = body?.market;
@@ -138,3 +139,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST);

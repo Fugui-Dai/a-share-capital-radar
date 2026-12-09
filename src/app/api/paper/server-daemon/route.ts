@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import {
   getServerAutopilotStatus,
@@ -6,7 +7,7 @@ import {
   stopServerAutopilotDaemon,
 } from '@/lib/server-autopilot';
 
-export async function GET() {
+async function handleGET() {
   await connection();
   return NextResponse.json({
     ok: true,
@@ -14,7 +15,7 @@ export async function GET() {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const action = typeof body?.action === 'string' ? body.action.toUpperCase() : 'STATUS';
@@ -60,3 +61,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);
+export const POST = withTenantRoute(handlePOST, { ownerOnly: true });

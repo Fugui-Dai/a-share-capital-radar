@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextResponse } from 'next/server';
 import { httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
 import { setCachedNewsHeadlines } from '@/lib/news-catalyst';
@@ -289,6 +290,74 @@ async function fetchDailyLhbList(): Promise<{
   }
 }
 
+interface SinaMoneyFlowRow {
+  symbol?: string;
+  name?: string;
+  trade?: string | number;
+  changeratio?: string | number;
+  netamount?: string | number;
+  r0_net?: string | number;
+  ratioamount?: string | number;
+}
+
+/** 新浪全 A 主力资金净流入/净流出排行兜底（东方财富 push2 断连时无缝接管） */
+async function fetchSinaMainForceRank(po: 0 | 1): Promise<MainForceStockRankItem[]> {
+  try {
+    const asc = po === 1 ? 0 : 1;
+    const url = `https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_ssggzj?page=1&num=80&sort=netamount&asc=${asc}&bankuai=&shichang=`;
+    const res = await fetch(url, {
+      cache: 'no-store',
+      headers: {
+        'User-Agent': 'Mozilla/5.0',
+        Referer: 'https://vip.stock.finance.sina.com.cn/',
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as SinaMoneyFlowRow[];
+    if (!Array.isArray(rows) || rows.length === 0) return [];
+    const out: MainForceStockRankItem[] = [];
+    for (const r of rows) {
+      const rawSym = String(r.symbol ?? '').trim().toLowerCase();
+      // 仅保留 A 股个股（过滤货币/债券 ETF 如 sh511xxx）
+      const m = /^(sh|sz|bj)(\d{6})$/.exec(rawSym);
+      if (!m) continue;
+      const prefix = m[1];
+      const code = m[2];
+      const isAShareStock =
+        (prefix === 'sh' && (code.startsWith('60') || code.startsWith('68'))) ||
+        (prefix === 'sz' && (code.startsWith('00') || code.startsWith('30'))) ||
+        (prefix === 'bj' && /^[489]/.test(code));
+      if (!isAShareStock) continue;
+
+      const name = String(r.name ?? '').trim();
+      if (!name) continue;
+      const mainNetYi = Number(((Number(r.netamount) || 0) / 1e8).toFixed(2));
+      if (po === 1 && mainNetYi <= 0) continue;
+      if (po === 0 && mainNetYi >= 0) continue;
+      const superLargeYi = Number(((Number(r.r0_net) || 0) / 1e8).toFixed(2));
+      const mainNetPct = Number(((Number(r.ratioamount) || 0) * 100).toFixed(2));
+      const changePct = Number(((Number(r.changeratio) || 0) * 100).toFixed(2));
+      const price = Number(r.trade) || 0;
+      const tsCode = `${code}.${prefix.toUpperCase()}`;
+      out.push({
+        tsCode,
+        code,
+        name,
+        price,
+        changePct,
+        mainNetYi,
+        superLargeYi,
+        mainNetPct,
+      });
+      if (out.length >= 45) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function fetchMainForceRank(po: 0 | 1): Promise<MainForceStockRankItem[]> {
   try {
     const url = `http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=45&po=${po}&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f62&fs=m:0+t:6+f:!2,m:0+t:13+f:!2,m:0+t:80+f:!2,m:1+t:2+f:!2,m:1+t:23+f:!2&fields=f12,f13,f14,f2,f3,f62,f184,f66`;
@@ -327,10 +396,11 @@ async function fetchMainForceRank(po: 0 | 1): Promise<MainForceStockRankItem[]> 
         mainNetPct: Number((Number(r.f184) || 0).toFixed(2)),
       });
     }
-    return out;
+    if (out.length > 0) return out;
   } catch {
-    return [];
+    // Fallback to Sina MoneyFlow below
   }
+  return fetchSinaMainForceRank(po);
 }
 
 const IMPORTANT_RE =
@@ -356,7 +426,7 @@ function splitSinaRichText(raw: string): { title: string; summary: string } {
   return { title: shortTitle, summary: clean };
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   const now = Date.now();
   if (now < newsCache.expiresAt && newsCache.payload) {
@@ -541,3 +611,5 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

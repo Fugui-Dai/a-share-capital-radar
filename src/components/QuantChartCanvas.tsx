@@ -471,7 +471,7 @@ export function QuantChartCanvas({
     const mainBottomMargin = Math.min(0.55, 0.06 + macdBand + rsiBand + volBand);
 
     const chart = createChart(el, {
-      width: el.clientWidth,
+      width: Math.max(120, el.clientWidth),
       height: initHeight,
       layout: {
         background: { type: ColorType.Solid, color: '#070a10' },
@@ -774,6 +774,16 @@ export function QuantChartCanvas({
 
     if (hasVol) {
       const topMargin = Math.max(0.42, 1 - cursorBottom - volBand + 0.02);
+      const maxVol = cleanBars.reduce(
+        (m, b) => Math.max(m, Number.isFinite(b.volume) ? Math.abs(b.volume ?? 0) : 0),
+        0
+      );
+      // lightweight-charts asserts |value| <= 90071992547409.91 (Number.MAX_SAFE_INTEGER / 100);
+      // index bars such as sh000300 can exceed 1e14, so scale down cleanly without losing histogram shape.
+      let volDivisor = 1;
+      while (maxVol / volDivisor > 1e12) {
+        volDivisor *= 1e4;
+      }
       const volSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' },
         priceScaleId: 'volsub',
@@ -785,9 +795,10 @@ export function QuantChartCanvas({
         cleanBars.map((b, idx) => {
           const prevC = idx > 0 ? cleanBars[idx - 1].close : prevClose ?? b.open;
           const up = isIntradayChart ? b.close >= prevC : b.close >= b.open;
+          const rawVol = Number.isFinite(b.volume) ? Math.max(0, b.volume ?? 0) : 0;
           return {
             time: barKey(b),
-            value: b.volume ?? 0,
+            value: rawVol / volDivisor,
             color: up ? 'rgba(239, 68, 68, 0.34)' : 'rgba(16, 185, 129, 0.32)',
           };
         })
@@ -1561,7 +1572,7 @@ export function QuantEquityChartCanvas({
 
     const initHeight = el.clientHeight > 40 ? el.clientHeight : height;
     const chart = createChart(el, {
-      width: el.clientWidth,
+      width: Math.max(120, el.clientWidth),
       height: initHeight,
       layout: {
         background: { type: ColorType.Solid, color: '#070a10' },

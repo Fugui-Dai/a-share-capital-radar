@@ -18,6 +18,7 @@ import {
 } from './market-sentiment';
 import { fetchMarketUnlockAlerts } from './market-unlocks';
 import { getCachedNewsHeadlines } from './news-catalyst';
+import { OWNER_TENANT_ID, runWithTenant } from './tenant-context';
 import type { CautionLevel } from './caution-signal';
 import {
   readPaperAccount,
@@ -173,8 +174,17 @@ export function deriveServerCautionLevel(params: {
  * Authoritative server-side quant cycle (does not trust client React telemetry).
  * Safely executes live session monitoring, SL/TP/Trailing/Liquidation, clock-gated TWAP,
  * and AI rebalancing independently of browser tab visibility.
+ * 多租户：服务端守护永远只操作主机账户（即使定时器在访客请求上下文中被创建）。
  */
-export async function runAuthoritativeServerTick(): Promise<{
+export function runAuthoritativeServerTick(): Promise<{
+  ok: boolean;
+  executedCount: number;
+  error: string | null;
+}> {
+  return runWithTenant(OWNER_TENANT_ID, () => runAuthoritativeServerTickForOwner());
+}
+
+async function runAuthoritativeServerTickForOwner(): Promise<{
   ok: boolean;
   executedCount: number;
   error: string | null;

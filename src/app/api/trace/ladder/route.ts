@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDynamicCacheTtlMs } from '@/lib/market-utils';
 import { registerServerCacheClearer } from '@/lib/server-cache-registry';
@@ -372,7 +373,7 @@ function classifyCyclePhase(history: LadderHistoryPoint[]): {
   };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const requestedDate = req.nextUrl.searchParams.get('date')?.trim() || '';
     const dates = await getRecentTradingDates(16);
@@ -497,3 +498,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

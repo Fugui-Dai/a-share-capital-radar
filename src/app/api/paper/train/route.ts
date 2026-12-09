@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { fetchAShareQuantPool, fetchEtfDailyBars } from '@/lib/eastmoney-etf';
 import {
@@ -16,7 +17,7 @@ function isValidMarket(v: unknown): v is AllMarketTabId {
   return typeof v === 'string' && (ALL_MARKET_TABS as string[]).includes(v);
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   try {
     const store = readQuantModelStore();
@@ -155,7 +156,7 @@ async function trainSingleMarket(market: AllMarketTabId) {
   };
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     const marketRaw = body?.market;
@@ -227,3 +228,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);
+export const POST = withTenantRoute(handlePOST, { ownerOnly: true });

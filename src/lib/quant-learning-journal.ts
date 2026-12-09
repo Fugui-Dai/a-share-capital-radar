@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getCurrentTenantId, getTenantDataDir } from './tenant-context';
 import {
   ALL_MARKET_TABS,
   GLOBAL_MARKET_IDS,
@@ -79,8 +80,8 @@ export interface QuantLearningJournalStore {
   entries: QuantLearningEntry[];
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const JOURNAL_FILE = path.join(DATA_DIR, 'quant-learning-log.json');
+// 多租户：主机 → data/；访客 → data/users/<qr_uid>/
+const journalFile = () => path.join(getTenantDataDir(), 'quant-learning-log.json');
 
 const SLEEVE_LABELS: Record<StrategySleeveId, string> = {
   trend_cta: '趋势跟踪 CTA',
@@ -93,16 +94,18 @@ const SLEEVE_LABELS: Record<StrategySleeveId, string> = {
 };
 
 const globalForJournal = globalThis as unknown as {
-  __quantLearningJournalLock?: Promise<void>;
+  __quantLearningJournalLocks?: Map<string, Promise<void>>;
 };
 
 async function withJournalLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = globalForJournal.__quantLearningJournalLock ?? Promise.resolve();
+  const tenantId = getCurrentTenantId();
+  const locks = (globalForJournal.__quantLearningJournalLocks ??= new Map());
+  const prev = locks.get(tenantId) ?? Promise.resolve();
   let release!: () => void;
   const next = new Promise<void>((resolve) => {
     release = resolve;
   });
-  globalForJournal.__quantLearningJournalLock = prev.then(() => next);
+  locks.set(tenantId, prev.then(() => next));
   await prev;
   try {
     return await fn();
@@ -151,8 +154,9 @@ function isoDateToWeekKey(dateStr: string): string {
 
 export function loadLearningJournal(): QuantLearningJournalStore {
   try {
-    if (fs.existsSync(JOURNAL_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(JOURNAL_FILE, 'utf8')) as QuantLearningJournalStore;
+    const file = journalFile();
+    if (fs.existsSync(file)) {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as QuantLearningJournalStore;
       if (raw && Array.isArray(raw.entries)) {
         return raw;
       }
@@ -168,12 +172,10 @@ export function loadLearningJournal(): QuantLearningJournalStore {
 }
 
 function saveLearningJournal(store: QuantLearningJournalStore): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const tmp = `${JOURNAL_FILE}.${process.pid}.${Date.now()}.tmp`;
+  const file = journalFile();
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  fs.renameSync(tmp, JOURNAL_FILE);
+  fs.renameSync(tmp, file);
 }
 
 interface UnifiedClosedTrade {

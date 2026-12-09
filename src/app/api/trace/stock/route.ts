@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { matchNationalTeamInstitution } from '@/lib/constants';
 import { httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
@@ -165,7 +166,7 @@ async function fetchStock3yKlines(tsCode: string): Promise<Price3yPoint[]> {
     .filter((x) => Boolean(x.date) && x.close > 0);
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const tsCode = (req.nextUrl.searchParams.get('tsCode') || '').trim().toUpperCase();
   if (!/^\d{6}\.(SH|SZ|BJ)$/.test(tsCode)) {
     return NextResponse.json({ error: '无效股票代码' }, { status: 400 });
@@ -710,3 +711,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

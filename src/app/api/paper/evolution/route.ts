@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { runMarketHistoricalBacktest, type BacktestHorizonDays } from '@/lib/backtest-engine';
 import {
@@ -24,7 +25,7 @@ import {
 } from '@/lib/strategy-playbook';
 import { buildBillAttribution } from '@/lib/ths-analytics';
 
-export async function GET() {
+async function handleGET() {
   await connection();
   try {
     const { profiles, playbook } = await withEvolutionLock(async () => {
@@ -59,7 +60,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -160,3 +161,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);
+export const POST = withTenantRoute(handlePOST);

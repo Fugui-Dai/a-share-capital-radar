@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextResponse } from 'next/server';
 import { NATIONAL_TEAM_ETFS } from '@/lib/constants';
 import {
@@ -215,7 +216,7 @@ async function getSparklines(): Promise<Map<string, number[]>> {
   return map;
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   try {
     if (realtimeInflight) {
@@ -442,3 +443,5 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

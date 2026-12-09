@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import {
   runMarketHistoricalBacktest,
@@ -13,7 +14,7 @@ function optFiniteNum(val: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   await connection();
   try {
     const body = await req.json().catch(() => null);
@@ -56,3 +57,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST);

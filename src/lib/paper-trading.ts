@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getTenantDataDir, tenantScopedKey } from './tenant-context';
 import { isEtfTsCode, type LiveQuoteSnapshot } from './live-quotes';
 import {
   calcTradeRMultiple,
@@ -32,17 +33,18 @@ import {
 
 export * from './paper-types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const PAPER_FILE = path.join(DATA_DIR, 'paper-account.json');
-const PAPER_BAK_FILE = path.join(DATA_DIR, 'paper-account.bak.json');
+// 多租户：主机 → data/；访客 → data/users/<qr_uid>/（见 tenant-context.ts）
+const paperFile = () => path.join(getTenantDataDir(), 'paper-account.json');
+const paperBakFile = () => path.join(getTenantDataDir(), 'paper-account.bak.json');
 
 const globalLockKey = '__paperAccountWriteQueue__' as const;
 
 export function withPaperAccountLock<T>(task: () => Promise<T>): Promise<T> {
   const g = globalThis as unknown as Record<string, Promise<unknown> | undefined>;
-  const prev = g[globalLockKey] ?? Promise.resolve();
+  const key = tenantScopedKey(globalLockKey);
+  const prev = g[key] ?? Promise.resolve();
   const next = prev.catch(() => undefined).then(() => task());
-  g[globalLockKey] = next;
+  g[key] = next;
   return next;
 }
 
@@ -107,9 +109,7 @@ export function createDefaultPaperAccount(initialCapital = 1_000_000): PaperAcco
 }
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  getTenantDataDir();
 }
 
 function mergeStrategySleeves(
@@ -218,21 +218,21 @@ function tryReadJsonFile(filePath: string): PaperAccountState | null {
 
 export function readPaperAccount(): PaperAccountState {
   ensureDataDir();
-  const primary = tryReadJsonFile(PAPER_FILE);
+  const primary = tryReadJsonFile(paperFile());
   if (primary) return primary;
 
   // Recover from backup if primary was corrupted or transiently interrupted
-  const backup = tryReadJsonFile(PAPER_BAK_FILE);
+  const backup = tryReadJsonFile(paperBakFile());
   if (backup) {
     try {
-      fs.copyFileSync(PAPER_BAK_FILE, PAPER_FILE);
+      fs.copyFileSync(paperBakFile(), paperFile());
     } catch {
       // ignore restore copy error
     }
     return backup;
   }
 
-  if (!fs.existsSync(PAPER_FILE)) {
+  if (!fs.existsSync(paperFile())) {
     const fresh = createDefaultPaperAccount(1_000_000);
     writePaperAccount(fresh);
     return fresh;
@@ -299,22 +299,22 @@ export function writePaperAccount(state: PaperAccountState): PaperAccountState {
   };
   const payload = JSON.stringify(next, null, 2);
 
-  if (fs.existsSync(PAPER_FILE)) {
+  if (fs.existsSync(paperFile())) {
     try {
-      fs.copyFileSync(PAPER_FILE, PAPER_BAK_FILE);
+      fs.copyFileSync(paperFile(), paperBakFile());
     } catch {
       // non-fatal backup failure
     }
   }
 
-  const tmpFile = `${PAPER_FILE}.${process.pid}.${Date.now()}.${Math.random()
+  const tmpFile = `${paperFile()}.${process.pid}.${Date.now()}.${Math.random()
     .toString(36)
     .slice(2, 6)}.tmp`;
   fs.writeFileSync(tmpFile, payload, 'utf-8');
   try {
-    fs.renameSync(tmpFile, PAPER_FILE);
+    fs.renameSync(tmpFile, paperFile());
   } catch {
-    fs.copyFileSync(tmpFile, PAPER_FILE);
+    fs.copyFileSync(tmpFile, paperFile());
     try {
       fs.unlinkSync(tmpFile);
     } catch {

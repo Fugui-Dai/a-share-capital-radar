@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { matchNationalTeamInstitution } from '@/lib/constants';
 import {
@@ -306,7 +307,7 @@ async function fetchCapitalDistribution(
   }
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const tsCode = req.nextUrl.searchParams.get('tsCode') || '';
   if (!/^\d{6}\.(SH|SZ|BJ)$/.test(tsCode)) {
     return NextResponse.json({ error: '无效的股票代码' }, { status: 400 });
@@ -608,3 +609,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

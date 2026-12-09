@@ -1,3 +1,5 @@
+import { withTenantRoute } from '@/lib/tenant-route';
+import { isCurrentTenantOwner } from '@/lib/tenant-context';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { isAShareTradingSession } from '@/lib/ashare-time';
 import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
@@ -9,7 +11,7 @@ import {
   writePaperAccount,
 } from '@/lib/paper-trading';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   await connection();
   try {
     const allowTwap = req.nextUrl.searchParams.get('runTick') === '1';
@@ -52,6 +54,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       summary,
       inTradingSession: isAShareTradingSession(),
+      tenantMode: isCurrentTenantOwner() ? 'OWNER' : 'GUEST_SANDBOX',
     });
   } catch (err) {
     return NextResponse.json(
@@ -60,3 +63,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

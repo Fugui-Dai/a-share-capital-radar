@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getBeijingDateString,
@@ -119,7 +120,7 @@ function classifySectorTactic(params: {
   return '多空震荡换手';
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const rangeParam = (req.nextUrl.searchParams.get('range') || '1m') as SectorTraceRange;
   const range: SectorTraceRange = ['1d', '1m', '6m', '1y', '3y'].includes(rangeParam)
     ? rangeParam
@@ -355,3 +356,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

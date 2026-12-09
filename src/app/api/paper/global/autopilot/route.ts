@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { GLOBAL_MARKET_IDS, type GlobalMarketId } from '@/lib/global-markets';
 import { getGlobalMarketFeedBundle } from '@/lib/global-market-feeds';
@@ -16,7 +17,7 @@ function resolveTarget(raw: unknown): GlobalMarketId | 'ALL' {
   return 'ALL';
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const force = Boolean(body?.force);
@@ -58,3 +59,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const POST = withTenantRoute(handlePOST);

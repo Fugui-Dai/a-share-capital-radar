@@ -758,6 +758,58 @@ export async function fetchAShareQuantPool(
         if (c && !emByCode.has(c)) emByCode.set(c, r);
       }
 
+      // 东方财富 push2 断连时，用新浪全 A 资金流向接口补齐主力净流入 / 超大单 / 净占比
+      if (emByCode.size === 0) {
+        interface SinaMfFallbackRow {
+          symbol?: string;
+          name?: string;
+          trade?: string | number;
+          changeratio?: string | number;
+          amount?: string | number;
+          netamount?: string | number;
+          r0_net?: string | number;
+          ratioamount?: string | number;
+        }
+        const [mfP1, mfP2] = await Promise.all([
+          fetchJson<SinaMfFallbackRow[]>(
+            'https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_ssggzj?page=1&num=80&sort=netamount&asc=0&bankuai=&shichang='
+          ),
+          fetchJson<SinaMfFallbackRow[]>(
+            'https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_ssggzj?page=2&num=80&sort=netamount&asc=0&bankuai=&shichang='
+          ),
+        ]);
+        for (const r of [
+          ...(Array.isArray(mfP1) ? mfP1 : []),
+          ...(Array.isArray(mfP2) ? mfP2 : []),
+        ]) {
+          const sym = String(r.symbol ?? '').trim().toLowerCase();
+          const m = /^(sh|sz)(\d{6})$/.exec(sym);
+          if (!m) continue;
+          const prefix = m[1];
+          const code = m[2];
+          if (
+            !(
+              (prefix === 'sh' && (code.startsWith('60') || code.startsWith('68'))) ||
+              (prefix === 'sz' && (code.startsWith('00') || code.startsWith('30')))
+            )
+          ) {
+            continue;
+          }
+          if (emByCode.has(code)) continue;
+          emByCode.set(code, {
+            f12: code,
+            f13: prefix === 'sh' ? 1 : 0,
+            f14: String(r.name ?? '').trim(),
+            f2: Number(r.trade) || 0,
+            f3: Number(((Number(r.changeratio) || 0) * 100).toFixed(2)),
+            f6: Number(r.amount) || 0,
+            f62: Number(r.netamount) || 0,
+            f66: Number(r.r0_net) || 0,
+            f184: Number(((Number(r.ratioamount) || 0) * 100).toFixed(2)),
+          });
+        }
+      }
+
       const etfs: ASharePoolEtfItem[] = [];
       const etfSeen = new Set<string>();
       for (const r of emEtfJson?.data?.diff ?? []) {

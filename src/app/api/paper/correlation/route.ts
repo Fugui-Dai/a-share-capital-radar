@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { fetchAShareQuantPool, fetchEtfDailyBars } from '@/lib/eastmoney-etf';
 import { getGlobalMarketFeedBundle } from '@/lib/global-market-feeds';
@@ -10,7 +11,7 @@ function isGlobalMarketId(v: string): v is GlobalMarketId {
   return (GLOBAL_MARKET_IDS as string[]).includes(v);
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   await connection();
   try {
     const marketRaw = (req.nextUrl.searchParams.get('market') ?? 'A').toUpperCase();
@@ -148,3 +149,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { fetchEtfDailyBars, httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
 import { fetchSymbolHistoryForChart } from '@/lib/global-market-feeds';
@@ -52,6 +53,68 @@ function parseEmBarTimeToUnixSec(rawDateTime: string): number {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
+async function fetchTencentAShareIntraday(
+  tsCode: string
+): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
+  const m = /^(\d{6})\.(SH|SZ|BJ)$/i.exec(tsCode);
+  if (!m) return { bars: [], prevClose: null };
+  const txCode = `${m[2].toLowerCase()}${m[1]}`;
+  try {
+    const res = await fetch(
+      `https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=${encodeURIComponent(txCode)}`,
+      { cache: 'no-store', signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return { bars: [], prevClose: null };
+    const json = (await res.json()) as {
+      data?: Record<
+        string,
+        {
+          data?: { date?: string; data?: string[] };
+          qt?: Record<string, string[]>;
+        }
+      >;
+    };
+    const node = json?.data?.[txCode];
+    const rawDate = String(node?.data?.date ?? '');
+    const rows = node?.data?.data ?? [];
+    if (!/^\d{8}$/.test(rawDate) || rows.length === 0) {
+      return { bars: [], prevClose: null };
+    }
+    const dayStr = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
+    const prevRaw = Number(node?.qt?.[txCode]?.[4]);
+    const prevClose = Number.isFinite(prevRaw) && prevRaw > 0 ? prevRaw : null;
+    const out: MultiTfBar[] = [];
+    let prevCumVol = 0;
+    for (const line of rows) {
+      const parts = String(line).trim().split(/\s+/);
+      const hhmm = parts[0] ?? '';
+      const px = Number(parts[1]);
+      const cumVol = Number(parts[2]) || 0;
+      const cumAmt = Number(parts[3]) || 0;
+      if (hhmm.length !== 4 || !Number.isFinite(px) || px <= 0) continue;
+      const dt = `${dayStr} ${hhmm.slice(0, 2)}:${hhmm.slice(2, 4)}`;
+      const ts = parseEmBarTimeToUnixSec(dt);
+      if (ts === 0) continue;
+      const barVol = Math.max(0, cumVol - prevCumVol);
+      prevCumVol = Math.max(prevCumVol, cumVol);
+      const vwap = cumVol > 0 && cumAmt > 0 ? cumAmt / cumVol : px;
+      out.push({
+        time: ts,
+        date: dt,
+        open: px,
+        high: px,
+        low: px,
+        close: px,
+        volume: barVol,
+        vwap,
+      });
+    }
+    return { bars: out, prevClose };
+  } catch {
+    return { bars: [], prevClose: null };
+  }
+}
+
 async function fetchAShareIntraday(
   symbol: string
 ): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
@@ -59,43 +122,51 @@ async function fetchAShareIntraday(
   const secid = tsCodeToSecid(tsCode);
   if (!secid) return { bars: [], prevClose: null };
 
-  const url = `https://push2his.eastmoney.com/api/qt/stock/trends2/get?secid=${encodeURIComponent(
-    secid
-  )}&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13&fields2=f51,f52,f53,f54,f55,f56,f57,f58&ndays=1&iscr=0`;
-  const json = await httpGetJsonWithRetry<{
-    data?: { preClose?: number; prePrice?: number; trends?: string[] };
-  }>(url, 1);
+  try {
+    const url = `https://push2his.eastmoney.com/api/qt/stock/trends2/get?secid=${encodeURIComponent(
+      secid
+    )}&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13&fields2=f51,f52,f53,f54,f55,f56,f57,f58&ndays=1&iscr=0`;
+    const json = await httpGetJsonWithRetry<{
+      data?: { preClose?: number; prePrice?: number; trends?: string[] };
+    }>(url, 1);
 
-  const rawPre = Number(json?.data?.preClose ?? json?.data?.prePrice);
-  const prevClose = Number.isFinite(rawPre) && rawPre > 0 ? rawPre : null;
-  const trends = json?.data?.trends ?? [];
-  const out: MultiTfBar[] = [];
+    const rawPre = Number(json?.data?.preClose ?? json?.data?.prePrice);
+    const prevClose = Number.isFinite(rawPre) && rawPre > 0 ? rawPre : null;
+    const trends = json?.data?.trends ?? [];
+    const out: MultiTfBar[] = [];
 
-  for (const row of trends) {
-    const parts = String(row).split(',');
-    const dt = parts[0] ?? '';
-    const o = Number(parts[1]) || 0;
-    const c = Number(parts[2]) || 0;
-    const h = Number(parts[3]) || 0;
-    const l = Number(parts[4]) || 0;
-    const turnover = Number(parts[6]) || Number(parts[5]) || 0;
-    const avgPx = Number(parts[7]) || 0;
-    if (!dt || c <= 0) continue;
-    const ts = parseEmBarTimeToUnixSec(dt);
-    if (ts === 0) continue;
-    out.push({
-      time: ts,
-      date: dt,
-      open: o > 0 ? o : c,
-      high: h > 0 ? h : c,
-      low: l > 0 ? l : c,
-      close: c,
-      volume: turnover,
-      vwap: avgPx > 0 ? avgPx : c,
-    });
+    for (const row of trends) {
+      const parts = String(row).split(',');
+      const dt = parts[0] ?? '';
+      const o = Number(parts[1]) || 0;
+      const c = Number(parts[2]) || 0;
+      const h = Number(parts[3]) || 0;
+      const l = Number(parts[4]) || 0;
+      const turnover = Number(parts[6]) || Number(parts[5]) || 0;
+      const avgPx = Number(parts[7]) || 0;
+      if (!dt || c <= 0) continue;
+      const ts = parseEmBarTimeToUnixSec(dt);
+      if (ts === 0) continue;
+      out.push({
+        time: ts,
+        date: dt,
+        open: o > 0 ? o : c,
+        high: h > 0 ? h : c,
+        low: l > 0 ? l : c,
+        close: c,
+        volume: turnover,
+        vwap: avgPx > 0 ? avgPx : c,
+      });
+    }
+
+    if (out.length > 0) {
+      return { bars: out, prevClose };
+    }
+  } catch {
+    // Fallback to Tencent minute feed below
   }
 
-  return { bars: out, prevClose };
+  return fetchTencentAShareIntraday(tsCode);
 }
 
 async function fetchAShareMultiTf(
@@ -173,6 +244,269 @@ async function fetchAShareMultiTf(
   };
 }
 
+function parseUsEasternToUnixSec(rawDateTime: string): number {
+  const m = rawDateTime.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  const month = Number(m[2]);
+  const offset = month >= 4 && month <= 10 ? '-04:00' : '-05:00';
+  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? '00'}${offset}`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
+}
+
+function aggregateDailyToWeekly(bars: MultiTfBar[]): MultiTfBar[] {
+  const buckets = new Map<string, MultiTfBar>();
+  for (const b of bars) {
+    const d = new Date(`${b.date.slice(0, 10)}T00:00:00Z`);
+    if (Number.isNaN(d.getTime())) continue;
+    const day = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() - day + 1);
+    const weekKey = d.toISOString().slice(0, 10);
+    const cur = buckets.get(weekKey);
+    if (!cur) {
+      buckets.set(weekKey, { ...b, time: b.date.slice(0, 10), date: b.date.slice(0, 10) });
+    } else {
+      cur.high = Math.max(cur.high, b.high);
+      cur.low = Math.min(cur.low, b.low);
+      cur.close = b.close;
+      cur.volume += b.volume;
+      cur.time = b.date.slice(0, 10);
+      cur.date = b.date.slice(0, 10);
+    }
+  }
+  return Array.from(buckets.values());
+}
+
+/** 新浪美股全周期 K 线（直连国内 200ms 级响应，规避 Yahoo 403/限流） */
+async function fetchSinaUsKline(
+  symbol: string,
+  tf: KlineTimeframe,
+  limit: number
+): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
+  const sinaSym = symbol.toLowerCase().replace(/-/g, '.');
+  try {
+    if (tf === '1d' || tf === '1w') {
+      const res = await fetch(
+        `https://stock.finance.sina.com.cn/usstock/api/json_v2.php/US_MinKService.getDailyK?symbol=${encodeURIComponent(
+          sinaSym
+        )}`,
+        {
+          cache: 'no-store',
+          headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://finance.sina.com.cn/' },
+          signal: AbortSignal.timeout(6000),
+        }
+      );
+      if (!res.ok) return { bars: [], prevClose: null };
+      const raw = (await res.json()) as {
+        d?: string;
+        o?: string;
+        h?: string;
+        l?: string;
+        c?: string;
+        v?: string;
+      }[];
+      if (!Array.isArray(raw) || raw.length === 0) return { bars: [], prevClose: null };
+      const daily: MultiTfBar[] = [];
+      for (const row of raw) {
+        const dt = String(row?.d ?? '').slice(0, 10);
+        const c = Number(row?.c);
+        if (!dt || !Number.isFinite(c) || c <= 0) continue;
+        const o = Number(row?.o);
+        const h = Number(row?.h);
+        const l = Number(row?.l);
+        const v = Number(row?.v);
+        daily.push({
+          time: dt,
+          date: dt,
+          open: Number.isFinite(o) && o > 0 ? o : c,
+          high: Number.isFinite(h) && h > 0 ? h : c,
+          low: Number.isFinite(l) && l > 0 ? l : c,
+          close: c,
+          volume: Number.isFinite(v) && v >= 0 ? v : 0,
+        });
+      }
+      const series = tf === '1w' ? aggregateDailyToWeekly(daily) : daily;
+      const sliced = series.slice(-limit);
+      return {
+        bars: sliced,
+        prevClose: sliced.length >= 2 ? sliced[sliced.length - 2].close : null,
+      };
+    }
+
+    const typeParam =
+      tf === 'intraday' || tf === '5m'
+        ? '5'
+        : tf === '15m'
+          ? '15'
+          : tf === '30m'
+            ? '30'
+            : '60';
+    const res = await fetch(
+      `https://stock.finance.sina.com.cn/usstock/api/json_v2.php/US_MinKService.getMinK?symbol=${encodeURIComponent(
+        sinaSym
+      )}&type=${typeParam}`,
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://finance.sina.com.cn/' },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return { bars: [], prevClose: null };
+    const raw = (await res.json()) as {
+      d?: string;
+      o?: string;
+      h?: string;
+      l?: string;
+      c?: string;
+      v?: string;
+    }[];
+    if (!Array.isArray(raw) || raw.length === 0) return { bars: [], prevClose: null };
+
+    const allBars: MultiTfBar[] = [];
+    for (const row of raw) {
+      const dt = String(row?.d ?? '');
+      const c = Number(row?.c);
+      const ts = parseUsEasternToUnixSec(dt);
+      if (!ts || !Number.isFinite(c) || c <= 0) continue;
+      const o = Number(row?.o);
+      const h = Number(row?.h);
+      const l = Number(row?.l);
+      const v = Number(row?.v);
+      allBars.push({
+        time: ts,
+        date: dt.slice(0, 16),
+        open: Number.isFinite(o) && o > 0 ? o : c,
+        high: Number.isFinite(h) && h > 0 ? h : c,
+        low: Number.isFinite(l) && l > 0 ? l : c,
+        close: c,
+        volume: Number.isFinite(v) && v >= 0 ? v : 0,
+      });
+    }
+    if (allBars.length === 0) return { bars: [], prevClose: null };
+
+    if (tf === 'intraday') {
+      const latestDay = allBars[allBars.length - 1].date.slice(0, 10);
+      const dayBars = allBars.filter((b) => b.date.startsWith(latestDay));
+      const priorIdx = allBars.length - dayBars.length - 1;
+      const prevClose = priorIdx >= 0 ? allBars[priorIdx].close : dayBars[0]?.open ?? null;
+      let cumPV = 0;
+      let cumV = 0;
+      for (const b of dayBars) {
+        const typ = (b.high + b.low + b.close) / 3;
+        cumPV += typ * Math.max(0, b.volume);
+        cumV += Math.max(0, b.volume);
+        b.vwap = cumV > 0 ? cumPV / cumV : b.close;
+      }
+      return { bars: dayBars, prevClose };
+    }
+
+    const sliced = allBars.slice(-limit);
+    return {
+      bars: sliced,
+      prevClose: sliced.length >= 2 ? sliced[sliced.length - 2].close : null,
+    };
+  } catch {
+    return { bars: [], prevClose: null };
+  }
+}
+
+/** 腾讯港股日线 / 周线 / 分时兜底 */
+async function fetchTencentHkKline(
+  symbol: string,
+  tf: KlineTimeframe,
+  limit: number
+): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
+  const m = /^(\d{1,5})\.HK$/i.exec(symbol);
+  if (!m) return { bars: [], prevClose: null };
+  const hkCode = `hk${m[1].padStart(5, '0')}`;
+  try {
+    if (tf === 'intraday') {
+      const res = await fetch(
+        `https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=${encodeURIComponent(hkCode)}`,
+        { cache: 'no-store', signal: AbortSignal.timeout(5000) }
+      );
+      if (!res.ok) return { bars: [], prevClose: null };
+      const json = (await res.json()) as {
+        data?: Record<string, { data?: { date?: string; data?: string[] }; qt?: Record<string, string[]> }>;
+      };
+      const node = json?.data?.[hkCode];
+      const rawDate = String(node?.data?.date ?? '');
+      const rows = node?.data?.data ?? [];
+      if (!/^\d{8}$/.test(rawDate) || rows.length === 0) return { bars: [], prevClose: null };
+      const dayStr = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
+      const prevRaw = Number(node?.qt?.[hkCode]?.[4]);
+      const prevClose = Number.isFinite(prevRaw) && prevRaw > 0 ? prevRaw : null;
+      const out: MultiTfBar[] = [];
+      let prevCumVol = 0;
+      for (const line of rows) {
+        const parts = String(line).trim().split(/\s+/);
+        const hhmm = parts[0] ?? '';
+        const px = Number(parts[1]);
+        const cumVol = Number(parts[2]) || 0;
+        const cumAmt = Number(parts[3]) || 0;
+        if (hhmm.length !== 4 || !Number.isFinite(px) || px <= 0) continue;
+        const dt = `${dayStr} ${hhmm.slice(0, 2)}:${hhmm.slice(2, 4)}`;
+        const ts = parseEmBarTimeToUnixSec(dt);
+        if (!ts) continue;
+        const barVol = Math.max(0, cumVol - prevCumVol);
+        prevCumVol = Math.max(prevCumVol, cumVol);
+        out.push({
+          time: ts,
+          date: dt,
+          open: px,
+          high: px,
+          low: px,
+          close: px,
+          volume: barVol,
+          vwap: cumVol > 0 && cumAmt > 0 ? cumAmt / cumVol : px,
+        });
+      }
+      return { bars: out, prevClose };
+    }
+
+    const period = tf === '1w' ? 'week' : 'day';
+    const res = await fetch(
+      `https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get?param=${encodeURIComponent(
+        hkCode
+      )},${period},,,${limit},qfq`,
+      { cache: 'no-store', signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return { bars: [], prevClose: null };
+    const json = (await res.json()) as {
+      data?: Record<string, Record<string, unknown>>;
+    };
+    const node = json?.data?.[hkCode];
+    const rows = (node?.[`qfq${period}`] ?? node?.[period]) as unknown[];
+    if (!Array.isArray(rows) || rows.length === 0) return { bars: [], prevClose: null };
+    const out: MultiTfBar[] = [];
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 6) continue;
+      const dt = String(r[0] ?? '').slice(0, 10);
+      const o = Number(r[1]);
+      const c = Number(r[2]);
+      const h = Number(r[3]);
+      const l = Number(r[4]);
+      const v = Number(r[5]);
+      if (!dt || !Number.isFinite(c) || c <= 0) continue;
+      out.push({
+        time: dt,
+        date: dt,
+        open: Number.isFinite(o) && o > 0 ? o : c,
+        high: Number.isFinite(h) && h > 0 ? h : c,
+        low: Number.isFinite(l) && l > 0 ? l : c,
+        close: c,
+        volume: Number.isFinite(v) && v >= 0 ? v : 0,
+      });
+    }
+    return {
+      bars: out.slice(-limit),
+      prevClose: out.length >= 2 ? out[out.length - 2].close : null,
+    };
+  } catch {
+    return { bars: [], prevClose: null };
+  }
+}
+
 async function fetchGlobalMultiTf(
   market: GlobalMarketId,
   symbol: string,
@@ -181,6 +515,14 @@ async function fetchGlobalMultiTf(
 ): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
   if (symbol === 'CHA50' && tf === 'intraday') {
     return { bars: [], prevClose: null };
+  }
+  if (market === 'US') {
+    const sinaRes = await fetchSinaUsKline(symbol, tf, limit);
+    if (sinaRes.bars.length >= 2) return sinaRes;
+  }
+  if (market === 'HK' && (tf === '1d' || tf === '1w' || tf === 'intraday')) {
+    const hkRes = await fetchTencentHkKline(symbol, tf, limit);
+    if (hkRes.bars.length >= 2) return hkRes;
   }
   if ((tf === '1d' || symbol === 'CHA50') && tf !== 'intraday') {
     const bars = await fetchSymbolHistoryForChart(market, symbol);
@@ -347,7 +689,7 @@ async function fetchGlobalMultiTf(
   };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   await connection();
   try {
     const marketRaw = (req.nextUrl.searchParams.get('market') ?? 'A').toUpperCase();
@@ -384,3 +726,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

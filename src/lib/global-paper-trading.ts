@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getTenantDataDir, tenantScopedKey } from './tenant-context';
 import {
   GLOBAL_MARKET_IDS,
   GLOBAL_MARKET_META,
@@ -43,18 +44,19 @@ import {
   type StrategySleeveId,
 } from './paper-types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const GLOBAL_PAPER_FILE = path.join(DATA_DIR, 'global-paper-accounts.json');
-const GLOBAL_PAPER_BAK_FILE = path.join(DATA_DIR, 'global-paper-accounts.bak.json');
+// 多租户：主机 → data/；访客 → data/users/<qr_uid>/（见 tenant-context.ts）
+const globalPaperFile = () => path.join(getTenantDataDir(), 'global-paper-accounts.json');
+const globalPaperBakFile = () => path.join(getTenantDataDir(), 'global-paper-accounts.bak.json');
 const DEFAULT_GLOBAL_CAPITAL_RMB = 1_000_000;
 
 const globalPaperLockKey = '__globalPaperWriteQueue__' as const;
 
 export function withGlobalPaperLock<T>(task: () => Promise<T>): Promise<T> {
   const g = globalThis as unknown as Record<string, Promise<unknown> | undefined>;
-  const prev = g[globalPaperLockKey] ?? Promise.resolve();
+  const key = tenantScopedKey(globalPaperLockKey);
+  const prev = g[key] ?? Promise.resolve();
   const next = prev.catch(() => undefined).then(() => task());
-  g[globalPaperLockKey] = next;
+  g[key] = next;
   return next;
 }
 
@@ -126,9 +128,7 @@ export function createDefaultGlobalPaperStore(
 }
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  getTenantDataDir();
 }
 
 function inferLegacyEntryFeeRmb(
@@ -304,13 +304,13 @@ function tryReadGlobalStore(filePath: string): GlobalPaperStoreState | null {
 
 export function readGlobalPaperStore(): GlobalPaperStoreState {
   ensureDataDir();
-  const primary = tryReadGlobalStore(GLOBAL_PAPER_FILE);
+  const primary = tryReadGlobalStore(globalPaperFile());
   if (primary) return primary;
 
-  const backup = tryReadGlobalStore(GLOBAL_PAPER_BAK_FILE);
+  const backup = tryReadGlobalStore(globalPaperBakFile());
   if (backup) {
     try {
-      fs.copyFileSync(GLOBAL_PAPER_BAK_FILE, GLOBAL_PAPER_FILE);
+      fs.copyFileSync(globalPaperBakFile(), globalPaperFile());
     } catch {
       // ignore restore failure
     }
@@ -401,22 +401,22 @@ export function writeGlobalPaperStore(state: GlobalPaperStoreState): GlobalPaper
   };
   const payload = JSON.stringify(next, null, 2);
 
-  if (fs.existsSync(GLOBAL_PAPER_FILE)) {
+  if (fs.existsSync(globalPaperFile())) {
     try {
-      fs.copyFileSync(GLOBAL_PAPER_FILE, GLOBAL_PAPER_BAK_FILE);
+      fs.copyFileSync(globalPaperFile(), globalPaperBakFile());
     } catch {
       // non-fatal
     }
   }
 
-  const tmpFile = `${GLOBAL_PAPER_FILE}.${process.pid}.${Date.now()}.${Math.random()
+  const tmpFile = `${globalPaperFile()}.${process.pid}.${Date.now()}.${Math.random()
     .toString(36)
     .slice(2, 8)}.tmp`;
   fs.writeFileSync(tmpFile, payload, 'utf-8');
   try {
-    fs.renameSync(tmpFile, GLOBAL_PAPER_FILE);
+    fs.renameSync(tmpFile, globalPaperFile());
   } catch {
-    fs.copyFileSync(tmpFile, GLOBAL_PAPER_FILE);
+    fs.copyFileSync(tmpFile, globalPaperFile());
     try {
       fs.unlinkSync(tmpFile);
     } catch {

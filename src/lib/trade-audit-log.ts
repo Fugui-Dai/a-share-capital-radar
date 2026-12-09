@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { getCurrentTenantId, getTenantDataDir } from './tenant-context';
 
 export interface TradeAuditEvent {
   timestamp: string;
@@ -24,19 +25,16 @@ export interface TradeAuditEvent {
   reason?: string;
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const AUDIT_FILE = path.join(DATA_DIR, 'trade-audit.jsonl');
+// 多租户：主机 → data/；访客 → data/users/<qr_uid>/
+const auditFile = () => path.join(getTenantDataDir(), 'trade-audit.jsonl');
 
 export function appendTradeAuditLog(event: Omit<TradeAuditEvent, 'timestamp'>): void {
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
     const line: TradeAuditEvent = {
       timestamp: new Date().toISOString(),
       ...event,
     };
-    fs.appendFileSync(AUDIT_FILE, `${JSON.stringify(line)}\n`, 'utf8');
+    fs.appendFileSync(auditFile(), `${JSON.stringify(line)}\n`, 'utf8');
   } catch {
     // Non-blocking audit log per quants.md `trade-audit-log` principle
   }
@@ -44,8 +42,9 @@ export function appendTradeAuditLog(event: Omit<TradeAuditEvent, 'timestamp'>): 
 
 export function readRecentTradeAuditLogs(limit = 80): TradeAuditEvent[] {
   try {
-    if (!fs.existsSync(AUDIT_FILE)) return [];
-    const raw = fs.readFileSync(AUDIT_FILE, 'utf8');
+    const file = auditFile();
+    if (!fs.existsSync(file)) return [];
+    const raw = fs.readFileSync(file, 'utf8');
     const lines = raw.trim().split(/\r?\n/).filter(Boolean);
     const slice = lines.slice(-Math.max(1, Math.min(300, limit)));
     const parsed: TradeAuditEvent[] = [];
@@ -91,7 +90,7 @@ export function getIdempotentOrderReceipt<T = unknown>(
   const trimmed = clientOrderId.trim();
   if (!trimmed) return null;
   const map = getIdempotencyMap();
-  const key = `${scope}:${trimmed}`;
+  const key = `${getCurrentTenantId()}:${scope}:${trimmed}`;
   const hit = map.get(key);
   if (!hit) return null;
   if (Date.now() - hit.storedAtMs > IDEMPOTENCY_TTL_MS) {
@@ -117,5 +116,5 @@ export function rememberIdempotentOrderReceipt(
       if (now - v.storedAtMs > IDEMPOTENCY_TTL_MS) map.delete(k);
     }
   }
-  map.set(`${scope}:${trimmed}`, { storedAtMs: now, payload });
+  map.set(`${getCurrentTenantId()}:${scope}:${trimmed}`, { storedAtMs: now, payload });
 }

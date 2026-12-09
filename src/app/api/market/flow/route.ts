@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import http from 'http';
 import { connection, NextResponse } from 'next/server';
 import { isASharePreOpenAuction } from '@/lib/ashare-time';
@@ -988,7 +989,7 @@ async function getSinaSectors(): Promise<SinaSectorRow[]> {
   return sectorCache.rows;
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   try {
     if (flowInflight) {
@@ -1162,3 +1163,5 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

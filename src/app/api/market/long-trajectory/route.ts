@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -275,7 +276,7 @@ async function getQuarterlyScale(): Promise<QuarterlyScalePoint[]> {
   return list;
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
 
   try {
@@ -703,3 +704,5 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

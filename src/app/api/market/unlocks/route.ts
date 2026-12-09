@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextResponse } from 'next/server';
 import {
   fetchMarketUnlockAlerts,
@@ -11,8 +12,10 @@ export type { MarketUnlocksPayload };
  * Fetches real A-share restricted-share lock-up expiry schedule (-14d expired & sellable to +21d upcoming)
  * from public Eastmoney DataCenter RPT_LIFT_STAGE.
  */
-export async function GET() {
+async function handleGET() {
   await connection();
   const payload = await fetchMarketUnlockAlerts(false);
   return NextResponse.json(payload);
 }
+
+export const GET = withTenantRoute(handleGET);

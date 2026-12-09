@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 /**
@@ -100,7 +101,49 @@ function isProductionBuildFresh() {
   } catch {
     pkgMtime = 0;
   }
-  return buildMtime >= Math.max(srcLatest, pkgMtime);
+  let cfgMtime = 0;
+  try {
+    cfgMtime = fs.statSync(path.join(cwd, 'next.config.ts')).mtimeMs;
+  } catch {
+    cfgMtime = 0;
+  }
+  return buildMtime >= Math.max(srcLatest, pkgMtime, cfgMtime);
+}
+
+function getLanIpv4Urls() {
+  const urls = [];
+  try {
+    const nets = os.networkInterfaces();
+    for (const [name, list] of Object.entries(nets)) {
+      const lower = name.toLowerCase();
+      if (
+        lower.includes('loopback') ||
+        lower.includes('vethernet') ||
+        lower.includes('vmware') ||
+        lower.includes('meta') ||
+        lower.includes('clash') ||
+        lower.includes('mihomo') ||
+        lower.includes('tun') ||
+        lower.includes('wintun')
+      ) {
+        continue;
+      }
+      for (const iface of list ?? []) {
+        if (
+          iface.family === 'IPv4' &&
+          !iface.internal &&
+          iface.address &&
+          !iface.address.startsWith('198.18.') &&
+          !iface.address.startsWith('169.254.')
+        ) {
+          urls.push(`http://${iface.address}:3000`);
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return Array.from(new Set(urls));
 }
 
 const NOTICES = {
@@ -129,6 +172,12 @@ function main() {
       process.stdout.write(msg);
     } else {
       console.log(msg);
+      if (key === 'start_prod' || key === 'start_dev') {
+        const lanUrls = getLanIpv4Urls();
+        if (lanUrls.length > 0) {
+          console.log(`  [手机H5 / 局域网IP访问] ${lanUrls.join('  |  ')}\n`);
+        }
+      }
     }
     return;
   }

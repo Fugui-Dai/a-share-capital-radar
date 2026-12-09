@@ -16,6 +16,7 @@ import {
   type GlobalMarketFeedBundle,
 } from './global-paper-types';
 import { readGlobalPaperStore } from './global-paper-trading';
+import { isCurrentTenantOwner, OWNER_TENANT_ID, runWithTenant } from './tenant-context';
 import {
   ALPHA_FACTOR_KEYS,
   computeRawFactorVector,
@@ -53,8 +54,8 @@ interface CachedKlines {
   prevClose?: number;
 }
 
-const BUNDLE_TTL_MS = 15_000;
-const KLINE_TTL_MS = 5 * 60_000;
+const BUNDLE_TTL_MS = 6_000;
+const KLINE_TTL_MS = 60_000;
 
 const globalFeedCacheKey = '__globalMarketFeedCache__' as const;
 const globalKlineCacheKey = '__globalMarketKlineCache__' as const;
@@ -108,6 +109,19 @@ registerServerCacheClearer('global-market-feeds', () => {
   }
 });
 
+const YAHOO_BLOCKED_TTL_MS = 5 * 60_000;
+const yahooBlockKey = '__yahooBlockedUntilMs__' as const;
+
+function isYahooBlocked(): boolean {
+  const g = globalThis as unknown as Record<string, number | undefined>;
+  return typeof g[yahooBlockKey] === 'number' && Date.now() < g[yahooBlockKey]!;
+}
+
+function tripYahooBlocked(): void {
+  const g = globalThis as unknown as Record<string, number | undefined>;
+  g[yahooBlockKey] = Date.now() + YAHOO_BLOCKED_TTL_MS;
+}
+
 async function fetchYahooBars(
   symbol: string,
   forceRefresh = false
@@ -119,6 +133,13 @@ async function fetchYahooBars(
       bars: cached.bars,
       price: cached.latestPrice ?? null,
       prevClose: cached.prevClose ?? null,
+    };
+  }
+  if (isYahooBlocked()) {
+    return {
+      bars: cached?.bars ?? [],
+      price: cached?.latestPrice ?? null,
+      prevClose: cached?.prevClose ?? null,
     };
   }
 
@@ -134,6 +155,7 @@ async function fetchYahooBars(
       }
     );
     if (!res.ok) {
+      if (res.status === 403 || res.status === 429) tripYahooBlocked();
       return {
         bars: cached?.bars ?? [],
         price: cached?.latestPrice ?? null,
@@ -251,13 +273,17 @@ async function fetchYahooSparkBatch(
     }
   }
 
+  if (isYahooBlocked()) return out;
+
   for (let i = 0; i < toFetch.length; i += 80) {
+    if (isYahooBlocked()) break;
     const wave = toFetch.slice(i, i + 80);
     const chunkCalls: Promise<void>[] = [];
     for (let j = 0; j < wave.length; j += 20) {
       const chunk = wave.slice(j, j + 20);
       chunkCalls.push(
         (async () => {
+          if (isYahooBlocked()) return;
           try {
             const url = `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${encodeURIComponent(
               chunk.join(',')
@@ -267,7 +293,10 @@ async function fetchYahooSparkBatch(
               headers: { 'User-Agent': 'Mozilla/5.0' },
               signal: AbortSignal.timeout(5000),
             });
-            if (!res.ok) return;
+            if (!res.ok) {
+              if (res.status === 403 || res.status === 429) tripYahooBlocked();
+              return;
+            }
             const json = (await res.json()) as Record<
               string,
               {
@@ -634,6 +663,103 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
   }
 }
 
+/**
+ * 批量拉取美股 (gb_*) 与港股 (rt_hk*) 的新浪秒级实时现价，
+ * 覆盖所有自选/持仓/热门动态标的，解决 Yahoo 行情延迟或卡在昨收价的问题。
+ */
+async function fetchSinaBatchSpotQuotes(
+  specs: GlobalInstrumentSpec[]
+): Promise<Map<string, { price: number; prevClose: number; changePct: number }>> {
+  const out = new Map<string, { price: number; prevClose: number; changePct: number }>();
+  const keyToSym = new Map<string, { symbol: string; kind: 'US' | 'HK' }>();
+
+  for (const spec of specs) {
+    if (spec.market === 'US' && /^[A-Za-z0-9.-]{1,12}$/.test(spec.symbol)) {
+      const sinaKey = `gb_${spec.symbol.toLowerCase().replace(/-/g, '.')}`;
+      keyToSym.set(sinaKey, { symbol: spec.symbol, kind: 'US' });
+    } else if (spec.market === 'HK') {
+      const m = /^(\d{1,5})\.HK$/i.exec(spec.symbol);
+      if (m) {
+        const sinaKey = `rt_hk${m[1].padStart(5, '0')}`;
+        keyToSym.set(sinaKey, { symbol: spec.symbol, kind: 'HK' });
+      }
+    }
+  }
+
+  const allKeys = Array.from(keyToSym.keys());
+  if (allKeys.length === 0) return out;
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < allKeys.length; i += 60) {
+    chunks.push(allKeys.slice(i, i + 60));
+  }
+
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const res = await fetch(`https://hq.sinajs.cn/list=${chunk.join(',')}`, {
+          cache: 'no-store',
+          headers: {
+            'User-Agent': 'Mozilla/5.0',
+            Referer: 'https://finance.sina.com.cn/',
+          },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        const text = new TextDecoder('gbk').decode(buf);
+        for (const key of chunk) {
+          const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const m = text.match(new RegExp(`hq_str_${escaped}="([^"]*)"`));
+          if (!m || !m[1]) continue;
+          const arr = m[1].split(',');
+          const meta = keyToSym.get(key);
+          if (!meta) continue;
+          if (meta.kind === 'US' && arr.length >= 27) {
+            const price = Number(arr[1]);
+            const pct = Number(arr[2]);
+            const prev = Number(arr[26]);
+            if (Number.isFinite(price) && price > 0 && Number.isFinite(pct)) {
+              const prevClose =
+                Number.isFinite(prev) && prev > 0
+                  ? prev
+                  : pct > -99.9
+                    ? price / (1 + pct / 100)
+                    : price;
+              out.set(meta.symbol, {
+                price,
+                prevClose,
+                changePct: Number(pct.toFixed(2)),
+              });
+            }
+          } else if (meta.kind === 'HK' && arr.length >= 9) {
+            const price = Number(arr[6]);
+            const prev = Number(arr[3]);
+            const pct = Number(arr[8]);
+            if (Number.isFinite(price) && price > 0 && Number.isFinite(pct)) {
+              const prevClose =
+                Number.isFinite(prev) && prev > 0
+                  ? prev
+                  : pct > -99.9
+                    ? price / (1 + pct / 100)
+                    : price;
+              out.set(meta.symbol, {
+                price,
+                prevClose,
+                changePct: Number(pct.toFixed(2)),
+              });
+            }
+          }
+        }
+      } catch {
+        // non-fatal; Yahoo quote stays as fallback
+      }
+    })
+  );
+
+  return out;
+}
+
 async function fetchTwseLiveQuotes(): Promise<
   Map<string, { price: number; prevClose: number; changePct: number }>
 > {
@@ -739,8 +865,9 @@ async function fetchYahooDynamicHotSpecs(
   let rawKrCount = 0;
   let rawFutCount = 0;
   try {
-    const yf = (scrId: string, count: number) =>
-      fetch(
+    const yf = (scrId: string, count: number) => {
+      if (isYahooBlocked()) return Promise.resolve(null);
+      return fetch(
         `https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?formatted=false&scrIds=${scrId}&count=${count}`,
         {
           cache: 'no-store',
@@ -748,8 +875,12 @@ async function fetchYahooDynamicHotSpecs(
           signal: AbortSignal.timeout(4500),
         }
       )
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => {
+          if (r.status === 403 || r.status === 429) tripYahooBlocked();
+          return r.ok ? r.json() : null;
+        })
         .catch(() => null);
+    };
 
     const nv = (path: string) =>
       fetch(`https://m.stock.naver.com/api/stocks/${path}?page=1&pageSize=100`, {
@@ -1848,9 +1979,13 @@ export async function getGlobalMarketFeedBundle(
   const knownSymbols = new Set(GLOBAL_ANCHOR_INSTRUMENTS.map((s) => s.symbol));
 
   // Ensure ALL open dynamic-hot positions keep live feeds & candles even if they fall out of Top-5 screeners
-  const heldStore = readGlobalPaperStore();
+  // 多租户：主机持仓 + 当前访客沙箱持仓的并集（仅用于拉取行情，不改任何账户数据）
+  const heldStores = isCurrentTenantOwner()
+    ? [readGlobalPaperStore()]
+    : [readGlobalPaperStore(), runWithTenant(OWNER_TENANT_ID, () => readGlobalPaperStore())];
   const heldDynamicSpecs: GlobalInstrumentSpec[] = [];
   const heldDynamicCryptoIds: { instId: string; symbol: string; name: string }[] = [];
+  for (const heldStore of heldStores)
   for (const m of GLOBAL_MARKET_IDS) {
     for (const pos of heldStore.accounts[m]?.positions ?? []) {
       if (knownSymbols.has(pos.symbol)) continue;
@@ -1909,11 +2044,14 @@ export async function getGlobalMarketFeedBundle(
   const extraHeldYahooSpecs = heldDynamicSpecs.filter((s) => !hotYahooSet.has(s.symbol));
   const yahooSpecs = [...baseYahooSpecs, ...hotYahooSpecs, ...extraHeldYahooSpecs];
 
-  // Stage-1 fast batch /v8/finance/spark (20 symbols per HTTP call -> ~1s for 200+ symbols)
-  const sparkMap = await fetchYahooSparkBatch(
-    yahooSpecs.map((s) => s.sourceSymbol),
-    forceRefresh
-  );
+  // Stage-1 fast batch /v8/finance/spark + parallel Sina real-time US/HK spot quotes
+  const [sparkMap, sinaBatchSpotMap] = await Promise.all([
+    fetchYahooSparkBatch(
+      yahooSpecs.map((s) => s.sourceSymbol),
+      forceRefresh
+    ),
+    fetchSinaBatchSpotQuotes(yahooSpecs),
+  ]);
 
   // Stage-2 high-precision /v8/finance/chart (full OHLC for ATR14) on held + core ETF/futures + top 16 movers per market
   const chartPrioritySet = new Set<string>();
@@ -2066,6 +2204,7 @@ export async function getGlobalMarketFeedBundle(
     const y = yahooMap.get(spec.symbol);
     const bars = y?.bars ?? [];
     const twLive = spec.twseExCh ? twseQuotes.get(spec.twseExCh) : undefined;
+    const sinaBatchLive = sinaBatchSpotMap.get(spec.symbol);
     const sinaUsLive = spec.sinaQuoteKey ? sinaPacket.usEtfQuotes.get(spec.sinaQuoteKey) : undefined;
     const sinaHfLive = spec.sinaQuoteKey ? sinaPacket.hfFutures.get(spec.sinaQuoteKey) : undefined;
 
@@ -2084,6 +2223,10 @@ export async function getGlobalMarketFeedBundle(
       price = sinaHfLive.price;
       prevClose = sinaHfLive.prevClose;
       changePct = sinaHfLive.changePct;
+    } else if (sinaBatchLive) {
+      price = sinaBatchLive.price;
+      prevClose = sinaBatchLive.prevClose;
+      changePct = sinaBatchLive.changePct;
     } else if (sinaUsLive) {
       price = sinaUsLive.price;
       changePct = sinaUsLive.changePct;
@@ -2551,6 +2694,7 @@ async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
   if (cached && Date.now() < cached.expiresAt && cached.bars.length > 0) {
     return cached.bars;
   }
+  if (isYahooBlocked()) return cached?.bars ?? [];
   try {
     const res = await fetch(
       `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
@@ -2562,7 +2706,10 @@ async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
         signal: AbortSignal.timeout(6000),
       }
     );
-    if (!res.ok) return cached?.bars ?? [];
+    if (!res.ok) {
+      if (res.status === 403 || res.status === 429) tripYahooBlocked();
+      return cached?.bars ?? [];
+    }
     const json = (await res.json()) as {
       chart?: {
         result?: {
@@ -2612,7 +2759,7 @@ async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
       out.push({ date: d, open: o, high: h, low: l, close: c, volume: v });
     }
     if (out.length > 0) {
-      cache.set(`y:${symbol}`, { expiresAt: Date.now() + 10 * 60_000, bars: out });
+      cache.set(`y:${symbol}`, { expiresAt: Date.now() + 60_000, bars: out });
     }
     return out;
   } catch {
@@ -2660,7 +2807,7 @@ async function fetchOkxDatedBars(instId: string): Promise<DatedDailyBar[]> {
       }
     }
     if (out.length > 0) {
-      cache.set(`okx:${instId}`, { expiresAt: Date.now() + 10 * 60_000, bars: out });
+      cache.set(`okx:${instId}`, { expiresAt: Date.now() + 60_000, bars: out });
     }
     return out;
   } catch {
@@ -2704,7 +2851,7 @@ async function fetchSinaCha50DatedBars(): Promise<DatedDailyBar[]> {
       }
     }
     if (out.length > 0) {
-      cache.set('sina:CHA50CFD', { expiresAt: Date.now() + 10 * 60_000, bars: out });
+      cache.set('sina:CHA50CFD', { expiresAt: Date.now() + 60_000, bars: out });
     }
     return out;
   } catch {

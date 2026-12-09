@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import {
   GLOBAL_MARKET_IDS,
@@ -37,7 +38,7 @@ function isGlobalMarketId(v: unknown): v is GlobalMarketId {
   return typeof v === 'string' && (GLOBAL_MARKET_IDS as string[]).includes(v);
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   await connection();
   try {
     const force = req.nextUrl.searchParams.get('force') === '1';
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -857,3 +858,6 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);
+export const POST = withTenantRoute(handlePOST);

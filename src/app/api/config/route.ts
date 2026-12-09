@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { readConfig, writeConfig } from '@/lib/storage';
 
@@ -7,7 +8,7 @@ function maskToken(token: string): string {
   return `${token.slice(0, 4)}****${token.slice(-4)}`;
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   const cfg = readConfig();
   return NextResponse.json({
@@ -17,7 +18,7 @@ export async function GET() {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json();
     const updates: { tushareToken?: string; volumeRatioThreshold?: number } = {};
@@ -45,3 +46,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: '无效的请求体' }, { status: 400 });
   }
 }
+
+export const GET = withTenantRoute(handleGET);
+export const POST = withTenantRoute(handlePOST, { ownerOnly: true });

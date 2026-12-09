@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -278,7 +279,7 @@ async function fetchPingzhongMeta(code: string): Promise<{
   }
 }
 
-export async function GET() {
+async function handleGET() {
   await connection();
   const now = Date.now();
   if (now < sharesCache.expiresAt && sharesCache.payload) {
@@ -476,3 +477,5 @@ export async function GET() {
     );
   }
 }
+
+export const GET = withTenantRoute(handleGET);

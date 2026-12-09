@@ -239,6 +239,7 @@ export default function MonitorTerminal() {
   // Persistent Wall Street Paper Trading state (A-share + 6 global markets)
   const [paperSummary, setPaperSummary] = useState<PaperAccountSummary | null>(null);
   const [paperLoading, setPaperLoading] = useState(false);
+  const [guestSandbox, setGuestSandbox] = useState(false);
   const [autopilotBusy, setAutopilotBusy] = useState(false);
   const autopilotLockRef = useRef(false);
   const [globalFeeds, setGlobalFeeds] = useState<GlobalMarketFeedBundle | null>(null);
@@ -484,6 +485,7 @@ export default function MonitorTerminal() {
       if (res.ok && seq === paperSeqRef.current) {
         const json = await res.json();
         if (json?.summary && seq === paperSeqRef.current) setPaperSummary(json.summary);
+        if (seq === paperSeqRef.current) setGuestSandbox(json?.tenantMode === 'GUEST_SANDBOX');
         return true;
       }
       return false;
@@ -1475,8 +1477,9 @@ export default function MonitorTerminal() {
       .catch(() => {});
     fetch('/api/paper', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((res: { summary?: PaperAccountSummary } | null) => {
+      .then((res: { summary?: PaperAccountSummary; tenantMode?: string } | null) => {
         if (!cancelled && res?.summary) setPaperSummary(res.summary);
+        if (!cancelled && res) setGuestSandbox(res.tenantMode === 'GUEST_SANDBOX');
       })
       .catch(() => {});
     fetch('/api/paper/global', { cache: 'no-store' })
@@ -1697,18 +1700,23 @@ export default function MonitorTerminal() {
     };
   }, [runGlobalAutopilotCycle, autoIntervalSec]);
 
-  // Keep global summaries & server daemon heartbeat updated even when browser autopilot pauses
+  // Keep global quotes/positions fresh in real time (8s when visible) & daemon status every 30s
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       void refreshServerDaemonStatus();
     });
-    const timer = setInterval(() => {
-      if (autoRefresh) void fetchGlobalPaper(false);
+    const quoteTimer = setInterval(() => {
+      if (autoRefresh && document.visibilityState === 'visible') {
+        void fetchGlobalPaper(false);
+      }
+    }, 8_000);
+    const daemonTimer = setInterval(() => {
       void refreshServerDaemonStatus();
-    }, 45_000);
+    }, 30_000);
     return () => {
       cancelAnimationFrame(raf);
-      clearInterval(timer);
+      clearInterval(quoteTimer);
+      clearInterval(daemonTimer);
     };
   }, [autoRefresh, fetchGlobalPaper, refreshServerDaemonStatus]);
 
@@ -2921,6 +2929,7 @@ export default function MonitorTerminal() {
             setPaletteOpen(true);
           }}
           onOpenOpsModal={() => setOpsModalOpen(true)}
+          guestSandbox={guestSandbox}
         />
       </main>
 

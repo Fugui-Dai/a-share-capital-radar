@@ -1,3 +1,4 @@
+import { withTenantRoute } from '@/lib/tenant-route';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { normalizeToTsCode, tsCodeToSecid } from '@/lib/live-quotes';
 
@@ -176,7 +177,133 @@ async function fetchOkxRecentTicks(instId: string): Promise<TapeTradeItem[]> {
   }
 }
 
-export async function GET(req: NextRequest) {
+async function fetchTencentAShareOrderbook(
+  tsCode: string,
+  fallbackPrice: number,
+  ticks: OrderbookPayload['trades']
+): Promise<OrderbookPayload | null> {
+  const m = /^(\d{6})\.(SH|SZ|BJ)$/i.exec(tsCode);
+  if (!m) return null;
+  const txCode = `${m[2].toLowerCase()}${m[1]}`;
+  try {
+    const res = await fetch(`https://qt.gtimg.cn/q=${encodeURIComponent(txCode)}`, {
+      cache: 'no-store',
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const text = new TextDecoder('gbk').decode(await res.arrayBuffer());
+    const match = text.match(/="([^"]*)"/);
+    if (!match || !match[1]) return null;
+    const p = match[1].split('~');
+    if (p.length < 49) return null;
+
+    const pos = (i: number) => {
+      const v = Number(p[i]);
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    };
+    const optPos = (i: number): number | null => {
+      const v = Number(p[i]);
+      return Number.isFinite(v) && v > 0 ? v : null;
+    };
+    const optNum = (i: number): number | null => {
+      const v = Number(p[i]);
+      return Number.isFinite(v) ? v : null;
+    };
+
+    const lastPrice = pos(3) || fallbackPrice;
+    const prevClosePx = optPos(4);
+    const openPx = optPos(5);
+    const highPx = optPos(33);
+    const lowPx = optPos(34);
+    const limitUpPrice = optPos(47);
+    const limitDownPrice = optPos(48);
+    const turnoverRatePct = optNum(38);
+    const volumeRatio = optPos(49);
+    const floatMvYi = optPos(44) !== null ? Number(optPos(44)!.toFixed(1)) : null;
+    const totalMvYi = optPos(45) !== null ? Number(optPos(45)!.toFixed(1)) : null;
+
+    const rawAsks = [
+      { label: '卖5', price: pos(27), size: pos(28) },
+      { label: '卖4', price: pos(25), size: pos(26) },
+      { label: '卖3', price: pos(23), size: pos(24) },
+      { label: '卖2', price: pos(21), size: pos(22) },
+      { label: '卖1', price: pos(19), size: pos(20) },
+    ].filter((x) => x.price > 0);
+    const rawBids = [
+      { label: '买1', price: pos(9), size: pos(10) },
+      { label: '买2', price: pos(11), size: pos(12) },
+      { label: '买3', price: pos(13), size: pos(14) },
+      { label: '买4', price: pos(15), size: pos(16) },
+      { label: '买5', price: pos(17), size: pos(18) },
+    ].filter((x) => x.price > 0);
+
+    if (rawAsks.length === 0 && rawBids.length === 0) return null;
+
+    const totalAsk = rawAsks.reduce((s, x) => s + x.size, 0);
+    const totalBid = rawBids.reduce((s, x) => s + x.size, 0);
+    const committeeRatioPct =
+      totalAsk + totalBid > 0
+        ? Number((((totalBid - totalAsk) / (totalBid + totalAsk)) * 100).toFixed(2))
+        : null;
+
+    let limitStatus: OrderbookQuoteSnapshot['limitStatus'] = 'NORMAL';
+    if (limitUpPrice && lastPrice >= limitUpPrice - 0.001) {
+      limitStatus =
+        highPx && lowPx && Math.abs(highPx - lowPx) < 0.002 ? 'ONE_WORD_UP' : 'LIMIT_UP';
+    } else if (limitDownPrice && lastPrice <= limitDownPrice + 0.001) {
+      limitStatus =
+        highPx && lowPx && Math.abs(highPx - lowPx) < 0.002 ? 'ONE_WORD_DOWN' : 'LIMIT_DOWN';
+    }
+
+    const maxVol = Math.max(1, ...rawAsks.map((x) => x.size), ...rawBids.map((x) => x.size));
+    const bidRatioPct =
+      totalAsk + totalBid > 0 ? Math.round((totalBid / (totalAsk + totalBid)) * 100) : 50;
+    const bestAsk = rawAsks[rawAsks.length - 1]?.price ?? 0;
+    const bestBid = rawBids[0]?.price ?? 0;
+    const spreadBps =
+      bestAsk > 0 && bestBid > 0
+        ? Number((((bestAsk - bestBid) / bestBid) * 10_000).toFixed(1))
+        : null;
+
+    return {
+      ok: true,
+      mode: 'LIVE_BOOK',
+      symbol: tsCode,
+      lastPrice,
+      spreadBps,
+      bidRatioPct,
+      asks: rawAsks.map((x) => ({
+        ...x,
+        depthPct: Math.max(8, Math.round((x.size / maxVol) * 100)),
+      })),
+      bids: rawBids.map((x) => ({
+        ...x,
+        depthPct: Math.max(8, Math.round((x.size / maxVol) * 100)),
+      })),
+      trades: ticks,
+      quoteSnapshot: {
+        open: openPx,
+        high: highPx,
+        low: lowPx,
+        prevClose: prevClosePx,
+        limitUpPrice,
+        limitDownPrice,
+        turnoverRatePct,
+        volumeRatio,
+        committeeRatioPct,
+        totalMvYi,
+        floatMvYi,
+        limitStatus,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function handleGET(req: NextRequest) {
   await connection();
   const market = (req.nextUrl.searchParams.get('market') ?? 'A').toUpperCase();
   const symbolRaw = (req.nextUrl.searchParams.get('symbol') ?? '').trim();
@@ -317,6 +444,10 @@ export async function GET(req: NextRequest) {
             }
           }
         }
+        const txPayload = await fetchTencentAShareOrderbook(tsCode, fallbackPrice, ticks);
+        if (txPayload) {
+          return NextResponse.json(txPayload);
+        }
         if (fallbackPrice > 0) {
           return NextResponse.json(buildTechnicalLadder(tsCode, fallbackPrice, atrPct, ticks));
         }
@@ -422,3 +553,5 @@ export async function GET(req: NextRequest) {
     updatedAt: new Date().toISOString(),
   });
 }
+
+export const GET = withTenantRoute(handleGET);
