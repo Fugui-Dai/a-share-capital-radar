@@ -867,7 +867,7 @@ export default function OmsBlotterWorkspace({
                   成本磨损 ¥{Math.round(roundTripSummary.totalFeeRmb + roundTripSummary.totalSlippageCostRmb).toLocaleString('zh-CN')}
                 </span>
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
                 {(() => {
                   const maxCnt = Math.max(1, ...roundTripSummary.rBuckets.map((b) => b.count));
                   return roundTripSummary.rBuckets.map((b) => (

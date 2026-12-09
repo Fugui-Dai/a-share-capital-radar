@@ -948,6 +948,30 @@ html[data-theme="bloomberg"] .v6-scan-beam {
   animation: v6DataReveal 180ms var(--ease-desk) both;
 }
 
+/* ============================================================================
+ * H5 Mobile & Safe-Area Touch Ergonomics (Thumb-Zone + Zero Auto-Zoom)
+ * ============================================================================ */
+.h5-safe-bottom {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+.h5-safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.h5-scroll-x {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-drawer-in,
   .vfx-modal-backdrop,

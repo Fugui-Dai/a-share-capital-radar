@@ -706,6 +706,7 @@ export default function QuantTradingWorkspace({
 
   // Order Ticket State
   const [focusChart, setFocusChart] = useState<boolean>(false);
+  const [mobilePane, setMobilePane] = useState<'chart' | 'ticket' | 'watch' | 'book'>('chart');
   const [orderType, setOrderType] = useState<OmsOrderType>('MARKET');
   const [aSide, setASide] = useState<'BUY' | 'SELL'>('BUY');
   const [aMarginMode, setAMarginMode] = useState<AShareMarginMode>('CASH');
@@ -1792,6 +1793,58 @@ export default function QuantTradingWorkspace({
         formatPrice={(px) => fmtSmartPx(px, activeTicker?.decimals ?? 2)}
       />
 
+      {/* H5 Mobile Trading Sub-View Switcher (< xl) */}
+      <div className="v5-hud-panel space-y-2 rounded-xl p-2.5 xl:hidden">
+        {tickerForStage && (
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <strong className="truncate text-sm font-black text-white">
+                {tickerForStage.name}
+              </strong>
+              <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                {tickerForStage.symbol}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-baseline gap-1.5 font-mono">
+              <span className="text-sm font-black text-white">
+                {fmtSmartPx(tickerForStage.price, tickerForStage.decimals)}
+              </span>
+              <span
+                className={`text-xs font-bold ${
+                  tickerForStage.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
+                }`}
+              >
+                {tickerForStage.changePct >= 0 ? '+' : ''}
+                {tickerForStage.changePct.toFixed(2)}%
+              </span>
+            </div>
+          </div>
+        )}
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-[#070b14] p-1 text-xs">
+          {(
+            [
+              { id: 'chart', label: 'K线决策' },
+              { id: 'ticket', label: '委托下单' },
+              { id: 'watch', label: `选股(${filteredScannerRows.length})` },
+              { id: 'book', label: '盘口逐笔' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobilePane(tab.id)}
+              className={`h-9 cursor-pointer whitespace-nowrap rounded-lg px-1 font-bold transition ${
+                mobilePane === tab.id
+                  ? 'bg-sky-500/28 text-white ring-1 ring-sky-400/50'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Main 4-Column Execution Workbench (Scanner | Chart/F10 | Standalone L2 Orderbook | Order Ticket) */}
       <div
         className={`grid grid-cols-1 items-stretch gap-3 ${
@@ -1801,7 +1854,11 @@ export default function QuantTradingWorkspace({
         }`}
       >
         {!focusChart && (
-          <div className="v5-hud-panel h-[620px] min-w-0 overflow-hidden rounded-xl p-3.5 xl:h-[760px]">
+          <div
+            className={`v5-hud-panel min-w-0 overflow-hidden rounded-xl p-3.5 ${
+              mobilePane === 'watch' ? 'block h-[66dvh] min-h-[420px]' : 'hidden'
+            } xl:block xl:h-[760px]`}
+          >
             <HoloWatchlistRail
               rows={filteredScannerRows}
               totalUniverseCount={quantPool?.stats?.rawUniverseCount ?? null}
@@ -1818,7 +1875,10 @@ export default function QuantTradingWorkspace({
               onExpandAll={() => setScannerVisibleLimit(filteredScannerRows.length)}
               loading={isA ? !quantPool : !globalFeeds}
               fullSearchLoading={fullSearchLoading}
-              onSelectSymbol={selectTickerClean}
+              onSelectSymbol={(sym) => {
+                selectTickerClean(sym);
+                setMobilePane('chart');
+              }}
               onTogglePin={togglePinSymbol}
               formatPrice={fmtSmartPx}
               docked
@@ -1826,7 +1886,11 @@ export default function QuantTradingWorkspace({
           </div>
         )}
 
-        <div className="min-w-0 overflow-hidden xl:h-[760px]">
+        <div
+          className={`min-w-0 overflow-hidden ${
+            mobilePane === 'chart' ? 'block min-h-[480px]' : 'hidden'
+          } xl:block xl:h-[760px]`}
+        >
           <HoloAnalysisStage
             ticker={tickerForStage}
             onStepTicker={handleStepTicker}
@@ -1850,6 +1914,7 @@ export default function QuantTradingWorkspace({
             onPickPriceFromChart={(px) => {
               setOrderType('LIMIT');
               setLimitPriceInput(String(px));
+              setMobilePane('ticket');
               pushToast(true, `已从主图点选价位 ${fmtSmartPx(px, activeTicker?.decimals ?? 2)} 填入限价`);
             }}
             onOpenAlertForTicker={(t) =>
@@ -1876,6 +1941,7 @@ export default function QuantTradingWorkspace({
               setSlPriceInput(String(sl));
               setTpPriceInput(String(tp));
               if (orderType === 'MARKET') setOrderType('BRACKET');
+              setMobilePane('ticket');
               pushToast(true, '已将建议止损止盈价填入右侧下单台');
             }}
             onOpenDeepResearch={() => {
@@ -1891,7 +1957,11 @@ export default function QuantTradingWorkspace({
         </div>
 
         {/* Dedicated Column 3: Standalone Full-Height L2 Orderbook & Large-Order Tape */}
-        <div className="h-[480px] min-w-0 overflow-hidden xl:h-[760px]">
+        <div
+          className={`min-w-0 overflow-hidden ${
+            mobilePane === 'book' ? 'block h-[62dvh] min-h-[420px]' : 'hidden'
+          } xl:block xl:h-[760px]`}
+        >
           <OrderbookLadderPanel
             market={activeMarketTab}
             symbol={tickerForStage?.symbol ?? ''}
@@ -1923,6 +1993,7 @@ export default function QuantTradingWorkspace({
               } else {
                 setGSide(sideHint === 'SELL' ? 'SHORT' : 'LONG');
               }
+              setMobilePane('ticket');
               pushToast(true, `已填入限价 ${fmtSmartPx(px, tickerForStage?.decimals ?? 2)}`);
             }}
             onQuickSwingT={(mode, px) => {
@@ -1935,6 +2006,7 @@ export default function QuantTradingWorkspace({
               } else {
                 setGSide(mode === 'HIGH_SELL' ? 'SHORT' : 'LONG');
               }
+              setMobilePane('ticket');
               pushToast(
                 true,
                 mode === 'HIGH_SELL'
@@ -1946,7 +2018,11 @@ export default function QuantTradingWorkspace({
         </div>
 
         {/* Dedicated Column 4: Clean Order Ticket */}
-        <div className="min-w-0 overflow-hidden xl:h-[760px]">
+        <div
+          className={`min-w-0 overflow-hidden ${
+            mobilePane === 'ticket' ? 'block min-h-[480px]' : 'hidden'
+          } xl:block xl:h-[760px]`}
+        >
           <HoloOrderTicket
             activeMarketTab={activeMarketTab}
             isA={isA}
@@ -2019,6 +2095,7 @@ export default function QuantTradingWorkspace({
           selectTickerClean(sym);
           if (isA) setASide('BUY');
           else setGSide(sideHint);
+          setMobilePane('ticket');
           pushToast(true, `AI 副驾驶已聚焦 ${sym}，请在下单台核对参数`);
         }}
       />
@@ -2047,6 +2124,7 @@ export default function QuantTradingWorkspace({
             setGSide(sideHint === 'SHORT' ? 'SHORT' : 'LONG');
           }
           setOrderType('MARKET');
+          setMobilePane('ticket');
           pushToast(true, `已选定 ${sym} 准备加仓委托，可在右上方下单台微调仓位`);
         }}
         onToggleOwner={handleTogglePositionOwner}
@@ -2121,7 +2199,7 @@ export default function QuantTradingWorkspace({
               aria-modal="true"
               aria-label="账户资金与本金管理"
               onClick={(e) => e.stopPropagation()}
-              className="vfx-modal-enter w-full max-w-md space-y-3 rounded-2xl border border-white/[0.12] bg-[#0d121c] p-5 text-xs shadow-2xl"
+              className="vfx-modal-enter max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0d121c] p-4 text-xs shadow-2xl sm:p-5"
             >
               <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
                 <span className="text-sm font-bold text-white">
@@ -2490,7 +2568,7 @@ export default function QuantTradingWorkspace({
       {toast && (
         <div
           key={toast.id}
-          className={`vfx-toast-enter fixed bottom-5 right-5 z-[95] flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-2xl backdrop-blur-md ${
+          className={`vfx-toast-enter fixed bottom-20 left-3 right-3 z-[95] flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-2xl backdrop-blur-md sm:left-auto sm:right-5 lg:bottom-5 ${
             toast.ok
               ? 'border-sky-400/45 bg-[#0b1320]/95 text-sky-100'
               : 'border-red-400/45 bg-[#1a0d12]/95 text-red-100'

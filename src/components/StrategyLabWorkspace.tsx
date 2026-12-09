@@ -1817,7 +1817,7 @@ export default function StrategyLabWorkspace({
                 return (
                   <div
                     key={fr.key}
-                    className="grid grid-cols-[120px_1fr_92px] items-center gap-2 text-xs"
+                    className="grid grid-cols-[96px_1fr_76px] items-center gap-2 text-xs sm:grid-cols-[120px_1fr_92px]"
                   >
                     <span className="truncate text-slate-200" title={`${fr.label} (${fr.sampleCount}标的)`}>
                       {fr.label}
@@ -2199,7 +2199,7 @@ export default function StrategyLabWorkspace({
                         const pct = Math.min(50, Math.round((Math.abs(fw) / maxAbsW) * 50));
                         const pos = fw >= 0;
                         return (
-                          <div key={fk} className="grid grid-cols-[100px_1fr_48px] items-center gap-2 text-[11px]">
+                          <div key={fk} className="grid grid-cols-[84px_1fr_44px] items-center gap-2 text-[11px] sm:grid-cols-[100px_1fr_48px]">
                             <span className="truncate font-mono text-slate-300">{fk}</span>
                             <div className="relative h-2 overflow-hidden rounded bg-slate-800/80">
                               <div className="absolute left-1/2 top-0 h-full w-px bg-slate-600" />

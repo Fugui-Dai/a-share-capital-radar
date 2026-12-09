@@ -112,7 +112,7 @@ export default function TerminalStatusFooter({
 
   return (
     <>
-      <footer className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#080b12]/95 px-3 py-1.5 text-[11px] text-slate-300 shadow-lg backdrop-blur-md tabular-nums">
+      <footer className="sticky bottom-0 z-20 hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#080b12]/95 px-3 py-1.5 text-[11px] text-slate-300 shadow-lg backdrop-blur-md tabular-nums lg:flex">
         {/* Left: Live Multi-Market Clocks & Session Dots */}
         <div className="flex flex-wrap items-center gap-2.5 font-mono">
           <span className="font-bold text-slate-200">BJT {clockSnap.bjTime}</span>

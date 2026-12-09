@@ -2029,98 +2029,26 @@ export default function MonitorTerminal() {
 
       {/* RIGHT WORKSTATION VIEWPORT */}
       <div className="flex min-w-0 flex-1 flex-col">
-      {/* Slim Top Command Header + Responsive Mobile Tabs */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050810]/94 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-5 lg:flex-nowrap">
-          <div className="flex shrink-0 items-center gap-2.5">
+      {/* Slim Top Command Header (Desktop + Compact H5 Top Bar) */}
+      <header className="h5-safe-top sticky top-0 z-30 border-b border-white/[0.08] bg-[#050810]/94 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 lg:flex-nowrap lg:gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/40 bg-gradient-to-br from-sky-500/20 to-indigo-500/10 text-sky-300 lg:hidden">
               <Radar className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="leading-tight">
-              <div className="flex items-center gap-2 whitespace-nowrap">
-                <span className="font-mono text-sm font-black tracking-tight text-white">
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="font-mono text-xs font-black tracking-tight text-white sm:text-sm">
                   QUANTUM RADAR
                 </span>
-                <span className="rounded bg-sky-500/18 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-300 ring-1 ring-sky-400/35">
+                <span className="rounded bg-sky-500/18 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300 ring-1 ring-sky-400/35 sm:text-[11px]">
                   v6.0
                 </span>
               </div>
-              <div className="whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.1em] text-slate-400">
+              <div className="hidden whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.1em] text-slate-400 sm:block">
                 量化交易雷达 · INSTITUTIONAL WORKSTATION
               </div>
             </div>
-          </div>
-
-          {/* Responsive Tabs for < lg screens (hidden when Left Tactical Rail is active on lg+) */}
-          <div
-            role="tablist"
-            aria-label="主工作区切换"
-            className="bd-inset inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.1] p-1 tabular-nums lg:hidden"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'trade'}
-              onClick={() => switchWorkspaceTab('trade')}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
-                workspaceTab === 'trade'
-                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
-                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              <Bot className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-              <span>交易台</span>
-              {totalPaperTickets > 0 && (
-                <span className="rounded bg-amber-500/25 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-200">
-                  {totalPaperTickets}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'radar'}
-              onClick={() => switchWorkspaceTab('radar')}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
-                workspaceTab === 'radar'
-                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
-                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-              <span>资金雷达</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'strategy'}
-              onClick={() => switchWorkspaceTab('strategy')}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
-                workspaceTab === 'strategy'
-                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
-                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-              <span>策略风控</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'blotter'}
-              onClick={() => switchWorkspaceTab('blotter')}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
-                workspaceTab === 'blotter'
-                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
-                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              <span>账单复盘</span>
-            </button>
           </div>
 
           {/* Search + Command Palette Pill */}
@@ -2292,7 +2220,7 @@ export default function MonitorTerminal() {
         />
       </header>
 
-      <main className="desk-density-target relative mx-auto w-full max-w-[1920px] flex-1 space-y-2.5 px-3 pt-2 pb-4 sm:space-y-2.5 sm:px-4 sm:pt-2.5 sm:pb-4">
+      <main className="desk-density-target relative mx-auto w-full max-w-[1920px] flex-1 space-y-2.5 px-2.5 pt-2 pb-24 sm:space-y-2.5 sm:px-4 sm:pt-2.5 lg:pb-4">
         {workspaceTab === 'radar' ? (
           <>
             {/* Persistent Compact Top: 6 Benchmarks + All-A Breadth + Global Ticker Bar */}
@@ -2449,7 +2377,7 @@ export default function MonitorTerminal() {
                 {/* HERO STAGE: Polar 48-Sector Capital Radar (8 cols) + Smart-Money Boards (4 cols) */}
                 <section id="sec-radar" className="scroll-mt-16">
                   <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
-                    <div className="min-h-[680px] min-w-0 overflow-hidden xl:col-span-8 xl:h-[740px]">
+                    <div className="h-[440px] min-w-0 overflow-hidden sm:h-[580px] xl:col-span-8 xl:h-[740px]">
                       <SectorParticleFlowCard
                         marketFlow={marketFlow}
                         isLiveSession={inTradingSession && autoRefresh}
@@ -2470,7 +2398,7 @@ export default function MonitorTerminal() {
 
                     <div
                       id="sec-boards"
-                      className="v5-hud-panel flex h-[560px] min-w-0 flex-col overflow-hidden rounded-xl p-3.5 xl:col-span-4 xl:h-[740px]"
+                      className="v5-hud-panel flex h-[480px] min-w-0 flex-col overflow-hidden rounded-xl p-3.5 xl:col-span-4 xl:h-[740px]"
                     >
                       <div className="bd-inset grid shrink-0 grid-cols-3 gap-1 rounded-xl border p-1 text-xs">
                         <button
@@ -2552,7 +2480,7 @@ export default function MonitorTerminal() {
                 {/* STAGE 2: Trajectory (6 cols) + Market Diagnosis (3 cols) + Intelligence Center (3 cols) */}
                 <section id="sec-decision" className="scroll-mt-16">
                   <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
-                    <div className="h-[460px] min-w-0 overflow-hidden xl:col-span-6 xl:h-[500px]">
+                    <div className="min-h-[380px] min-w-0 overflow-hidden xl:col-span-6 xl:h-[500px]">
                       <CapitalTrajectoryCard
                         data={trajectory}
                         longData={longTrajectory}
@@ -2564,7 +2492,7 @@ export default function MonitorTerminal() {
                     </div>
                     <div
                       id="sec-diagnosis"
-                      className="h-[460px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[500px]"
+                      className="min-h-[380px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[500px]"
                     >
                       <MarketDiagnosisCard
                         etfItems={effectiveEtfItems}
@@ -2577,7 +2505,7 @@ export default function MonitorTerminal() {
                         unusualAlerts={marketNews?.unusualAlerts}
                       />
                     </div>
-                    <div className="h-[440px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[500px]">
+                    <div className="min-h-[380px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[500px]">
                       <IntelligenceRadarDeck
                         ipoData={ipoData}
                         marketNews={marketNews}
@@ -2729,7 +2657,7 @@ export default function MonitorTerminal() {
                     <div className="mt-2.5 grid grid-cols-1 items-stretch gap-2.5 xl:h-[430px] xl:grid-cols-[345px_350px_minmax(0,1fr)] 2xl:grid-cols-[365px_370px_minmax(0,1fr)]">
                       {holdings ? (
                         <>
-                          <div className="min-h-0 h-[340px] xl:h-full">
+                          <div className="min-h-0 h-[300px] xl:h-full">
                             <IndustryDivergingHistogram
                               items={holdings.industryFlow ?? []}
                               reportPeriod={holdings.reportPeriod ?? '--'}
@@ -2741,7 +2669,7 @@ export default function MonitorTerminal() {
                               }}
                             />
                           </div>
-                          <div className="min-h-0 h-[340px] xl:h-full">
+                          <div className="min-h-0 h-[300px] xl:h-full">
                             <StructureDonutCard
                               holdings={holdings}
                               onSelectInstitution={(inst) => {
@@ -2752,10 +2680,10 @@ export default function MonitorTerminal() {
                         </>
                       ) : (
                         <>
-                          <div className="bd-inset flex h-[340px] items-center justify-center rounded-xl border border-white/[0.06] text-xs text-slate-400 xl:h-full">
+                          <div className="bd-inset flex h-[300px] items-center justify-center rounded-xl border border-white/[0.06] text-xs text-slate-400 xl:h-full">
                             <span className="animate-pulse">正在渲染行业增减持对称柱图...</span>
                           </div>
-                          <div className="bd-inset flex h-[340px] items-center justify-center rounded-xl border border-white/[0.06] text-xs text-slate-400 xl:h-full">
+                          <div className="bd-inset flex h-[300px] items-center justify-center rounded-xl border border-white/[0.06] text-xs text-slate-400 xl:h-full">
                             <span className="animate-pulse">正在渲染机构持股结构与水位曲线...</span>
                           </div>
                         </>
@@ -2763,7 +2691,7 @@ export default function MonitorTerminal() {
 
                       <div
                         id="holdings-detail-anchor"
-                        className="holo-glass flex h-[430px] min-h-0 min-w-0 scroll-mt-16 flex-col rounded-2xl p-2.5 xl:h-full"
+                        className="holo-glass flex h-[400px] min-h-0 min-w-0 scroll-mt-16 flex-col rounded-2xl p-2.5 xl:h-full"
                       >
                         <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -3315,7 +3243,7 @@ export default function MonitorTerminal() {
           key={cacheNotice.id}
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 left-1/2 z-50 flex max-w-xl -translate-x-1/2 items-center gap-2.5 rounded-xl border px-4 py-2 text-xs font-medium shadow-2xl backdrop-blur-md ${
+          className={`fixed bottom-20 left-1/2 z-50 flex w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 items-center gap-2.5 rounded-xl border px-4 py-2 text-xs font-medium shadow-2xl backdrop-blur-md lg:bottom-5 ${
             cacheNotice.tone === 'ok'
               ? 'border-emerald-400/45 bg-[#0d1915]/95 text-emerald-100'
               : 'border-rose-400/45 bg-[#1b0e12]/95 text-rose-100'
@@ -3334,7 +3262,7 @@ export default function MonitorTerminal() {
       )}
 
       {holdings && holdings.records.length === 0 && (
-        <div className="fixed bottom-4 left-4 z-40 flex max-w-md items-center gap-3 rounded-xl border border-amber-500/45 bg-[#19150d]/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-20 left-3 right-3 z-40 flex max-w-md items-center gap-3 rounded-xl border border-amber-500/45 bg-[#19150d]/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md sm:right-auto lg:bottom-4 lg:left-4">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="font-semibold text-amber-200">
               首次运行提示：本地尚未拉取季报库
@@ -3361,11 +3289,89 @@ export default function MonitorTerminal() {
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="回到顶部"
           title="回到顶部"
-          className="bd-glass fixed right-4 bottom-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-indigo-400/35 text-slate-200 shadow-lg transition hover:border-indigo-300/65 hover:text-white"
+          className="bd-glass fixed right-3 bottom-20 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-indigo-400/35 text-slate-200 shadow-lg transition hover:border-indigo-300/65 hover:text-white lg:bottom-4 lg:right-4 lg:h-9 lg:w-9"
         >
           <ArrowUp className="h-4 w-4" />
         </button>
       )}
+
+      {/* H5 Mobile Thumb-Zone Fixed Bottom Tab Bar (< lg) */}
+      <nav
+        aria-label="H5 移动端底部导航"
+        className="h5-safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/[0.1] bg-[#060912]/96 px-1 pt-1 backdrop-blur-xl lg:hidden"
+      >
+        {(
+          [
+            {
+              id: 'trade',
+              label: '交易台',
+              icon: Bot,
+              active: workspaceTab === 'trade',
+              badge: totalPaperTickets > 0 ? totalPaperTickets : null,
+              onClick: () => switchWorkspaceTab('trade'),
+            },
+            {
+              id: 'radar',
+              label: '资金雷达',
+              icon: Activity,
+              active: workspaceTab === 'radar',
+              badge: null,
+              onClick: () => switchWorkspaceTab('radar'),
+            },
+            {
+              id: 'strategy',
+              label: '策略风控',
+              icon: Layers,
+              active: workspaceTab === 'strategy',
+              badge: null,
+              onClick: () => switchWorkspaceTab('strategy'),
+            },
+            {
+              id: 'blotter',
+              label: '账单复盘',
+              icon: FileSpreadsheet,
+              active: workspaceTab === 'blotter',
+              badge: null,
+              onClick: () => switchWorkspaceTab('blotter'),
+            },
+            {
+              id: 'brief',
+              label: '作战复盘',
+              icon: BookOpen,
+              active: briefOpen,
+              badge: null,
+              onClick: () => setBriefOpen(true),
+            },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={tab.onClick}
+              className={`relative flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-bold transition active:scale-95 ${
+                tab.active
+                  ? 'text-sky-300'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <div className="relative">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {tab.badge !== null && (
+                  <span className="absolute -right-2.5 -top-1 rounded-full bg-amber-500 px-1 py-0.2 font-mono text-[9px] font-black leading-tight text-slate-950">
+                    {tab.badge}
+                  </span>
+                )}
+              </div>
+              <span className="whitespace-nowrap leading-none">{tab.label}</span>
+              {tab.active && (
+                <span className="mt-0.5 h-0.5 w-5 rounded-full bg-sky-400" />
+              )}
+            </button>
+          );
+        })}
+      </nav>
       </div>
     </div>
   );

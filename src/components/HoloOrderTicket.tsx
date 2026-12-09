@@ -284,7 +284,7 @@ export default function HoloOrderTicket({
   return (
     <div
       key={`holo-ticket-${orderFlashSeq}`}
-      className={`v5-hud-panel flex min-h-[680px] flex-col justify-between overflow-y-auto rounded-xl p-3.5 xl:h-full xl:min-h-0 ${
+      className={`v5-hud-panel flex min-h-[460px] flex-col justify-between overflow-y-auto rounded-xl p-3 sm:p-3.5 xl:h-full xl:min-h-0 ${
         orderFlashSeq > 0 ? 'vfx-order-flash' : ''
       }`}
     >

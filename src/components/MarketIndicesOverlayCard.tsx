@@ -661,7 +661,7 @@ export function GlobalCrossMarketPanel({
             ))}
           </div>
         </div>
-        <div className="grid h-[126px] shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
+        <div className="grid min-h-[126px] shrink-0 grid-cols-2 gap-2 xl:h-[126px] xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}

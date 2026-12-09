@@ -145,14 +145,14 @@ function WallStreetBriefModalContent({
 
   return (
     <div
-      className="vfx-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
+      className="vfx-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-5"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="华尔街聪明钱推演简报"
-        className="bd-hero-frame vfx-modal-enter flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border text-slate-100"
+        className="bd-hero-frame vfx-modal-enter h5-safe-bottom flex h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border text-slate-100 sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

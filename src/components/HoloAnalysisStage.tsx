@@ -413,7 +413,7 @@ export default function HoloAnalysisStage({
   const limitStatus = quoteSnapshot?.limitStatus ?? 'NORMAL';
 
   return (
-    <div className="v5-hud-panel relative flex min-h-[680px] flex-col overflow-hidden rounded-xl p-3.5 xl:h-full xl:min-h-0">
+    <div className="v5-hud-panel relative flex min-h-[460px] flex-col overflow-hidden rounded-xl p-3 sm:p-3.5 xl:h-full xl:min-h-0">
       {/* Header Bar (Fixed 2-row structure: Row 1 Quote Identity, Row 2 View & Action Toolbar — zero squeeze/overlap) */}
       <div className="mb-1.5 flex shrink-0 flex-col gap-1.5 border-b border-white/[0.08] pb-2">
         {/* Row 1: Ticker Stepper + Name + Code + Badges + Live Price */}
@@ -730,7 +730,7 @@ export default function HoloAnalysisStage({
               </div>
             </div>
           )}
-          <div className={`min-h-[450px] flex-1 overflow-hidden ${splitView ? 'grid grid-cols-1 gap-2 lg:grid-cols-2' : ''}`}>
+          <div className={`min-h-[300px] flex-1 overflow-hidden sm:min-h-[420px] ${splitView ? 'grid grid-cols-1 gap-2 lg:grid-cols-2' : ''}`}>
             <div className="min-h-0 h-full overflow-hidden">
               <QuantChartCanvas
                 symbol={ticker ? `${ticker.name} (${ticker.symbol})` : '--'}

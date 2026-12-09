@@ -44,17 +44,17 @@ export default function TacticsGuideModal({ open, onClose }: TacticsGuideModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[86vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0a0e17] shadow-2xl"
+        className="h5-safe-bottom flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-white/[0.12] bg-[#0a0e17] shadow-2xl sm:max-h-[86vh] sm:rounded-2xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
-          <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2">
             <BookOpen className="h-4 w-4 shrink-0 text-amber-300" />
-            <h2 className="whitespace-nowrap text-sm font-black text-white">
+            <h2 className="truncate text-sm font-black text-white">
               A 股主力 / 游资 / 量化 8 大经典套路速查图鉴
             </h2>
             <span className="hidden whitespace-nowrap rounded bg-white/[0.06] px-2 py-0.5 text-[11px] text-slate-300 sm:inline">
@@ -71,7 +71,7 @@ export default function TacticsGuideModal({ open, onClose }: TacticsGuideModalPr
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 md:grid-cols-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3.5 sm:p-5 md:grid-cols-2">
           {TACTICS_ENCYCLOPEDIA.map((item, idx) => (
             <div
               key={item.id}
