@@ -1,8 +1,9 @@
-export type AllMarketTabId = 'A' | 'US' | 'JP' | 'KR' | 'TW' | 'FUT' | 'CRYPTO';
+export type AllMarketTabId = 'A' | 'HK' | 'US' | 'JP' | 'KR' | 'TW' | 'FUT' | 'CRYPTO';
 export type GlobalMarketId = Exclude<AllMarketTabId, 'A'>;
 
 export const ALL_MARKET_TABS: AllMarketTabId[] = [
   'A',
+  'HK',
   'US',
   'JP',
   'KR',
@@ -12,6 +13,7 @@ export const ALL_MARKET_TABS: AllMarketTabId[] = [
 ];
 
 export const GLOBAL_MARKET_IDS: GlobalMarketId[] = [
+  'HK',
   'US',
   'JP',
   'KR',
@@ -20,7 +22,7 @@ export const GLOBAL_MARKET_IDS: GlobalMarketId[] = [
   'CRYPTO',
 ];
 
-export type InstrumentCurrency = 'USD' | 'JPY' | 'KRW' | 'TWD' | 'USDT';
+export type InstrumentCurrency = 'USD' | 'HKD' | 'JPY' | 'KRW' | 'TWD' | 'USDT';
 
 export interface GlobalInstrumentSpec {
   symbol: string;
@@ -33,7 +35,10 @@ export interface GlobalInstrumentSpec {
   sinaQuoteKey?: string;
   twseExCh?: string;
   decimals: number;
+  tickSize?: number;
+  lotSize?: number;
   maintenanceMarginRate: number;
+  maxLeverage?: number;
   defaultStopPct: number;
   defaultTrailingPct: number;
 }
@@ -52,6 +57,18 @@ export interface GlobalMarketMeta {
 }
 
 export const GLOBAL_MARKET_META: Record<GlobalMarketId, GlobalMarketMeta> = {
+  HK: {
+    id: 'HK',
+    label: '港股全市场旗舰',
+    shortLabel: '港股',
+    badgeText: 'HK',
+    benchmarkLabel: '腾讯/阿里/美团/小米/中芯 + 恒指/恒科ETF',
+    currencyLabel: 'HKD 计价 · 折算 CNY',
+    maxLeverage: 5,
+    allowShort: true,
+    settlementNote: 'T+0 无限多空 · 港股通科技/红利/ETF全覆盖 · 最高 5x 融资杠杆',
+    feeRate: 0.0008,
+  },
   US: {
     id: 'US',
     label: '美股全市场龙头',
@@ -107,9 +124,9 @@ export const GLOBAL_MARKET_META: Record<GlobalMarketId, GlobalMarketMeta> = {
     badgeText: 'FUT',
     benchmarkLabel: 'A50 / 纳指标普道指罗素 / 金银铜油气',
     currencyLabel: 'USD 保证金 · 折算 CNY',
-    maxLeverage: 8,
+    maxLeverage: 20,
     allowShort: true,
-    settlementNote: 'T+0 严选保证金多空 · 动态池覆盖CME/NYMEX/COMEX全品种 · 最高 7x 机构风控上限',
+    settlementNote: 'T+0 保证金多空 · 覆盖CME/NYMEX/COMEX全品种 · 按交易所保证金率最高 20x',
     feeRate: 0.0003,
   },
   CRYPTO: {
@@ -119,14 +136,46 @@ export const GLOBAL_MARKET_META: Record<GlobalMarketId, GlobalMarketMeta> = {
     badgeText: '24/7',
     benchmarkLabel: 'BTC/ETH/SOL 等旗舰锚定 + 全OKX USDT永续动态扫雷池',
     currencyLabel: 'USDT 保证金 · 折算 CNY',
-    maxLeverage: 10,
+    maxLeverage: 100,
     allowShort: true,
-    settlementNote: '24×7 严选多空 · 旗舰高确信最高8x / 动态热点≤4x · 紧凑止损与移动锁利',
+    settlementNote: '24×7 多空永续 · 实时同步 OKX 各合约交易所杠杆上限（最高 100x）· 紧凑止损防强平',
     feeRate: 0.0005,
   },
 };
 
 export const GLOBAL_INSTRUMENTS: GlobalInstrumentSpec[] = [
+  // HK Core ETFs & Flagship Leaders
+  { symbol: '2800.HK', name: '盈富基金 (恒指ETF)', market: 'HK', category: '港股宽基ETF', currency: 'HKD', source: 'yahoo', sourceSymbol: '2800.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 4.8, defaultTrailingPct: 3.5 },
+  { symbol: '3033.HK', name: '南方恒生科技 ETF', market: 'HK', category: '恒生科技ETF', currency: 'HKD', source: 'yahoo', sourceSymbol: '3033.HK', decimals: 3, maintenanceMarginRate: 0.22, defaultStopPct: 6.0, defaultTrailingPct: 4.2 },
+  { symbol: '0700.HK', name: '腾讯控股', market: 'HK', category: '港股核心互联网', currency: 'HKD', source: 'yahoo', sourceSymbol: '0700.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
+  { symbol: '9988.HK', name: '阿里巴巴-W', market: 'HK', category: '电商云计算AI', currency: 'HKD', source: 'yahoo', sourceSymbol: '9988.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 6.2, defaultTrailingPct: 4.4 },
+  { symbol: '3690.HK', name: '美团-W', market: 'HK', category: '本地生活消费', currency: 'HKD', source: 'yahoo', sourceSymbol: '3690.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 6.8, defaultTrailingPct: 4.8 },
+  { symbol: '1810.HK', name: '小米集团-W', market: 'HK', category: '消费电子与智能电车', currency: 'HKD', source: 'yahoo', sourceSymbol: '1810.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 6.5, defaultTrailingPct: 4.5 },
+  { symbol: '0981.HK', name: '中芯国际 (港股)', market: 'HK', category: '国产晶圆代工', currency: 'HKD', source: 'yahoo', sourceSymbol: '0981.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.2, defaultTrailingPct: 5.0 },
+  { symbol: '9618.HK', name: '京东集团-SW', market: 'HK', category: '自营电商物流', currency: 'HKD', source: 'yahoo', sourceSymbol: '9618.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 6.2, defaultTrailingPct: 4.4 },
+  { symbol: '9999.HK', name: '网易-S', market: 'HK', category: '游戏研发龙头', currency: 'HKD', source: 'yahoo', sourceSymbol: '9999.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.8, defaultTrailingPct: 4.2 },
+  { symbol: '1211.HK', name: '比亚迪股份 (H)', market: 'HK', category: '新能源整车龙头', currency: 'HKD', source: 'yahoo', sourceSymbol: '1211.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 6.0, defaultTrailingPct: 4.2 },
+  { symbol: '0941.HK', name: '中国移动 (H)', market: 'HK', category: '中特估高股息', currency: 'HKD', source: 'yahoo', sourceSymbol: '0941.HK', decimals: 2, maintenanceMarginRate: 0.18, defaultStopPct: 4.2, defaultTrailingPct: 3.0 },
+  { symbol: '0005.HK', name: '汇丰控股', market: 'HK', category: '港股高息金融', currency: 'HKD', source: 'yahoo', sourceSymbol: '0005.HK', decimals: 2, maintenanceMarginRate: 0.18, defaultStopPct: 4.5, defaultTrailingPct: 3.2 },
+  { symbol: '0388.HK', name: '香港交易所', market: 'HK', category: '港股成交Beta', currency: 'HKD', source: 'yahoo', sourceSymbol: '0388.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
+  { symbol: '0939.HK', name: '建设银行 (H)', market: 'HK', category: '国有大行高股息', currency: 'HKD', source: 'yahoo', sourceSymbol: '0939.HK', decimals: 2, maintenanceMarginRate: 0.18, defaultStopPct: 4.2, defaultTrailingPct: 3.0 },
+  { symbol: '1398.HK', name: '工商银行 (H)', market: 'HK', category: '国有大行高股息', currency: 'HKD', source: 'yahoo', sourceSymbol: '1398.HK', decimals: 2, maintenanceMarginRate: 0.18, defaultStopPct: 4.2, defaultTrailingPct: 3.0 },
+  { symbol: '2318.HK', name: '中国平安 (H)', market: 'HK', category: '保险顺周期', currency: 'HKD', source: 'yahoo', sourceSymbol: '2318.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.8, defaultTrailingPct: 4.2 },
+  { symbol: '1299.HK', name: '友邦保险', market: 'HK', category: '亚太寿险蓝筹', currency: 'HKD', source: 'yahoo', sourceSymbol: '1299.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
+  { symbol: '0883.HK', name: '中国海洋石油', market: 'HK', category: '上游油气高分红', currency: 'HKD', source: 'yahoo', sourceSymbol: '0883.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
+  { symbol: '0857.HK', name: '中国石油股份', market: 'HK', category: '能源红利权重', currency: 'HKD', source: 'yahoo', sourceSymbol: '0857.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.2, defaultTrailingPct: 3.8 },
+  { symbol: '1088.HK', name: '中国神华 (H)', market: 'HK', category: '煤炭电力高息', currency: 'HKD', source: 'yahoo', sourceSymbol: '1088.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.2, defaultTrailingPct: 3.8 },
+  { symbol: '2899.HK', name: '紫金矿业 (H)', market: 'HK', category: '黄金铜矿资源', currency: 'HKD', source: 'yahoo', sourceSymbol: '2899.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 6.5, defaultTrailingPct: 4.5 },
+  { symbol: '2015.HK', name: '理想汽车-W', market: 'HK', category: '增程智能新势力', currency: 'HKD', source: 'yahoo', sourceSymbol: '2015.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.2, defaultTrailingPct: 5.0 },
+  { symbol: '9868.HK', name: '小鹏汽车-W', market: 'HK', category: '智驾纯电新势力', currency: 'HKD', source: 'yahoo', sourceSymbol: '9868.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.8, defaultTrailingPct: 5.4 },
+  { symbol: '9888.HK', name: '百度集团-SW', market: 'HK', category: '大模型与Robotaxi', currency: 'HKD', source: 'yahoo', sourceSymbol: '9888.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 6.5, defaultTrailingPct: 4.6 },
+  { symbol: '1024.HK', name: '快手-W', market: 'HK', category: '短视频与可灵AI', currency: 'HKD', source: 'yahoo', sourceSymbol: '1024.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.0, defaultTrailingPct: 4.8 },
+  { symbol: '9626.HK', name: '哔哩哔哩-W', market: 'HK', category: 'Z世代内容游戏', currency: 'HKD', source: 'yahoo', sourceSymbol: '9626.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.5, defaultTrailingPct: 5.2 },
+  { symbol: '2269.HK', name: '药明生物', market: 'HK', category: 'CXO生物医药', currency: 'HKD', source: 'yahoo', sourceSymbol: '2269.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.5, defaultTrailingPct: 5.2 },
+  { symbol: '6160.HK', name: '百济神州', market: 'HK', category: '全球创新药出海', currency: 'HKD', source: 'yahoo', sourceSymbol: '6160.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 6.8, defaultTrailingPct: 4.8 },
+  { symbol: '2020.HK', name: '安踏体育', market: 'HK', category: '体育运动消费', currency: 'HKD', source: 'yahoo', sourceSymbol: '2020.HK', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 5.8, defaultTrailingPct: 4.2 },
+  { symbol: '9992.HK', name: '泡泡玛特', market: 'HK', category: '潮玩出海新消费', currency: 'HKD', source: 'yahoo', sourceSymbol: '9992.HK', decimals: 2, maintenanceMarginRate: 0.22, defaultStopPct: 7.5, defaultTrailingPct: 5.2 },
+
   // US Core ETFs & Macro Proxies
   {
     symbol: 'SPY',
@@ -1303,6 +1352,8 @@ export const INSTRUMENT_MAP = new Map<string, GlobalInstrumentSpec>(
  * dual-dimension dynamic discoveries across all 6 global markets.
  */
 export const MINIMAL_ANCHOR_SYMBOLS = new Set<string>([
+  // HK (12): Hang Seng / Tech ETFs + Flagship Tech & High-Dividend Leaders
+  '2800.HK', '3033.HK', '0700.HK', '9988.HK', '3690.HK', '1810.HK', '0981.HK', '9618.HK', '9999.HK', '1211.HK', '0941.HK', '0005.HK',
   // US (14): Major Index ETFs, VIX/Bond/Gold proxies & mega-cap benchmarks
   'SPY', 'QQQ', 'IWM', 'DIA', 'TLT', 'GLD', 'NVDA', 'AAPL', 'MSFT', 'AMZN', 'META', 'GOOGL', 'TSLA', 'AMD',
   // JP (10): TOPIX/Nikkei ETFs + flagship exporters/semis
@@ -1320,6 +1371,162 @@ export const MINIMAL_ANCHOR_SYMBOLS = new Set<string>([
 export const GLOBAL_ANCHOR_INSTRUMENTS: GlobalInstrumentSpec[] = GLOBAL_INSTRUMENTS.filter((item) =>
   MINIMAL_ANCHOR_SYMBOLS.has(item.symbol)
 );
+
+const FUT_HIGH_VOL_10X = new Set(['SI=F', 'NG=F', 'PA=F', 'KC=F', 'CC=F', 'HE=F']);
+const FUT_COMMODITY_15X = new Set([
+  'GC=F',
+  'HG=F',
+  'PL=F',
+  'CL=F',
+  'BZ=F',
+  'RB=F',
+  'HO=F',
+  'ZC=F',
+  'ZS=F',
+  'ZW=F',
+  'SB=F',
+  'CT=F',
+  'LE=F',
+]);
+const CRYPTO_FLAGSHIP_100X = new Set(['BTC-USDT', 'ETH-USDT', 'SOL-USDT', 'XRP-USDT']);
+
+/**
+ * Resolves realistic exchange maximum leverage for an instrument when not overridden by live exchange metadata:
+ * - CRYPTO (OKX SWAP): 100x for tier-1 benchmarks, 50x fallback for other swaps (overridden by live OKX `lever`)
+ * - FUT (CME/NYMEX/COMEX/CBOT/ICE/SGX): 20x for index/FX/rates, 15x for metals/energy/ags, 10x for high-vol commodities
+ * - Equities (HK/US/JP/KR/TW): market broker margin ceiling (5x)
+ */
+export function resolveExchangeMaxLeverage(
+  spec: Pick<GlobalInstrumentSpec, 'symbol' | 'market' | 'maintenanceMarginRate' | 'maxLeverage'>
+): number {
+  const marketCap = GLOBAL_MARKET_META[spec.market].maxLeverage;
+  if (typeof spec.maxLeverage === 'number' && Number.isFinite(spec.maxLeverage) && spec.maxLeverage >= 1) {
+    return Math.min(marketCap, Math.floor(spec.maxLeverage));
+  }
+  if (spec.market === 'CRYPTO') {
+    return CRYPTO_FLAGSHIP_100X.has(spec.symbol.toUpperCase()) ? 100 : 50;
+  }
+  if (spec.market === 'FUT') {
+    const sym = spec.symbol.toUpperCase();
+    if (FUT_HIGH_VOL_10X.has(sym)) return 10;
+    if (FUT_COMMODITY_15X.has(sym)) return 15;
+    if (spec.maintenanceMarginRate >= 0.12) return 10;
+    if (spec.maintenanceMarginRate >= 0.09) return 15;
+    return 20;
+  }
+  return marketCap;
+}
+
+const FUT_TICK_OVERRIDES: Record<string, number> = {
+  'ES=F': 0.25,
+  'NQ=F': 0.25,
+  'YM=F': 1,
+  'RTY=F': 0.1,
+  CHA50: 1,
+  'GC=F': 0.1,
+  'SI=F': 0.005,
+  'CL=F': 0.01,
+  'BZ=F': 0.01,
+  'HG=F': 0.0005,
+  'NG=F': 0.001,
+};
+
+const HK_BOARD_LOT_OVERRIDES: Record<string, number> = {
+  '0005.HK': 400,
+  '0388.HK': 100,
+  '0700.HK': 100,
+  '0857.HK': 2000,
+  '0883.HK': 1000,
+  '0939.HK': 1000,
+  '0941.HK': 500,
+  '0981.HK': 500,
+  '1024.HK': 100,
+  '1088.HK': 500,
+  '1211.HK': 500,
+  '1299.HK': 200,
+  '1398.HK': 1000,
+  '1810.HK': 200,
+  '2015.HK': 100,
+  '2020.HK': 200,
+  '2269.HK': 500,
+  '2318.HK': 500,
+  '2800.HK': 500,
+  '2899.HK': 2000,
+  '3033.HK': 200,
+  '3690.HK': 100,
+  '6160.HK': 100,
+  '9618.HK': 50,
+  '9626.HK': 20,
+  '9868.HK': 100,
+  '9888.HK': 50,
+  '9988.HK': 100,
+  '9992.HK': 200,
+  '9999.HK': 100,
+};
+
+export function resolveInstrumentMicrostructure(params: {
+  symbol: string;
+  market: GlobalMarketId;
+  decimals?: number;
+  priceHint?: number;
+  tickSize?: number;
+  lotSize?: number;
+}): { tickSize: number; lotSize: number } {
+  const sym = params.symbol.toUpperCase();
+  const spec = INSTRUMENT_MAP.get(params.symbol) ?? INSTRUMENT_MAP.get(sym);
+  const decimals = Math.max(0, Math.min(8, params.decimals ?? spec?.decimals ?? 2));
+  const defaultTick = Number(Math.pow(10, -decimals).toFixed(decimals));
+
+  let tickSize = params.tickSize ?? spec?.tickSize ?? defaultTick;
+  if (params.market === 'FUT' && !params.tickSize && !spec?.tickSize && FUT_TICK_OVERRIDES[sym]) {
+    tickSize = FUT_TICK_OVERRIDES[sym];
+  }
+  if (!Number.isFinite(tickSize) || tickSize <= 0) {
+    tickSize = defaultTick > 0 ? defaultTick : 0.01;
+  }
+
+  let lotSize = params.lotSize ?? spec?.lotSize;
+  if (typeof lotSize !== 'number' || !Number.isFinite(lotSize) || lotSize <= 0) {
+    if (params.market === 'FUT') {
+      lotSize = 1;
+    } else if (params.market === 'JP') {
+      lotSize = 100;
+    } else if (params.market === 'HK') {
+      lotSize = HK_BOARD_LOT_OVERRIDES[sym] ?? 100;
+    } else if (params.market === 'CRYPTO') {
+      const px = params.priceHint ?? 0;
+      if (px >= 10_000) lotSize = 0.0001;
+      else if (px >= 100) lotSize = 0.001;
+      else if (px >= 5) lotSize = 0.01;
+      else if (px >= 0.2) lotSize = 1;
+      else lotSize = 100;
+    } else {
+      // US / KR / TW support integer 1-share execution
+      lotSize = 1;
+    }
+  }
+
+  return { tickSize, lotSize };
+}
+
+export function roundToTickSize(price: number, tickSize: number): number {
+  if (!Number.isFinite(price) || price <= 0) return price;
+  if (!Number.isFinite(tickSize) || tickSize <= 0) return price;
+  const ticks = Math.round(price / tickSize);
+  const snapped = Math.max(tickSize, ticks * tickSize);
+  const precision = tickSize < 1 ? Math.min(8, Math.ceil(-Math.log10(tickSize)) + 1) : 2;
+  return Number(snapped.toFixed(precision));
+}
+
+export function snapQtyToLotSize(rawQty: number, lotSize: number): number {
+  if (!Number.isFinite(rawQty) || rawQty <= 0) return 0;
+  if (!Number.isFinite(lotSize) || lotSize <= 0) return rawQty;
+  const lots = Math.floor((rawQty + 1e-12) / lotSize);
+  if (lots <= 0) return 0;
+  const qty = lots * lotSize;
+  const precision = lotSize < 1 ? Math.min(8, Math.ceil(-Math.log10(lotSize)) + 1) : 0;
+  return Number(qty.toFixed(precision));
+}
 
 export interface MarketSessionStatus {
   open: boolean;
@@ -1362,6 +1569,20 @@ export function getGlobalMarketSessionStatus(
       return { open: false, label: '日结暂停', sessionKind: 'CLOSED' };
     }
     return { open: true, label: '期货交易中', sessionKind: 'EXTENDED' };
+  }
+  if (market === 'HK') {
+    const ht = getTzClock('Asia/Hong_Kong', now);
+    if (ht.weekday === 0 || ht.weekday === 6) return { open: false, label: '周末休市', sessionKind: 'CLOSED' };
+    if (
+      (ht.minutes >= 9 * 60 + 30 && ht.minutes <= 12 * 60) ||
+      (ht.minutes >= 13 * 60 && ht.minutes <= 16 * 60)
+    ) {
+      return { open: true, label: '港股盘中', sessionKind: 'LIVE' };
+    }
+    if (ht.minutes > 12 * 60 && ht.minutes < 13 * 60) {
+      return { open: false, label: '港股午休', sessionKind: 'CLOSED' };
+    }
+    return { open: false, label: '港股收盘', sessionKind: 'CLOSED' };
   }
   if (market === 'US') {
     const et = getTzClock('America/New_York', now);
@@ -1409,15 +1630,17 @@ export function getGlobalMarketSessionStatus(
 
 export function formatNativePrice(price: number, currency: InstrumentCurrency, decimals = 2): string {
   const prefix =
-    currency === 'JPY'
-      ? '¥'
-      : currency === 'KRW'
-        ? '₩'
-        : currency === 'TWD'
-          ? 'NT$'
-          : currency === 'USDT'
-            ? '$'
-            : '$';
+    currency === 'HKD'
+      ? 'HK$'
+      : currency === 'JPY'
+        ? '¥'
+        : currency === 'KRW'
+          ? '₩'
+          : currency === 'TWD'
+            ? 'NT$'
+            : currency === 'USDT'
+              ? '$'
+              : '$';
   if (!Number.isFinite(price)) return '--';
   return `${prefix}${price.toLocaleString('en-US', {
     minimumFractionDigits: Math.min(decimals, 2),

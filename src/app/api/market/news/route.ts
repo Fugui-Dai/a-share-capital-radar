@@ -1,5 +1,6 @@
 import { connection, NextResponse } from 'next/server';
 import { httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
+import { setCachedNewsHeadlines } from '@/lib/news-catalyst';
 import { getDynamicCacheTtlMs } from '@/lib/market-utils';
 import { registerServerCacheClearer } from '@/lib/server-cache-registry';
 
@@ -520,6 +521,13 @@ export async function GET() {
     };
 
     if (deduped.length > 0) {
+      setCachedNewsHeadlines(
+        deduped.map((it) => ({
+          title: it.title,
+          summary: it.summary,
+          publishedAt: it.publishedAt,
+        }))
+      );
       newsCache = {
         expiresAt: now + getDynamicCacheTtlMs(5_000, 30_000),
         payload,

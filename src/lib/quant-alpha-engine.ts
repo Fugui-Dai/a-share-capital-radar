@@ -15,14 +15,20 @@ export type AlphaFactorKey =
   | 'atrBreakout'
   | 'flowContrarian'
   | 'valYield'
-  | 'qualityRoe';
+  | 'qualityRoe'
+  | 'idioVol'
+  | 'betaAdjMom'
+  | 'obiMicro'
+  | 'oiCrowding'
+  | 'carryBasis'
+  | 'eventSentiment';
 
 export const ALPHA_FACTOR_META: Record<
   AlphaFactorKey,
   {
     label: string;
     shortLabel: string;
-    category: 'Momentum' | 'MeanRev' | 'Volatility' | 'Flow' | 'Fundamental';
+    category: 'Momentum' | 'MeanRev' | 'Volatility' | 'Flow' | 'Fundamental' | 'Microstructure' | 'Event';
   }
 > = {
   resMom5d: { label: '5日残差动量', shortLabel: '残差5D', category: 'Momentum' },
@@ -37,6 +43,12 @@ export const ALPHA_FACTOR_META: Record<
   flowContrarian: { label: '资金流 / 拥挤度逆向', shortLabel: '资金拥挤', category: 'Flow' },
   valYield: { label: '估值盈利收益率 (E/P·B/P)', shortLabel: '估值收益', category: 'Fundamental' },
   qualityRoe: { label: '净资产盈利质量 (ROE)', shortLabel: '盈利质量', category: 'Fundamental' },
+  idioVol: { label: '低特质波动率异象', shortLabel: '低波异象', category: 'Volatility' },
+  betaAdjMom: { label: 'Beta剥离纯Alpha动量', shortLabel: '纯α动量', category: 'Momentum' },
+  obiMicro: { label: 'L2盘口买卖失衡 OBI', shortLabel: '盘口OBI', category: 'Microstructure' },
+  oiCrowding: { label: '持仓量(OI)拥挤背离', shortLabel: 'OI背离', category: 'Microstructure' },
+  carryBasis: { label: '资金费率/基差 Carry', shortLabel: '费率基差', category: 'Microstructure' },
+  eventSentiment: { label: '半衰期事件情绪分', shortLabel: '事件情绪', category: 'Event' },
 };
 
 export const ALPHA_FACTOR_KEYS: AlphaFactorKey[] = Object.keys(
@@ -117,18 +129,31 @@ export function pearsonCorr(xs: number[], ys: number[]): number {
   return Math.max(-1, Math.min(1, num / denom));
 }
 
-function spearmanRankCorr(xs: number[], ys: number[]): number {
+/**
+ * Tie-aware Spearman rank correlation using average fractional ranks for ties.
+ * Constant vectors (zero rank variance) cleanly return 0 rather than spurious correlation.
+ */
+export function spearmanRankCorr(xs: number[], ys: number[]): number {
   const n = Math.min(xs.length, ys.length);
   if (n < 5) return 0;
-  const toRanks = (arr: number[]): number[] => {
+  const toAvgRanks = (arr: number[]): number[] => {
     const indexed = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
     const ranks = new Array<number>(arr.length).fill(0);
-    for (let i = 0; i < indexed.length; i++) {
-      ranks[indexed[i].i] = i + 1;
+    let i = 0;
+    while (i < indexed.length) {
+      let j = i;
+      while (j + 1 < indexed.length && indexed[j + 1].v === indexed[i].v) {
+        j++;
+      }
+      const avgRank = (i + j) / 2 + 1;
+      for (let k = i; k <= j; k++) {
+        ranks[indexed[k].i] = avgRank;
+      }
+      i = j + 1;
     }
     return ranks;
   };
-  return pearsonCorr(toRanks(xs.slice(0, n)), toRanks(ys.slice(0, n)));
+  return pearsonCorr(toAvgRanks(xs.slice(0, n)), toAvgRanks(ys.slice(0, n)));
 }
 
 /**
@@ -272,7 +297,8 @@ export function checkSectorExposureCap(params: {
 }
 
 /**
- * Extracts 12 quantitative alpha factors from historical OHLCV + flow/funding + fundamentals.
+ * Extracts 18 institutional alpha factors across Momentum, MeanRev, Volatility, Flow,
+ * Fundamental, Exchange Microstructure (OBI / OI / Carry), and Time-Decayed Event Sentiment.
  */
 export function computeRawFactorVector(params: {
   closes: number[];
@@ -283,6 +309,12 @@ export function computeRawFactorVector(params: {
   peTtm?: number | null;
   pb?: number | null;
   roePct?: number | null;
+  orderbookImbalance?: number | null;
+  oiDeltaPct?: number | null;
+  fundingRatePct?: number | null;
+  basisPct?: number | null;
+  newsSentimentScore?: number | null;
+  benchmarkCloses?: number[];
 }): RawFactorVector {
   const closes = params.closes.filter((c) => Number.isFinite(c) && c > 0);
   const n = closes.length;
@@ -368,6 +400,62 @@ export function computeRawFactorVector(params: {
       ? Math.max(-25, Math.min(45, params.roePct))
       : 0;
 
+  // Low Idiosyncratic Volatility anomaly + Market-Beta Adjusted Momentum
+  const benchCloses = (params.benchmarkCloses ?? []).filter((c) => Number.isFinite(c) && c > 0);
+  let beta = 1.0;
+  let benchRet10 = 0;
+  if (benchCloses.length >= 12 && n >= 12) {
+    const mLen = Math.min(20, n, benchCloses.length);
+    const aSlice = closes.slice(-mLen);
+    const bSlice = benchCloses.slice(-mLen);
+    const aR: number[] = [];
+    const bR: number[] = [];
+    for (let i = 1; i < mLen; i++) {
+      aR.push((aSlice[i] - aSlice[i - 1]) / aSlice[i - 1]);
+      bR.push((bSlice[i] - bSlice[i - 1]) / bSlice[i - 1]);
+    }
+    const mb = mean(bR);
+    const varB = bR.reduce((s, r) => s + (r - mb) * (r - mb), 0);
+    if (varB > 1e-10) {
+      const ma = mean(aR);
+      const covAB = aR.reduce((s, r, idx) => s + (r - ma) * (bR[idx] - mb), 0);
+      beta = Math.max(0.1, Math.min(2.8, covAB / varB));
+    }
+    const baseB = bSlice[Math.max(0, bSlice.length - 10)];
+    if (baseB > 0) benchRet10 = ((bSlice[bSlice.length - 1] - baseB) / baseB) * 100;
+  }
+  const ret10 = ret(10);
+  const betaAdjMom = benchCloses.length >= 12 ? ret10 - beta * benchRet10 : ret10 * 0.7;
+  const retSd20 = stdDev(logRets);
+  const idioVol = -retSd20; // Lower idiosyncratic volatility earns higher cross-sectional preference
+
+  // Microstructure & Derivatives Positioning Factors
+  const obiMicro =
+    typeof params.orderbookImbalance === 'number' && Number.isFinite(params.orderbookImbalance)
+      ? Math.max(-1, Math.min(1, params.orderbookImbalance)) * 10
+      : 0;
+  const oiDelta = typeof params.oiDeltaPct === 'number' && Number.isFinite(params.oiDeltaPct)
+    ? params.oiDeltaPct
+    : 0;
+  // Positive OI expansion with controlled positive drift = institutional build; extreme +OI + crowded funding = exhaustion
+  const oiCrowding =
+    oiDelta !== 0
+      ? Math.max(-10, Math.min(10, oiDelta * Math.sign(params.changePct || 1) * 0.45 - Math.max(0, Math.abs(oiDelta) - 18) * 0.4))
+      : 0;
+  const frCarry =
+    typeof params.fundingRatePct === 'number' && Number.isFinite(params.fundingRatePct)
+      ? -params.fundingRatePct * 120 // negative or low funding gives long carry edge; crowded positive favors short carry
+      : 0;
+  const basisEdge =
+    typeof params.basisPct === 'number' && Number.isFinite(params.basisPct)
+      ? -params.basisPct * 4
+      : 0;
+  const carryBasis = Math.max(-12, Math.min(12, frCarry + basisEdge));
+  const eventSentiment =
+    typeof params.newsSentimentScore === 'number' && Number.isFinite(params.newsSentimentScore)
+      ? Math.max(-10, Math.min(10, params.newsSentimentScore))
+      : 0;
+
   return {
     resMom5d,
     resMom20d,
@@ -381,7 +469,35 @@ export function computeRawFactorVector(params: {
     flowContrarian,
     valYield,
     qualityRoe,
+    idioVol,
+    betaAdjMom,
+    obiMicro,
+    oiCrowding,
+    carryBasis,
+    eventSentiment,
   };
+}
+
+/**
+ * Residualizes collinear factor columns via cross-sectional OLS projection so trend/momentum
+ * features do not double-count common market movement.
+ */
+function orthogonalizeVectorAgainst(target: number[], basis: number[]): number[] {
+  const n = Math.min(target.length, basis.length);
+  if (n < 4) return target;
+  const mt = mean(target);
+  const mb = mean(basis);
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < n; i++) {
+    const db = basis[i] - mb;
+    num += (target[i] - mt) * db;
+    den += db * db;
+  }
+  if (den < 1e-8) return target;
+  const slope = num / den;
+  const out = target.map((v, i) => Number((v - slope * (basis[i] - mb)).toFixed(3)));
+  return winsorizeAndZScore(out);
 }
 
 /**
@@ -389,7 +505,7 @@ export function computeRawFactorVector(params: {
  * with historical bars (>= 25 bars each). Factors with positive predictive ICIR get higher weight.
  */
 export function computeCrossSectionalICIR(
-  universe: { closes: number[]; changePct?: number }[]
+  universe: { closes: number[]; volumes?: number[]; changePct?: number }[]
 ): Record<AlphaFactorKey, { ic: number; icir: number; weight: number }> {
   const defaultOut = Object.fromEntries(
     ALPHA_FACTOR_KEYS.map((k) => [k, { ic: 0.05, icir: 0.5, weight: 1 }])
@@ -418,6 +534,7 @@ export function computeCrossSectionalICIR(
       vecs.push(
         computeRawFactorVector({
           closes: past,
+          volumes: item.volumes ? item.volumes.slice(0, cutIdx) : undefined,
           changePct: past.length >= 2 ? ((past[past.length - 1] - past[past.length - 2]) / past[past.length - 2]) * 100 : 0,
         })
       );
@@ -565,16 +682,26 @@ export function evaluateCrossSectionalAlpha(params: {
     changePct: number;
     atr14Pct?: number | null;
     flowSignal?: number;
-    sector?: string;
     peTtm?: number | null;
     pb?: number | null;
     roePct?: number | null;
+    orderbookImbalance?: number | null;
+    spreadBps?: number | null;
+    oiDeltaPct?: number | null;
+    fundingRatePct?: number | null;
+    basisPct?: number | null;
+    newsSentimentScore?: number | null;
+    benchmarkCloses?: number[];
+    advUsd?: number | null;
+    orderNotionalUsd?: number;
+    sector?: string;
     feeBps?: number;
     carryBps?: number;
   }[];
+  learnedWeights?: Partial<Record<AlphaFactorKey, number>>;
   targetVolPct?: number;
 }): Map<string, InstitutionalAlphaReport> {
-  const { items, targetVolPct = 18 } = params;
+  const { items, learnedWeights, targetVolPct = 18 } = params;
   const resultMap = new Map<string, InstitutionalAlphaReport>();
   if (items.length === 0) return resultMap;
 
@@ -589,6 +716,12 @@ export function evaluateCrossSectionalAlpha(params: {
       peTtm: it.peTtm,
       pb: it.pb,
       roePct: it.roePct,
+      orderbookImbalance: it.orderbookImbalance,
+      oiDeltaPct: it.oiDeltaPct,
+      fundingRatePct: it.fundingRatePct,
+      basisPct: it.basisPct,
+      newsSentimentScore: it.newsSentimentScore,
+      benchmarkCloses: it.benchmarkCloses,
     })
   );
 
@@ -613,6 +746,13 @@ export function evaluateCrossSectionalAlpha(params: {
     if (k === 'resMom5d') neutralizedFlags = res.neutralizedFlags;
   }
 
+  // Symmetric orthogonalization across collinear momentum/trend block so compositeZ doesn't double-count Beta
+  if (items.length >= 6) {
+    zByFactor.resMom20d = orthogonalizeVectorAgainst(zByFactor.resMom20d, zByFactor.resMom5d);
+    zByFactor.maDispersion = orthogonalizeVectorAgainst(zByFactor.maDispersion, zByFactor.resMom20d);
+    zByFactor.atrBreakout = orthogonalizeVectorAgainst(zByFactor.atrBreakout, zByFactor.resMom5d);
+  }
+
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     const details: AlphaFactorDetail[] = [];
@@ -621,16 +761,21 @@ export function evaluateCrossSectionalAlpha(params: {
 
     for (const k of ALPHA_FACTOR_KEYS) {
       const z = zByFactor[k][i] ?? 0;
-      const w = icirMap[k]?.weight ?? 1;
-      const contrib = Number((z * w).toFixed(3));
+      const baseW = icirMap[k]?.weight ?? 1;
+      const mlMult =
+        learnedWeights && typeof learnedWeights[k] === 'number' && Number.isFinite(learnedWeights[k])
+          ? Math.max(-2.5, Math.min(2.5, learnedWeights[k]!))
+          : 1;
+      const effW = learnedWeights ? mlMult : baseW;
+      const contrib = Number((z * effW).toFixed(3));
       weightedSum += contrib;
-      weightTot += w;
+      weightTot += Math.abs(effW);
       details.push({
         key: k,
         label: ALPHA_FACTOR_META[k].shortLabel,
         rawValue: Number(rawVecs[i][k].toFixed(2)),
         zScore: z,
-        icirWeight: w,
+        icirWeight: Number(effW.toFixed(2)),
         contribution: contrib,
       });
     }
@@ -638,9 +783,16 @@ export function evaluateCrossSectionalAlpha(params: {
     const compositeZ = Number((weightTot > 0 ? weightedSum / weightTot : 0).toFixed(3));
     const atr = Math.max(0.9, it.atr14Pct ?? 2.2);
     // Expected 5D alpha in bps scaled by asset volatility and composite Z-score
-    const expectedAlphaBps = Math.round(Math.abs(compositeZ) * atr * 48);
+    const expectedAlphaBps = Math.round(Math.abs(compositeZ) * atr * 52);
     const feeBps = it.feeBps ?? 10; // round-trip commission ~10 bps
-    const slippageBps = 4; // 2 bps entry + 2 bps exit
+    const halfSpreadBps =
+      typeof it.spreadBps === 'number' && Number.isFinite(it.spreadBps) && it.spreadBps > 0
+        ? Math.min(35, it.spreadBps * 0.5)
+        : 2.5;
+    const advUsd = Math.max(250_000, it.advUsd ?? 25_000_000);
+    const orderUsd = Math.max(10_000, it.orderNotionalUsd ?? 40_000);
+    const impactBps = Math.min(35, atr * Math.sqrt(orderUsd / advUsd) * 85);
+    const slippageBps = Number((halfSpreadBps + impactBps).toFixed(1));
     const carryBps = it.carryBps ?? 3;
     const estimatedCostBps = Math.round(feeBps + slippageBps + carryBps);
     const netAlphaBps = expectedAlphaBps - estimatedCostBps;
@@ -706,7 +858,7 @@ export interface AdaptiveExitLevels {
  * - High-volatility regime (ATR >= 6%): automatically compressed to <= 2.0x
  */
 export function resolveInstitutionalLeverageCap(params: {
-  market: 'US' | 'JP' | 'KR' | 'TW' | 'FUT' | 'CRYPTO';
+  market: 'HK' | 'US' | 'JP' | 'KR' | 'TW' | 'FUT' | 'CRYPTO';
   atr14Pct?: number | null;
   convictionScore?: number;
   isDynamicHot?: boolean;
@@ -770,17 +922,19 @@ export function computeAdaptiveExitLevels(params: {
   const vol = Math.max(0.9, Math.min(12, atr14Pct ?? 2.3));
   const lev = Math.max(1, leverage);
 
-  // 1.8x~2.5x ATR stop, bounded to [2.2%, 11%] spot move
+  // 1.8x~2.5x ATR stop, capped safely below high-leverage liquidation boundary
+  const liqSafeCapPct = lev > 8 ? Number((62 / lev).toFixed(2)) : 11.0;
+  const minStopPct = Math.min(2.2, Number((liqSafeCapPct * 0.55).toFixed(2)));
   const stopLossSpotPct = Number(
-    Math.max(2.2, Math.min(11.0, vol * Math.max(1.8, Math.min(2.5, stopAtrMult)))).toFixed(2)
+    Math.max(minStopPct, Math.min(liqSafeCapPct, vol * Math.max(1.8, Math.min(2.5, stopAtrMult)))).toFixed(2)
   );
-  // Margin hard stop scales cleanly with leverage (never tighter than -11% to avoid noise whipsaw, capped at -22%)
+  // Margin hard stop scales cleanly with leverage (never tighter than -11% to avoid noise whipsaw, capped at -22% or -55% for ultra-high leverage)
   const marginHardStopPct = Number(
-    (-Math.max(11.0, Math.min(22.0, stopLossSpotPct * lev))).toFixed(2)
+    (-Math.max(11.0, Math.min(lev > 20 ? 55.0 : 22.0, stopLossSpotPct * lev))).toFixed(2)
   );
   const breakevenArmSpotPct = Number((stopLossSpotPct * breakevenR).toFixed(2));
   const trailingCallbackSpotPct = Number(
-    Math.max(1.6, Math.min(7.5, vol * trailAtrMult)).toFixed(2)
+    Math.max(Math.min(1.6, liqSafeCapPct * 0.6), Math.min(7.5, liqSafeCapPct, vol * trailAtrMult)).toFixed(2)
   );
 
   const px = Math.max(0, entryPrice);

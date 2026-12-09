@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Flame, History, Layers, RotateCcw } from 'lucide-react';
+import { Activity, Flame, History, Layers, RotateCcw, Zap } from 'lucide-react';
 import type {
   LadderHistoryPoint,
   LadderTracePayload,
@@ -15,6 +15,7 @@ interface LadderTraceCardProps {
   compact?: boolean;
   cacheResetSeq?: number;
   onSelectStock: (tsCode: string) => void;
+  onTradeStock?: (tsCode: string) => void;
   onTraceUpdated?: (info: {
     cyclePhase: string;
     sealRatePct: number | null;
@@ -80,6 +81,7 @@ export default function LadderTraceCard({
   compact = false,
   cacheResetSeq = 0,
   onSelectStock,
+  onTradeStock,
   onTraceUpdated,
 }: LadderTraceCardProps) {
   const onTraceUpdatedRef = useRef(onTraceUpdated);
@@ -553,9 +555,24 @@ export default function LadderTraceCard({
                             {row.stats ? ` · ${row.stats}` : ''}
                             {row.zbCount > 0 ? ` · 炸${row.zbCount}` : ''}
                           </span>
-                          <span className="shrink-0 font-mono text-slate-300">
-                            {row.code}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {onTradeStock && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onTradeStock(row.tsCode);
+                                }}
+                                title="去交易台下单"
+                                className="inline-flex items-center gap-0.5 rounded border border-sky-400/40 bg-sky-500/15 px-1 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/30"
+                              >
+                                <Zap className="h-2.5 w-2.5" />
+                              </button>
+                            )}
+                            <span className="font-mono text-slate-300">
+                              {row.code}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     ))}

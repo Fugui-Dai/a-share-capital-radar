@@ -2,8 +2,16 @@ import { connection, NextRequest, NextResponse } from 'next/server';
 import {
   runMarketHistoricalBacktest,
   type BacktestHorizonDays,
+  type BacktestScreeningRules,
+  type BacktestUniverseMode,
 } from '@/lib/backtest-engine';
 import { ALL_MARKET_TABS, type AllMarketTabId } from '@/lib/global-markets';
+
+function optFiniteNum(val: unknown): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
 
 export async function POST(req: NextRequest) {
   await connection();
@@ -15,9 +23,31 @@ export async function POST(req: NextRequest) {
       : 'US';
     const rawDays = Number(body?.horizonDays);
     const horizonDays: BacktestHorizonDays =
-      rawDays === 90 || rawDays === 180 || rawDays === 250 ? rawDays : 180;
+      rawDays === 90 || rawDays === 180 || rawDays === 250 || rawDays === 500 || rawDays === 750
+        ? rawDays
+        : 180;
+    const universeMode: BacktestUniverseMode | undefined =
+      body?.universeMode === 'FIXED_BENCHMARK' || body?.universeMode === 'LIVE_POOL'
+        ? body.universeMode
+        : undefined;
 
-    const result = await runMarketHistoricalBacktest(market, horizonDays);
+    const rawRules = body?.screeningRules as Record<string, unknown> | undefined;
+    const screeningRules: BacktestScreeningRules | undefined = rawRules
+      ? {
+          minRoePct: optFiniteNum(rawRules.minRoePct),
+          maxPeTtm: optFiniteNum(rawRules.maxPeTtm),
+          minMainNetYi: optFiniteNum(rawRules.minMainNetYi),
+          minMom20dPct: optFiniteNum(rawRules.minMom20dPct),
+          maxAtrPct: optFiniteNum(rawRules.maxAtrPct),
+          customStopLossPct: optFiniteNum(rawRules.customStopLossPct),
+          customTrailingDropPct: optFiniteNum(rawRules.customTrailingDropPct),
+        }
+      : undefined;
+
+    const result = await runMarketHistoricalBacktest(market, horizonDays, {
+      screeningRules,
+      universeMode,
+    });
     return NextResponse.json({ ok: true, result });
   } catch (err) {
     return NextResponse.json(

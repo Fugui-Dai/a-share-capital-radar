@@ -66,10 +66,11 @@ export interface StrategyEvolutionStore {
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const EVOLUTION_FILE = path.join(DATA_DIR, 'strategy-evolution.json');
-const ALL_MARKET_IDS: EvolutionMarketId[] = ['A', 'US', 'JP', 'KR', 'TW', 'FUT', 'CRYPTO'];
+const ALL_MARKET_IDS: EvolutionMarketId[] = ['A', 'HK', 'US', 'JP', 'KR', 'TW', 'FUT', 'CRYPTO'];
 
 const STRATEGY_SOURCE_MAP: Record<EvolutionMarketId, string> = {
   A: 'src/lib/quant-trader.ts + src/lib/paper-trading.ts',
+  HK: 'src/lib/global-quant-trader.ts + src/lib/global-paper-trading.ts',
   US: 'src/lib/global-quant-trader.ts + src/lib/global-paper-trading.ts',
   JP: 'src/lib/global-quant-trader.ts + src/lib/global-paper-trading.ts',
   KR: 'src/lib/global-quant-trader.ts + src/lib/global-paper-trading.ts',

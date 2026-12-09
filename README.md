@@ -1,24 +1,25 @@
-# A股资金雷达 · 华尔街 7 市场机构级量化终端 (`a-share-capital-radar`)
+# A股资金雷达 · 华尔街 8 市场机构级量化终端 (`a-share-capital-radar`)
 
-面向 **华尔街 7 大市场（A 股 / 美股 / 日股 / 韩股 / 台股 / 全球期货 / 虚拟币永续）统一量化模拟操盘** 与 **A 股深度资金博弈追踪（国家队 / 龙虎榜游资基因 / 主力暗盘）** 的一体化桌面级机构终端（**Obsidian Pro v2**）。
+面向 **华尔街 8 大市场（A 股 / 港股 / 美股 / 日股 / 韩股 / 台股 / 全球期货 / 虚拟币永续）统一量化模拟操盘** 与 **A 股深度资金博弈追踪（国家队 / 龙虎榜游资基因 / 主力暗盘）** 的一体化桌面级机构终端（**QUANTUM RADAR v6.0 · Hybrid Citadel Holo Fusion**）。
 
 基于 **Next.js 16.4.6 + React 19 + TypeScript + Tailwind CSS v4 + TradingView `lightweight-charts` v5** 构建，**无需配置任何付费 API Key，克隆即用**。
 
 > **合规与真实数据声明**
-> 1. **100% 真实实时行情与严禁造假**：所有股价、五档盘口、逐笔成交、多周期 K 线、48 行业资金流、龙虎榜席位、ETF 真实份额与永续资金费率均直连公开财经/交易所接口；无实时样本时直接显示 `--` 或诚实空态，**严禁伪造报价、模拟兜底数字或虚假预测曲线**。
-> 2. **纯本地模拟账本**：所有模拟交易、持仓与复盘流水均以原子锁持久化在本地 `data/` 目录（已加入 `.gitignore`），**不连接任何真实券商或真实资金账户，不构成任何投资建议**。
+> 1. **100% 真实实时行情与严禁造假**：所有股价、五档盘口、逐笔成交、多周期 K 线、全行业资金流、龙虎榜席位、ETF 真实份额、F10 财报指标与永续资金费率均直连公开财经/交易所接口；无实时样本时直接显示 `--` 或诚实空态，**严禁伪造报价、模拟兜底数字或虚假预测曲线**；全站 3D 星核、概率扇锥、信号三角与因子热力矩阵亦 **100% 由实盘数据计算驱动**。
+> 2. **纯本地模拟账本**：所有模拟交易、持仓与复盘流水均以双文件锁原子持久化在本地 `data/` 目录（已加入 `.gitignore`），**不连接任何真实券商或真实资金账户，不构成任何投资建议**。
 
 ---
 
-## 核心亮点（对标 Bloomberg / Binance Pro / 国内 QMT 终端）
+## 核心亮点（QUANTUM RADAR v6.0 · 对标机构自营终端）
 
 | 模块 | 核心能力 |
 | :--- | :--- |
-| **1. 量化交易台 (`trade`，默认首屏)** | **7 市场统一四栏专业执行舱**：左栏带火花线与星标置顶的全市场扫盘标的池；中栏 F10 估值摘要 + **TradingView v5 多周期 K 线**（保持用户手动缩放视野 + `B/S/T+/T-` 锚点 + 实时挂单预览线 + 快捷键 `B` 买/`S` 卖/`F` 大视野/`Esc` 重置）；中右栏 **`分屏 \| 盘口 \| 逐笔`** 实时五档 DOM 盘口（GPU `scaleX` 深度条脉动 + 点选价位直填限价 + 一键 `T卖/T买`）；右栏 **`市价 / 限价 / 止盈损 (Bracket) / 追踪 (Trailing Stop) / TWAP`** 五模下单票，内置 **ATR 智能填价**、**实时 R:R 盈亏比条**、**A 股 T+1 可卖/锁仓条** 与 **海外强平安全缓冲条**。 |
-| **华尔街稳健风控 & 手工/AI 持仓隔离** | 机构安全杠杆上限（美/日/韩/台股票 `≤ 3.0x`、期货 `≤ 4.0x`、加密主力 `≤ 5.0x`、高波动自动压降 `≤ 2.0x`）+ `1.8×~2.5× ATR` 自适应止损 + `1.5R` 阶梯保本与追踪止盈防卖飞；持仓严格标记 `owner: 'AI' \| 'MANUAL'`，**手工开仓默认受保护，AI 严禁对其自动止损、止盈或减仓**，支持一键 `[转人工]` / `[交AI]` 与在线调整 SL/TP/追踪回撤。 |
-| **2. 资金雷达 (`radar`)** | **48 行业 SVG Sankey 流光主航道 + Finviz 风格全市场面积热力图**、**国家队季报底仓 + 12 只宽基 ETF 实时脉冲**、**龙虎榜席位基因穿透**（机构净买 / 一线游资 / 量化高频 / 拉萨散户席位自动定性）、**三路共振池**、**华尔街首席宏观展望**、**暗盘潜伏 60 日爆发基因雷达**。 |
-| **3. 策略实验室 (`strategy`)** | **A 股 + 海外 6 市场全覆盖的 12 因子行业中性化 Alpha 截面诊断**（MAD 去极值 + 行业中性 Z-Score + 滚动 Rank ICIR + Pre-Trade TCA 门控 + 相关性防同源 `ρ ≤ 0.72` + 单行业敞口 `≤ 35%`）+ 90/180/250 日无未来函数回测 + **Walk-Forward 样本内外验证** + 水下回撤曲线 + **N×N 持仓相关性矩阵** + **VectorBT 风格 2D 参数高原扫描**（详见 [docs/STRATEGY_FACTORS.md](./docs/STRATEGY_FACTORS.md)）。 |
-| **4. OMS 账单与回合复盘 (`blotter`)** | 默认 **回合复盘（Round-Trip）** + 逐笔流水双视图：自动配对开平仓回合，展示 **R 倍数分布直方图**、**策略簇胜率/盈亏因子/期望矩阵**、**MFE/MAE 抓肉效率**、佣金与滑点磨损；**点击任意历史回合弹出带 B/S 标注与入离场逻辑的交互式 K 线复盘弹窗**，支持 CSV 导出、盈亏日历与 VaR 风险审计。 |
+| **1. 量化交易台 (`trade`，默认首屏)** | **8 市场统一智能驾驶舱 (`HoloHeroStage`) + 四栏执行workbench**：顶部金库面板总览 8 市场联合净值、资金配置条、负载/夏普双圆环、**组合净敞口 / 总杠杆 / 35% 行业集中度红线矩阵**与 **磷光面积净值曲线 + 脉冲信标**；下方四栏集成：`HoloWatchlistRail`（含`高成长 / 估值 / 主力抢筹`等快速筛选）、`HoloAnalysisStage`（**TradingView v5 多周期 K 线** + **F10 财报与估值剖析** + **11 射线蒙特卡洛 7 日波动扇锥** + **`SIGNAL DECIDER` 三顶点向量平衡三角** + **五维因子风控雷达**）、`OrderbookLadderPanel`（**激光前沿 DOM 盘口** + 大单逐笔脉冲 + 做 T 快挂）与 `HoloOrderTicket`（**市价 / 限价 / 止盈损 / 追踪 / TWAP** 五模下单票 + 持仓金额/股数直显）。 |
+| **华尔街稳健风控 & 24h 服务端守护** | 机构安全杠杆上限（美/日/韩/台/港股票 `≤ 3.0x`、期货 `≤ 4.0x`、加密主力 `≤ 5.0x`、高波动自动压降 `≤ 2.0x`）+ `1.8×~2.5× ATR` 自适应止损 + `1.5R` 阶梯保本与追踪止盈防卖飞；支持切换 **服务端后台 24h 守护巡检 (`/api/paper/server-daemon`)**，关闭浏览器标签后在本地 Node 服务存活期仍可持续自动盯盘；人工开仓严格标记 `owner: 'MANUAL'` 受保护，AI 严禁越权平仓。 |
+| **2. 资金雷达 (`radar`)** | 收敛为 3 个无冗余频道：**`星图与榜单`**（[SectorCapitalRadarCanvas](./src/components/SectorCapitalRadarCanvas.tsx) **3D 透视旋转粒子球 `SIGNAL SHELL` + 贝塞尔突触激光连线**，支持切换全市场面积热力图与成分股下钻）、**`5日轮动与连板`**、**`国家队与宽基ETF`**；顶部配以 `HeaderIndicesStrip` 与 `CapitalSignalBar`（**双极能量对撞条** + 市场情绪温度计）。 |
+| **3. 策略实验室 (`strategy`)** | **A 股 + 海外 7 市场全覆盖的 12 因子截面诊断 + 12 因子神经激活发光热力矩阵**（实盘多空头部标的 × 12 因子 `Z-Score` 实时热力方格与净 Alpha 悬浮读数）+ 6 策略簇配权与 3 套一键模板 + **Walk-Forward Ridge Alpha & Triple-Barrier ML 模型训练 (`/api/paper/train`)** + 90/180/250 日无未来函数回测（含高盈利/高成长等条件选股规则）+ Walk-Forward 样本内外验证 + 相关性矩阵与 2D 参数高原扫描 + `QuantLearningJournalCard` 自进化复盘日志（详见 [docs/STRATEGY_FACTORS.md](./docs/STRATEGY_FACTORS.md)）。 |
+| **4. OMS 账单与回合复盘 (`blotter`)** | **6+6 并置「组合净值曲线 × 84 日交易盈亏日历热力矩阵 (`PnlCalendarHeatmap`)」** + 默认 **回合复盘（Round-Trip）**与逐笔流水切换：展示 **R 倍数分布**、**策略簇胜率/期望矩阵**、**MFE/MAE 抓肉效率**、点击历史回合弹出带 `B/S` 锚点K线复盘弹窗，以及 **VaR 与极端黑天鹅压力测试审计**、CSV 导出。 |
+| **全局快捷键与桌面增强** | `Ctrl+K` 全局命令面板 (`CommandPaletteModal`)、Bloomberg 琥珀主题与高密度视图切换、价格异动预警抽屉 (`PriceAlertDrawer`)、顶部实盘滚动行情带 (`LiveTickerTape`) 及底部持仓`卡片 / 矩阵表`双视图 (`HoloBottomAnalyticsRow`)。 |
 
 ---
 
@@ -26,23 +27,24 @@
 
 ```mermaid
 flowchart TD
-    Nav["顶栏 4 大机构工作区<br/>量化交易台 (trade · 默认首屏) | 资金雷达 (radar) | 策略实验室 (strategy) | OMS账单 (blotter)"]
-    Nav --> T["量化交易台<br/>7市场四栏执行舱 · DOM五档盘口/逐笔 · TradingView v5 K线 · 5模下单票(含追踪止损) · ATR智能填价 · R:R条"]
-    Nav --> R["资金雷达<br/>6指数+24全球风向 · 华尔街宏观展望 · 48行业Sankey/热力图 · 国家队/龙虎榜/主力三路共振 · 12宽基ETF"]
-    Nav --> S["策略实验室<br/>4策略簇配权 · A股+海外12因子截面诊断 · Walk-Forward回测 · 相关性矩阵 · 2D参数高原扫描"]
-    Nav --> B["OMS 账单与回合复盘<br/>Round-Trip回合配对 · R倍数分布 · MFE/MAE抓肉率 · 交互式K线B/S复盘弹窗 · VaR压测与审计"]
+    Nav["顶栏 4 大工作区 + Ctrl+K 命令面板<br/>量化交易台 (trade · 默认) | 资金雷达 (radar) | 策略实验室 (strategy) | OMS账单 (blotter)"]
+    Nav --> T["量化交易台 (QuantTradingWorkspace)<br/>Hero金库(8市场+35%红线矩阵+磷光曲线) · K线/财报/11射线波动锥/三顶点平衡三角 · 激光DOM盘口 · 五模下单票"]
+    Nav --> R["资金雷达 (MonitorTerminal)<br/>指数广度 · 双极对撞能量条 · 3D粒子球星图/热力图 · 5日轮动连板 · 国家队三路共振 & 12宽基ETF"]
+    Nav --> S["策略实验室 (StrategyLabWorkspace)<br/>6策略簇 & 模板 · 12因子神经激活热力矩阵 · Walk-Forward ML训练 · 条件回测 · 参数高原扫描"]
+    Nav --> B["OMS 账单 (OmsBlotterWorkspace)<br/>Round-Trip回合复盘 · 84日盈亏热力日历 · 交互式K线B/S复盘弹窗 · 黑天鹅压测 & VaR审计"]
+    Nav -.后台守护.-> D["服务端 24h 守护引擎 (server-autopilot.ts)<br/>/api/paper/server-daemon 定时巡检与风控"]
     S -.可选高速计算桥接.-> Py["quant-engine/ (可选 Python FastAPI Sidecar)<br/>VectorBT 扫描 · NautilusTrader / MiniQMT 适配器骨架"]
 ```
 
 ---
 
-## 真实数据源覆盖全表
+## 真实数据源覆盖全表（8 大市场）
 
 | 市场 / 维度 | 真实上游公开数据源 | 拉取内容 |
 | :--- | :--- | :--- |
-| A 股行情 / 盘口 / 资金流 | 腾讯财经 (`qt.gtimg.cn`)、东方财富 (`push2` / `push2his` / `push2ex` / `datacenter-web`)、新浪资金流、上交所 (`query.sse.com.cn`) | 实时股价、真实五档盘口与逐笔成交、多周期 K 线、48 行业主力净流、暗盘潜伏、龙虎榜席位明细、ETF 真实申赎份额 |
+| A 股行情 / 盘口 / 资金流 / 财报 | 腾讯财经 (`qt.gtimg.cn`)、东方财富 (`push2` / `push2his` / `push2ex` / `datacenter-web`)、新浪资金流、上交所 (`query.sse.com.cn`) | 实时股价、五档 DOM 盘口与逐笔成交、多周期 K 线、全行业资金流、龙虎榜席位、F10 财务估值指标、ETF 真实申赎份额 |
 | 盘中快讯与排雷 | 东方财富 / 财联社盘中快讯 (`/api/market/news`) | 突发利空排雷否决 + 利好催化标注 |
-| 美股 / 日股 / 韩股 / 台股 | Yahoo Finance、TradingView Scanner、台湾证交所 TWSE、新浪美股 | 多周期 OHLCV K 线、90s 动态异动选股池、`^VIX`、`^TNX` 10Y 美债、主要股指 |
+| 港股 / 美股 / 日股 / 韩股 / 台股 | Yahoo Finance、TradingView Scanner、东方财富港股/美股接口、台湾证交所 TWSE、新浪行情 | 多周期 OHLCV K 线、动态异动选股池、`^VIX`、`^TNX` 10Y 美债、主要股指与汇率折算 |
 | 全球期货与外汇 | TradingView Futures Scanner、新浪外盘期货、Yahoo 期货主连、新浪汇率 | 实时保证金折算 CNY、富时 A50、股指/贵金属/能源/农产品多空因子 |
 | 虚拟币永续 | OKX 公开行情、L2 盘口、逐笔、K 线与资金费率 API | 全网 USDT 永续实时扫描、L2 深度盘口与逐笔成交、8 小时资金费率真结算 |
 
@@ -64,7 +66,13 @@ npm install
 npm run dev
 ```
 
-Windows 用户也可直接双击根目录的 [`启动A股资金雷达.bat`](./启动A股资金雷达.bat)，自动检测 Node 环境、安装依赖并拉起浏览器。
+### Windows 一键启动器（[`启动A股资金雷达.bat`](./启动A股资金雷达.bat)）
+Windows 用户可直接双击根目录 [`启动A股资金雷达.bat`](./启动A股资金雷达.bat)：
+- 自动检测并清理或复用已占用 `3000` 端口的服务；
+- 调用 [`scripts/dev-banner.mjs`](./scripts/dev-banner.mjs)（`--check-mode`）对比 `.next/BUILD_ID` 与 `src/`、`package.json` 时间戳：
+  - 若生产构建为最新，秒开 **`npm run start`**；
+  - 若源码有修改或未构建，自动切换为 **`npm run dev`**；
+- 就绪后自动探测端口 `3000` 连通并拉起默认浏览器（批处理本身保持纯 ASCII + CRLF 格式以彻底杜绝 `cmd.exe` 编码闪退）。
 
 ### 可选配置（非必需）
 复制 [`.env.example`](./.env.example) 为 `.env.local`（已被 `.gitignore` 忽略，绝不会泄露到 Git）：
@@ -75,18 +83,14 @@ Windows 用户也可直接双击根目录的 [`启动A股资金雷达.bat`](./�
 
 ## 研发验证与质量门禁
 
+Windows PowerShell 5.1 请使用 `; if ($?) { ... }` 串联命令：
+
 ```powershell
 # 运行量化内核单元测试 (Vitest)
 npm test
 
-# TypeScript 严格类型检查
-npx tsc --noEmit
-
-# ESLint 代码规范检查（React 19 编译器规则 0 告警）
-npm run lint
-
-# 生产构建检查
-npm run build
+# 全链路质量门禁（单测 -> TS严格类型检查 -> ESLint -> 生产构建）
+npm test; if ($?) { npx tsc --noEmit }; if ($?) { npm run lint }; if ($?) { npm run build }
 ```
 
 ---
@@ -96,38 +100,50 @@ npm run build
 ```text
 src/
 ├── app/
-│   ├── globals.css                     # Obsidian Pro v2 高对比度主题 Token 与 60fps 微动效
+│   ├── globals.css                     # QUANTUM RADAR 视觉 Token (.v5-hud-panel / .v6-laser-* / Bloomberg 主题 / 60fps动效)
 │   ├── page.tsx                        # 终端入口页
 │   └── api/
 │       ├── cache/clear/route.ts        # 全盘缓存与模拟账本重置接口
 │       ├── config/route.ts             # 本地阈值与配置接口
 │       ├── etf/{aggregate,detail,realtime,shares}/route.ts
 │       ├── holdings/{history,route,sync}/route.ts
-│       ├── market/{flow,ipo,kline,long-trajectory,news,orderbook,quant-pool,quotes,search,sector-detail,stealth,trajectory}/route.ts
-│       ├── paper/{audit,autopilot,backtest,cleared-track,correlation,evolution,global,learning-journal,param-sweep,preopen-plan,route,trade}/route.ts
+│       ├── market/{financials,flow,ipo,kline,long-trajectory,news,orderbook,quant-pool,quotes,search,sector-detail,stealth,trajectory}/route.ts
+│       ├── paper/{audit,autopilot,backtest,cleared-track,correlation,evolution,global,global/autopilot,learning-journal,param-sweep,preopen-plan,route,server-daemon,trade,train}/route.ts
 │       └── trace/{ladder,sector,stock}/route.ts
 ├── components/
-│   ├── MonitorTerminal.tsx             # 主控终端（默认量化交易台、4 大工作区、分层轮询）
-│   ├── QuantTradingWorkspace.tsx       # 7 市场统一四栏专业交易台（5模下单/ATR填价/R:R/T+1/强平条）
-│   ├── QuantChartCanvas.tsx            # TradingView v5 K线（缩放视野保持）/ 净值 / 水下回撤图
-│   ├── OrderbookLadderPanel.tsx        # 真实五档 DOM 盘口 + 逐笔成交 + 一键 T卖/T买
-│   ├── StrategyLabWorkspace.tsx        # 策略矩阵、A股+海外12因子截面诊断、回测、相关性矩阵与 2D 扫描
-│   ├── OmsBlotterWorkspace.tsx         # 回合复盘 (Round-Trip) + 逐笔台账 + 交互式 K 线复盘弹窗
-│   ├── CapitalResonancePanel.tsx       # 国家队 × 龙虎榜 × 主力三路共振意图面板
-│   ├── WallStreetOutlookCard.tsx       # 华尔街首席多空情景与风控展望卡
-│   ├── MarketHeatmapCard.tsx           # Finviz 风格全市场面积热力图
-│   └── ...                             # 行业 Sankey、龙虎榜、暗盘潜伏、个股深度诊股弹窗等
+│   ├── MonitorTerminal.tsx             # 主控终端（4 大工作区、CommandPalette、服务端守护状态、分层轮询）
+│   ├── QuantTradingWorkspace.tsx       # 8 市场统一专业交易台主容器
+│   ├── HoloHeroStage.tsx               # 顶部 Portfolio Vault 金库、8 市场瓷砖、35%集中度红线矩阵与磷光净值曲线
+│   ├── HoloWatchlistRail.tsx           # 扫盘筛选边栏（高盈利高成长 / 低吸 / 主力 / 置顶与火花线）
+│   ├── HoloAnalysisStage.tsx           # TradingView v5 K线、F10 财报剖析、11射线蒙特卡洛锥、信号三角与五维因子雷达
+│   ├── HoloOrderTicket.tsx             # 五模机构下单台（ATR自动填价、持仓股数/金额联动、Pre-Trade 门控）
+│   ├── HoloBottomAnalyticsRow.tsx      # 底部持仓/委托/风控控制台（卡片 & 矩阵表双视图）
+│   ├── OrderbookLadderPanel.tsx        # 激光前沿 DOM 五档盘口 + 逐笔成交脉冲 + 做 T 价差快挂
+│   ├── SectorParticleFlowCard.tsx      # 板块资金舞台容器（切换星图雷达 / 全市场面积热力图）
+│   ├── SectorSankeyFlowStage.tsx       # 雷达下栏资金温度计、TOP 5 净流排行与全板块可折叠矩阵
+│   ├── SectorCapitalRadarCanvas.tsx    # 3D 斐波那契粒子球星核 + 贝塞尔突触激光流光 Canvas 引擎
+│   ├── CapitalSignalBar.tsx            # 4档资金拆解、国家队双极能量对撞条与市场情绪温度计
+│   ├── StrategyLabWorkspace.tsx        # 6策略簇配权、12因子神经激活发光热力矩阵、ML训练、Walk-Forward回测与2D扫描
+│   ├── OmsBlotterWorkspace.tsx         # 回合复盘 (Round-Trip)、逐笔台账与 VaR/黑天鹅审计
+│   ├── PnlCalendarHeatmap.tsx          # 12 周（84 日）交易盈亏日历热力矩阵
+│   ├── LiveTickerTape.tsx / CommandPaletteModal.tsx / PriceAlertDrawer.tsx / TerminalStatusFooter.tsx
+│   └── ...                             # 国家队三路共振、5日轮动连板、暗盘潜伏、个股深度诊股弹窗等
 └── lib/
-    ├── quant-alpha-engine.ts           # 12 因子中性化 Alpha、Rank ICIR、TCA、ATR 风控与杠杆上限内核
+    ├── quant-alpha-engine.ts           # 12 因子中性化 Alpha、Rank ICIR、TCA、ATR 自适应止损与杠杆上限
+    ├── portfolio-telemetry.ts          # 组合敞口与35%集中度矩阵、五维因子雷达、84日日历、价格预警与夏普工具
+    ├── plain-signal-translator.ts      # 11 射线蒙特卡洛波动锥、3 顶点信号平衡三角、大白话信号与温度计推演
+    ├── quant-ml-trainer.ts             # Walk-Forward Ridge Alpha & Triple-Barrier Meta-Labeling 训练引擎
+    ├── server-autopilot.ts             # 后台 24h 守护定时巡检引擎
     ├── round-trip-analytics.ts         # Round-Trip 回合配对、MFE/MAE 抓肉率与策略簇期望矩阵
-    ├── capital-intelligence.ts         # 龙虎榜席位基因、国家队意图与华尔街宏观推演引擎
-    ├── paper-trading.ts / quant-trader.ts
-    ├── global-paper-trading.ts / global-quant-trader.ts
-    ├── backtest-engine.ts / strategy-evolution.ts / quant-guardrails.ts
-    └── __tests__/quant-core.test.ts    # Vitest 核心量化与风控单元测试
+    ├── capital-intelligence.ts         # 龙虎榜席位基因、国家队意图与华尔街宏观推演
+    ├── global-markets.ts / global-market-feeds.ts / global-paper-trading.ts / global-quant-trader.ts
+    ├── paper-trading.ts / quant-trader.ts / backtest-engine.ts / strategy-evolution.ts / quant-guardrails.ts
+    └── stat-arb-engine.ts / portfolio-optimizer.ts / feature-store.ts / execution-adapter.ts
+scripts/dev-banner.mjs                  # 终端 TrueColor ASCII 横幅 + 生产构建新鲜度检查 + 中文引导文案
+启动A股资金雷达.bat                      # Windows 一键智能启动脚本（纯 ASCII + CRLF 防闪退）
 quant-engine/                           # 可选 Python FastAPI / VectorBT / NautilusTrader / MiniQMT 桥接骨架
-design-system/a-share-capital-radar/MASTER.md  # Obsidian Pro v2 设计规范主文档
-docs/STRATEGY_FACTORS.md                # 策略因子字典与进化审计日志
+design-system/a-share-capital-radar/MASTER.md  # QUANTUM RADAR v6.0 视觉与交互设计规范主文档
+docs/STRATEGY_FACTORS.md                # 策略因子字典与进化审计日志（由 playbook/evolution JSON 自动同步）
 AGENTS.md                               # 项目架构与工程开发铁律
 ```
 

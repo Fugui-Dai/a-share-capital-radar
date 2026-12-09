@@ -27,6 +27,7 @@ export interface IpoCalendarPayload {
   todayApplyCount: number;
   todayListCount: number;
   items: IpoCalendarItem[];
+  degraded?: boolean;
 }
 
 let ipoCache: {
@@ -116,7 +117,7 @@ export async function GET() {
             'User-Agent': 'Mozilla/5.0',
             Referer: 'https://data.eastmoney.com/',
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(6500),
         }
       ).catch(() => null),
       fetch(
@@ -127,7 +128,7 @@ export async function GET() {
             'User-Agent': 'Mozilla/5.0',
             Referer: 'https://data.eastmoney.com/',
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(6500),
         }
       ).catch(() => null),
       fetch(
@@ -138,7 +139,7 @@ export async function GET() {
             'User-Agent': 'Mozilla/5.0',
             Referer: 'https://data.eastmoney.com/',
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(6500),
         }
       ).catch(() => null),
       fetch(
@@ -149,7 +150,7 @@ export async function GET() {
             'User-Agent': 'Mozilla/5.0',
             Referer: 'https://data.eastmoney.com/',
           },
-          signal: AbortSignal.timeout(5000),
+          signal: AbortSignal.timeout(6500),
         }
       ).catch(() => null),
     ]);
@@ -158,9 +159,9 @@ export async function GET() {
 
     const parseStocks = async (res: Response | null) => {
       if (!res || !res.ok) return;
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => null)) as {
         result?: { data?: Record<string, unknown>[] };
-      };
+      } | null;
       for (const row of json?.result?.data ?? []) {
         const code = String(row.SECURITY_CODE || '').trim();
         const name = String(row.SECURITY_NAME || '').trim();
@@ -201,9 +202,9 @@ export async function GET() {
 
     const parseBonds = async (res: Response | null) => {
       if (!res || !res.ok) return;
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => null)) as {
         result?: { data?: Record<string, unknown>[] };
-      };
+      } | null;
       for (const row of json?.result?.data ?? []) {
         const code = String(row.SECURITY_CODE || '').trim();
         const name = String(row.SECURITY_NAME_ABBR || '').trim();
@@ -243,28 +244,35 @@ export async function GET() {
       return dateA.localeCompare(dateB);
     });
 
+    const allFailed = !stockApplyRes && !stockListRes && !bondRes && !bondListRes;
+    if (allFailed && ipoCache.payload) {
+      return NextResponse.json({ ...ipoCache.payload, degraded: true });
+    }
+
     const payload: IpoCalendarPayload = {
       updatedAt: new Date().toISOString(),
       today,
       todayApplyCount: items.filter((i) => i.status === 'apply_today').length,
       todayListCount: items.filter((i) => i.status === 'list_today').length,
       items,
+      ...(allFailed ? { degraded: true } : {}),
     };
 
     if (items.length > 0) {
       ipoCache = { expiresAt: now + 10 * 60 * 1000, payload };
     }
     return NextResponse.json(payload);
-  } catch (err) {
-    return NextResponse.json(
-      {
-        error: err instanceof Error ? err.message : '打新日历获取失败',
-        today,
-        todayApplyCount: 0,
-        todayListCount: 0,
-        items: [],
-      },
-      { status: 500 }
-    );
+  } catch {
+    if (ipoCache.payload) {
+      return NextResponse.json({ ...ipoCache.payload, degraded: true });
+    }
+    return NextResponse.json({
+      updatedAt: new Date().toISOString(),
+      today,
+      todayApplyCount: 0,
+      todayListCount: 0,
+      items: [],
+      degraded: true,
+    });
   }
 }

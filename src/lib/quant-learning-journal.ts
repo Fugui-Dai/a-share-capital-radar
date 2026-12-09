@@ -87,6 +87,8 @@ const SLEEVE_LABELS: Record<StrategySleeveId, string> = {
   breakout_momentum: '动量突破',
   mean_reversion: '均值回归做T',
   stealth_event: '暗盘事件潜伏',
+  carry_basis: '费率基差套利',
+  stat_arb_pairs: '协整配对套利',
   manual: '人工自主委托',
 };
 
@@ -311,6 +313,8 @@ export async function generateQuantLearningEntry(
     'breakout_momentum',
     'mean_reversion',
     'stealth_event',
+    'carry_basis',
+    'stat_arb_pairs',
     'manual',
   ];
   const sleeveBreakdown: LearningSleeveStat[] = sleeveOrder.map((sid) => {
@@ -571,7 +575,7 @@ export function renderLearningEntryMarkdown(entry: QuantLearningEntry): string {
     `- **已实现净盈亏**：${entry.totalRealizedPnlRmb >= 0 ? '+' : ''}¥${entry.totalRealizedPnlRmb.toLocaleString('zh-CN')}`,
     `- **清仓校准统计**：卖飞 ${entry.soldTooEarlyTotal} 次 / 逃顶 ${entry.dodgedDropTotal} 次`,
     '',
-    '## 一、7 市场真实战绩拆解',
+    '## 一、8 市场真实战绩拆解',
     '| 市场 | 平仓数 | 胜率 | 已实现盈亏 | 累计收益率 | 当前持仓 |',
     '| --- | ---: | ---: | ---: | ---: | ---: |',
     ...entry.marketBreakdown.map(

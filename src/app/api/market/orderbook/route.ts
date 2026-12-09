@@ -17,6 +17,21 @@ export interface TapeTradeItem {
   isWhale: boolean;
 }
 
+export interface OrderbookQuoteSnapshot {
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  prevClose: number | null;
+  limitUpPrice: number | null;
+  limitDownPrice: number | null;
+  turnoverRatePct: number | null;
+  volumeRatio: number | null;
+  committeeRatioPct: number | null;
+  totalMvYi: number | null;
+  floatMvYi: number | null;
+  limitStatus: 'LIMIT_UP' | 'LIMIT_DOWN' | 'ONE_WORD_UP' | 'ONE_WORD_DOWN' | 'NORMAL';
+}
+
 export interface OrderbookPayload {
   ok: boolean;
   mode: 'LIVE_BOOK' | 'TECH_LADDER';
@@ -27,6 +42,7 @@ export interface OrderbookPayload {
   asks: OrderbookLevel[]; // sorted highest -> lowest (Ask5..Ask1)
   bids: OrderbookLevel[]; // sorted highest -> lowest (Bid1..Bid5)
   trades: TapeTradeItem[]; // latest real tick trades (newest first)
+  quoteSnapshot?: OrderbookQuoteSnapshot | null;
   updatedAt: string;
 }
 
@@ -176,7 +192,7 @@ export async function GET(req: NextRequest) {
       const tsCode = normalizeToTsCode(symbolRaw) ?? symbolRaw;
       const secid = tsCodeToSecid(tsCode);
       if (secid) {
-        const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${encodeURIComponent(secid)}&fltt=2&invt=2&fields=f43,f57,f58,f60,f170,f31,f32,f33,f34,f35,f36,f37,f38,f39,f40,f11,f12,f13,f14,f15,f16,f17,f18,f19,f20`;
+        const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${encodeURIComponent(secid)}&fltt=2&invt=2&fields=f43,f44,f45,f46,f50,f51,f52,f57,f58,f60,f116,f117,f168,f170,f191,f31,f32,f33,f34,f35,f36,f37,f38,f39,f40,f11,f12,f13,f14,f15,f16,f17,f18,f19,f20`;
         const [bookRes, ticks] = await Promise.all([
           fetch(url, {
             cache: 'no-store',
@@ -193,7 +209,27 @@ export async function GET(req: NextRequest) {
               const v = Number(d[k]);
               return Number.isFinite(v) && v > 0 ? v : 0;
             };
+            const optNum = (k: string): number | null => {
+              if (d[k] === '-' || d[k] === null || d[k] === undefined) return null;
+              const v = Number(d[k]);
+              return Number.isFinite(v) && v > 0 ? v : null;
+            };
+            const signedNum = (k: string): number | null => {
+              if (d[k] === '-' || d[k] === null || d[k] === undefined) return null;
+              const v = Number(d[k]);
+              return Number.isFinite(v) ? v : null;
+            };
             const lastPrice = num('f43') || fallbackPrice;
+            const openPx = optNum('f46');
+            const highPx = optNum('f44');
+            const lowPx = optNum('f45');
+            const prevClosePx = optNum('f60');
+            const limitUpPrice = optNum('f51');
+            const limitDownPrice = optNum('f52');
+            const turnoverRatePct = signedNum('f168');
+            const volumeRatio = optNum('f50');
+            const totalMvRaw = optNum('f116');
+            const floatMvRaw = optNum('f117');
             const rawAsks = [
               { label: '卖5', price: num('f31'), size: num('f32') },
               { label: '卖4', price: num('f33'), size: num('f34') },
@@ -209,14 +245,44 @@ export async function GET(req: NextRequest) {
               { label: '买5', price: num('f11'), size: num('f12') },
             ].filter((x) => x.price > 0);
 
+            const totalAsk = rawAsks.reduce((s, x) => s + x.size, 0);
+            const totalBid = rawBids.reduce((s, x) => s + x.size, 0);
+            const computedCommittee =
+              totalAsk + totalBid > 0
+                ? Number((((totalBid - totalAsk) / (totalBid + totalAsk)) * 100).toFixed(2))
+                : null;
+            const committeeRatioPct = signedNum('f191') ?? computedCommittee;
+
+            let limitStatus: OrderbookQuoteSnapshot['limitStatus'] = 'NORMAL';
+            if (limitUpPrice && lastPrice >= limitUpPrice - 0.001) {
+              limitStatus =
+                highPx && lowPx && Math.abs(highPx - lowPx) < 0.002 ? 'ONE_WORD_UP' : 'LIMIT_UP';
+            } else if (limitDownPrice && lastPrice <= limitDownPrice + 0.001) {
+              limitStatus =
+                highPx && lowPx && Math.abs(highPx - lowPx) < 0.002 ? 'ONE_WORD_DOWN' : 'LIMIT_DOWN';
+            }
+
+            const quoteSnapshot: OrderbookQuoteSnapshot = {
+              open: openPx,
+              high: highPx,
+              low: lowPx,
+              prevClose: prevClosePx,
+              limitUpPrice,
+              limitDownPrice,
+              turnoverRatePct,
+              volumeRatio,
+              committeeRatioPct,
+              totalMvYi: totalMvRaw ? Number((totalMvRaw / 1e8).toFixed(1)) : null,
+              floatMvYi: floatMvRaw ? Number((floatMvRaw / 1e8).toFixed(1)) : null,
+              limitStatus,
+            };
+
             if (rawAsks.length > 0 || rawBids.length > 0) {
               const maxVol = Math.max(
                 1,
                 ...rawAsks.map((x) => x.size),
                 ...rawBids.map((x) => x.size)
               );
-              const totalAsk = rawAsks.reduce((s, x) => s + x.size, 0);
-              const totalBid = rawBids.reduce((s, x) => s + x.size, 0);
               const bidRatioPct =
                 totalAsk + totalBid > 0
                   ? Math.round((totalBid / (totalAsk + totalBid)) * 100)
@@ -244,6 +310,7 @@ export async function GET(req: NextRequest) {
                   depthPct: Math.max(8, Math.round((x.size / maxVol) * 100)),
                 })),
                 trades: ticks,
+                quoteSnapshot,
                 updatedAt: new Date().toISOString(),
               };
               return NextResponse.json(payload);

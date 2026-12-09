@@ -4,6 +4,7 @@ import {
   GLOBAL_MARKET_IDS,
   GLOBAL_MARKET_META,
   getGlobalMarketSessionStatus,
+  resolveExchangeMaxLeverage,
   type GlobalInstrumentSpec,
   type GlobalMarketId,
 } from './global-markets';
@@ -15,7 +16,15 @@ import {
   type GlobalMarketFeedBundle,
 } from './global-paper-types';
 import { readGlobalPaperStore } from './global-paper-trading';
-import { evaluateCrossSectionalAlpha } from './quant-alpha-engine';
+import {
+  ALPHA_FACTOR_KEYS,
+  computeRawFactorVector,
+  evaluateCrossSectionalAlpha,
+  type RawFactorVector,
+} from './quant-alpha-engine';
+import { recordLiveCrossSectionSnapshot } from './feature-store';
+import { evaluateStockNewsImpact, getCachedNewsHeadlines } from './news-catalyst';
+import { getActiveTrainedModel, predictMetaWinProbability } from './quant-ml-trainer';
 import { registerServerCacheClearer } from './server-cache-registry';
 import { getStrategyPlaybook, type FactorMultiplierSet } from './strategy-playbook';
 
@@ -23,11 +32,13 @@ export interface DailyBar {
   high: number;
   low: number;
   close: number;
+  volume?: number;
 }
 
 export interface DatedDailyBar extends DailyBar {
   date: string;
   open: number;
+  volume?: number;
 }
 
 interface CachedBundle {
@@ -144,6 +155,7 @@ async function fetchYahooBars(
               high?: (number | null)[];
               low?: (number | null)[];
               close?: (number | null)[];
+              volume?: (number | null)[];
             }[];
           };
         }[];
@@ -155,6 +167,7 @@ async function fetchYahooBars(
     const highs = q?.high ?? [];
     const lows = q?.low ?? [];
     const closes = q?.close ?? [];
+    const volumes = q?.volume ?? [];
     const bars: DailyBar[] = [];
 
     for (let i = 0; i < closes.length; i++) {
@@ -162,7 +175,11 @@ async function fetchYahooBars(
       if (typeof c !== 'number' || !Number.isFinite(c) || c <= 0) continue;
       const h = typeof highs[i] === 'number' && Number.isFinite(highs[i]!) ? highs[i]! : c;
       const l = typeof lows[i] === 'number' && Number.isFinite(lows[i]!) ? lows[i]! : c;
-      bars.push({ high: h, low: l, close: c });
+      const v =
+        typeof volumes[i] === 'number' && Number.isFinite(volumes[i]!) && volumes[i]! >= 0
+          ? volumes[i]!
+          : undefined;
+      bars.push({ high: h, low: l, close: c, volume: v });
     }
 
     const mktState = r?.meta?.marketState ?? '';
@@ -386,19 +403,22 @@ interface SinaLivePacket {
 
 async function fetchYahooFxFallback(): Promise<GlobalFxRates | null> {
   try {
-    const [usdcny, usdjpy, usdkrw, usdtwd] = await Promise.all([
+    const [usdcny, usdhkd, usdjpy, usdkrw, usdtwd] = await Promise.all([
       fetchYahooBars('USDCNY=X'),
+      fetchYahooBars('HKD=X'),
       fetchYahooBars('JPY=X'),
       fetchYahooBars('KRW=X'),
       fetchYahooBars('TWD=X'),
     ]);
     if (!usdcny.price || usdcny.price <= 0) return null;
     const usdCny = Number(usdcny.price.toFixed(4));
+    const hkdRate = usdhkd.price && usdhkd.price > 0 ? usdhkd.price : null;
     const jpyRate = usdjpy.price && usdjpy.price > 0 ? usdjpy.price : null;
     const krwRate = usdkrw.price && usdkrw.price > 0 ? usdkrw.price : null;
     const twdRate = usdtwd.price && usdtwd.price > 0 ? usdtwd.price : null;
     return {
       USD_CNY: usdCny,
+      HKD_CNY: hkdRate ? usdCny / hkdRate : 0,
       JPY_CNY: jpyRate ? usdCny / jpyRate : 0,
       KRW_CNY: krwRate ? usdCny / krwRate : 0,
       TWD_CNY: twdRate ? usdCny / twdRate : 0,
@@ -407,6 +427,8 @@ async function fetchYahooFxFallback(): Promise<GlobalFxRates | null> {
         usdcny.prevClose && usdcny.prevClose > 0
           ? Number((((usdcny.price - usdcny.prevClose) / usdcny.prevClose) * 100).toFixed(2))
           : null,
+      usdhkd: hkdRate,
+      usdhkdChgPct: null,
       usdjpy: jpyRate,
       usdjpyChgPct: null,
       usdkrw: krwRate,
@@ -427,11 +449,14 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
     ? { ...prevGood, fxLive: true, updatedAt: new Date().toISOString() }
     : {
         USD_CNY: 0,
+        HKD_CNY: 0,
         JPY_CNY: 0,
         KRW_CNY: 0,
         TWD_CNY: 0,
         USDT_CNY: 0,
         usdcnhChgPct: null,
+        usdhkd: null,
+        usdhkdChgPct: null,
         usdjpy: null,
         usdjpyChgPct: null,
         usdkrw: null,
@@ -448,9 +473,12 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
 
   const keys = [
     'fx_susdcnh',
+    'fx_susdhkd',
+    'fx_shkdcny',
     'fx_susdjpy',
     'fx_susdkrw',
     'fx_susdtwd',
+    'rt_hkHSI',
     'b_NKY',
     'b_KOSPI',
     'gb_spy',
@@ -510,6 +538,8 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
     };
 
     const usdcnh = parseFx('fx_susdcnh');
+    const usdhkd = parseFx('fx_susdhkd');
+    const hkdcny = parseFx('fx_shkdcny');
     const usdjpy = parseFx('fx_susdjpy');
     const usdkrw = parseFx('fx_susdkrw');
     const usdtwd = parseFx('fx_susdtwd');
@@ -517,13 +547,22 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
     let fx: GlobalFxRates = unavailableFx;
     if (usdcnh.price) {
       const usdCny = usdcnh.price;
+      const resolvedHkdCny =
+        hkdcny.price && hkdcny.price > 0
+          ? hkdcny.price
+          : usdhkd.price && usdhkd.price > 0
+            ? usdCny / usdhkd.price
+            : prevGood?.HKD_CNY ?? 0;
       fx = {
         USD_CNY: usdCny,
+        HKD_CNY: resolvedHkdCny,
         JPY_CNY: usdjpy.price ? usdCny / usdjpy.price : prevGood?.JPY_CNY ?? 0,
         KRW_CNY: usdkrw.price ? usdCny / usdkrw.price : prevGood?.KRW_CNY ?? 0,
         TWD_CNY: usdtwd.price ? usdCny / usdtwd.price : prevGood?.TWD_CNY ?? 0,
         USDT_CNY: usdCny,
         usdcnhChgPct: usdcnh.chgPct,
+        usdhkd: usdhkd.price ?? prevGood?.usdhkd ?? null,
+        usdhkdChgPct: usdhkd.chgPct ?? prevGood?.usdhkdChgPct ?? null,
         usdjpy: usdjpy.price ?? prevGood?.usdjpy ?? null,
         usdjpyChgPct: usdjpy.chgPct ?? prevGood?.usdjpyChgPct ?? null,
         usdkrw: usdkrw.price ?? prevGood?.usdkrw ?? null,
@@ -576,6 +615,15 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
       const pct = Number(arr[3]);
       if (Number.isFinite(price) && price > 0 && Number.isFinite(pct)) {
         indexQuotes.set(sym, { price, changePct: Number(pct.toFixed(2)) });
+      }
+    }
+
+    const hsiArr = parseLine('rt_hkHSI');
+    if (hsiArr && hsiArr.length > 8) {
+      const price = Number(hsiArr[6]);
+      const pct = Number(hsiArr[8]);
+      if (Number.isFinite(price) && price > 0 && Number.isFinite(pct)) {
+        indexQuotes.set('HSI', { price, changePct: Number(pct.toFixed(2)) });
       }
     }
 
@@ -649,6 +697,7 @@ async function fetchYahooDynamicHotSpecs(
   forceRefresh = false
 ): Promise<{
   specs: GlobalInstrumentSpec[];
+  rawHkCount: number;
   rawUsCount: number;
   rawJpCount: number;
   rawTwCount: number;
@@ -660,6 +709,7 @@ async function fetchYahooDynamicHotSpecs(
     | {
         expiresAt: number;
         specs: GlobalInstrumentSpec[];
+        rawHkCount: number;
         rawUsCount: number;
         rawJpCount: number;
         rawTwCount: number;
@@ -672,6 +722,7 @@ async function fetchYahooDynamicHotSpecs(
   if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
     return {
       specs: cached.specs,
+      rawHkCount: cached.rawHkCount ?? 0,
       rawUsCount: cached.rawUsCount,
       rawJpCount: cached.rawJpCount,
       rawTwCount: cached.rawTwCount,
@@ -681,6 +732,7 @@ async function fetchYahooDynamicHotSpecs(
   }
 
   const specs: GlobalInstrumentSpec[] = [];
+  let rawHkCount = 0;
   let rawUsCount = 0;
   let rawJpCount = 0;
   let rawTwCount = 0;
@@ -732,6 +784,7 @@ async function fetchYahooDynamicHotSpecs(
       krKosdaqMv,
       krKosdaqUp,
       jpTvRes,
+      hkTvRes,
       futTvRes,
     ] = await Promise.all([
       yf('most_actives', 100),
@@ -759,6 +812,11 @@ async function fetchYahooDynamicHotSpecs(
       nv('marketValue/KOSDAQ'),
       nv('up/KOSDAQ'),
       tvScan('japan', {
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'Value.Traded', sortOrder: 'desc' },
+        range: [0, 220],
+      }),
+      tvScan('hongkong', {
         columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
         sort: { sortBy: 'Value.Traded', sortOrder: 'desc' },
         range: [0, 220],
@@ -894,6 +952,64 @@ async function fetchYahooDynamicHotSpecs(
     }
     specs.push(
       ...jpScored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 115)
+        .map((x) => x.spec)
+    );
+
+    // 2.5 HK Discovery: TradingView HKEX Full-Market Dynamic Radar (3,000+ universe) -> Top 115
+    const hkTv = hkTvRes as TvScanRes;
+    const hkRows = hkTv?.data ?? [];
+    rawHkCount = hkTv?.totalCount ?? hkRows.length;
+    const hkScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenHk = new Set<string>();
+    for (const row of hkRows) {
+      const full = String(row.s ?? '');
+      const d = row.d ?? [];
+      const rawCode = String(d[0] ?? full.split(':')[1] ?? '').trim();
+      if (!/^\d{1,5}$/.test(rawCode)) continue;
+      const padded = rawCode.length <= 4 ? rawCode.padStart(4, '0') : rawCode;
+      const sym = `${padded}.HK`;
+      if (anchorSet.has(sym) || seenHk.has(sym)) continue;
+      const close = Number(d[2] ?? 0);
+      const chg = Number(d[3] ?? 0);
+      const vol = Number(d[4] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const valTraded = Number(d[6] ?? 0);
+      if (!Number.isFinite(close) || close < 1.2 || valTraded < 15_000_000 || vol < 150_000) continue;
+      seenHk.add(sym);
+      const anomalyScore =
+        Math.abs(chg) * 1.6 +
+        Math.min(4.5, Math.max(0.5, relVol)) * 1.3 +
+        Math.log10(Math.max(1e6, valTraded)) * 1.1;
+      const desc = String(d[1] ?? padded).slice(0, 14);
+      hkScored.push({
+        score: anomalyScore,
+        spec: {
+          symbol: sym,
+          name: `${desc} (${padded})`.slice(0, 16),
+          market: 'HK',
+          category: Math.abs(chg) >= 2.5 ? '港股强波动异动' : '港交所活跃成交',
+          currency: 'HKD',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: close < 10 ? 3 : 2,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.2,
+          defaultTrailingPct: 4.2,
+        },
+      });
+    }
+    if (hkScored.length === 0) {
+      for (const fallbackSpec of GLOBAL_INSTRUMENTS) {
+        if (fallbackSpec.market === 'HK' && !anchorSet.has(fallbackSpec.symbol)) {
+          hkScored.push({ score: 1, spec: fallbackSpec });
+        }
+      }
+      rawHkCount = hkScored.length;
+    }
+    specs.push(
+      ...hkScored
         .sort((a, b) => b.score - a.score)
         .slice(0, 115)
         .map((x) => x.spec)
@@ -1089,6 +1205,7 @@ async function fetchYahooDynamicHotSpecs(
     g[hotYahooCacheKey] = {
       expiresAt: Date.now() + DISCOVERY_TTL_MS,
       specs,
+      rawHkCount,
       rawUsCount,
       rawJpCount,
       rawTwCount,
@@ -1096,8 +1213,54 @@ async function fetchYahooDynamicHotSpecs(
       rawFutCount,
     };
   }
-  return { specs, rawUsCount, rawJpCount, rawTwCount, rawKrCount, rawFutCount };
+  return { specs, rawHkCount, rawUsCount, rawJpCount, rawTwCount, rawKrCount, rawFutCount };
 }
+
+const okxInstLeverCacheKey = '__globalOkxInstrumentsLeverCache__' as const;
+const OKX_LEVER_TTL_MS = 60 * 60_000;
+
+async function fetchOkxSwapMaxLeverages(forceRefresh = false): Promise<Map<string, number>> {
+  const g = globalThis as unknown as Record<
+    string,
+    { expiresAt: number; levers: Map<string, number> } | undefined
+  >;
+  const cached = g[okxInstLeverCacheKey];
+  if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
+    return cached.levers;
+  }
+
+  const levers = new Map<string, number>();
+  try {
+    const res = await fetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4500),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: { instId?: string; settleCcy?: string; lever?: string }[];
+      };
+      for (const row of json?.data ?? []) {
+        const id = row.instId ?? '';
+        if (!id.endsWith('-USDT-SWAP')) continue;
+        const lv = Math.floor(Number(row.lever));
+        if (Number.isFinite(lv) && lv >= 1) {
+          levers.set(id, lv);
+        }
+      }
+      if (levers.size > 0) {
+        g[okxInstLeverCacheKey] = {
+          expiresAt: Date.now() + OKX_LEVER_TTL_MS,
+          levers,
+        };
+      }
+    }
+  } catch {
+    if (cached) return cached.levers;
+  }
+  return levers.size > 0 ? levers : (cached?.levers ?? levers);
+}
+
+const okxPrevOiCacheKey = '__globalOkxPrevOiCache__' as const;
 
 async function fetchOkxPerpMarket(
   instIds: string[],
@@ -1105,11 +1268,19 @@ async function fetchOkxPerpMarket(
 ): Promise<{
   tickers: Map<string, OkxTickerInfo>;
   fundingRates: Map<string, number>;
+  maxLeverages: Map<string, number>;
+  oiMap: Map<string, { oiUsd: number; oiDeltaPct: number | null }>;
+  basisMap: Map<string, number>;
+  bookMap: Map<string, { obi: number; spreadBps: number }>;
   hotDiscoveries: DynamicHotOkxCandidate[];
   totalUsdtSwaps: number;
 }> {
   const tickers = new Map<string, OkxTickerInfo>();
   const fundingRates = new Map<string, number>();
+  let maxLeverages = new Map<string, number>();
+  const oiMap = new Map<string, { oiUsd: number; oiDeltaPct: number | null }>();
+  const basisMap = new Map<string, number>();
+  const bookMap = new Map<string, { obi: number; spreadBps: number }>();
   let hotDiscoveries: DynamicHotOkxCandidate[] = [];
   let totalUsdtSwaps = instIds.length;
 
@@ -1129,10 +1300,36 @@ async function fetchOkxPerpMarket(
       (cachedDisc?.specs ?? []).map((s) => [s.instId, s])
     );
 
-    const tickRes = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP', {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(4500),
-    });
+    const [tickRes, fetchedLevers, oiRes, idxRes] = await Promise.all([
+      fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4500),
+      }),
+      fetchOkxSwapMaxLeverages(forceRefresh),
+      fetch('https://www.okx.com/api/v5/public/open-interest?instType=SWAP', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null),
+      fetch('https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USD', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null),
+    ]);
+    maxLeverages = fetchedLevers;
+
+    const indexPriceByCoin = new Map<string, number>();
+    if (idxRes && idxRes.ok) {
+      const idxJson = (await idxRes.json().catch(() => null)) as {
+        data?: { instId?: string; idxPx?: string }[];
+      } | null;
+      for (const row of idxJson?.data ?? []) {
+        const coin = (row.instId ?? '').replace(/-USD$/i, '');
+        const px = Number(row.idxPx);
+        if (coin && Number.isFinite(px) && px > 0) {
+          indexPriceByCoin.set(coin, px);
+        }
+      }
+    }
 
     if (tickRes.ok) {
       const json = (await tickRes.json()) as {
@@ -1168,6 +1365,12 @@ async function fetchOkxPerpMarket(
 
         if (wanted.has(id)) {
           tickers.set(id, info);
+        }
+        const coinKey = id.replace('-USDT-SWAP', '');
+        const spotIdxPx = indexPriceByCoin.get(coinKey);
+        if (spotIdxPx && spotIdxPx > 0) {
+          const basisPct = Number((((last - spotIdxPx) / spotIdxPx) * 100).toFixed(3));
+          basisMap.set(id, basisPct);
         }
         if (useCachedHot) {
           const cachedItem = cachedHotMap.get(id);
@@ -1239,11 +1442,66 @@ async function fetchOkxPerpMarket(
         }
       });
     }
+
+    if (oiRes && oiRes.ok) {
+      const oiJson = (await oiRes.json().catch(() => null)) as {
+        data?: { instId?: string; oiCcy?: string }[];
+      } | null;
+      const gOi = globalThis as unknown as Record<string, Map<string, number> | undefined>;
+      const prevOiMap = gOi[okxPrevOiCacheKey] ?? new Map<string, number>();
+      const nextPrevOi = new Map<string, number>(prevOiMap);
+      for (const row of oiJson?.data ?? []) {
+        const id = row.instId ?? '';
+        if (!id.endsWith('-USDT-SWAP')) continue;
+        const oiCoin = Number(row.oiCcy);
+        const px = tickers.get(id)?.price ?? 0;
+        if (Number.isFinite(oiCoin) && oiCoin > 0) {
+          const oiUsd = px > 0 ? Math.round(oiCoin * px) : Math.round(oiCoin);
+          const prev = prevOiMap.get(id);
+          const oiDeltaPct =
+            prev && prev > 0 ? Number((((oiCoin - prev) / prev) * 100).toFixed(2)) : null;
+          oiMap.set(id, { oiUsd, oiDeltaPct });
+          nextPrevOi.set(id, oiCoin);
+        }
+      }
+      gOi[okxPrevOiCacheKey] = nextPrevOi;
+    }
+
+    const l2Ids = instIds.slice(0, 10);
+    const bookResults = await Promise.all(
+      l2Ids.map((id) =>
+        fetch(`https://www.okx.com/api/v5/market/books?instId=${encodeURIComponent(id)}&sz=5`, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(3000),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      )
+    );
+    l2Ids.forEach((id, idx) => {
+      const bJson = bookResults[idx] as {
+        data?: { asks?: string[][]; bids?: string[][] }[];
+      } | null;
+      const top = bJson?.data?.[0];
+      const asks = top?.asks ?? [];
+      const bids = top?.bids ?? [];
+      if (asks.length > 0 && bids.length > 0) {
+        const ask1 = Number(asks[0][0]);
+        const bid1 = Number(bids[0][0]);
+        const mid = (ask1 + bid1) / 2;
+        const spreadBps = mid > 0 ? Number((((ask1 - bid1) / mid) * 10_000).toFixed(2)) : 0;
+        const bidVol = bids.reduce((s, r) => s + (Number(r[1]) || 0), 0);
+        const askVol = asks.reduce((s, r) => s + (Number(r[1]) || 0), 0);
+        const tot = bidVol + askVol;
+        const obi = tot > 0 ? Number(((bidVol - askVol) / tot).toFixed(3)) : 0;
+        bookMap.set(id, { obi, spreadBps });
+      }
+    });
   } catch {
     // ignore transient OKX errors
   }
 
-  return { tickers, fundingRates, hotDiscoveries, totalUsdtSwaps };
+  return { tickers, fundingRates, maxLeverages, oiMap, basisMap, bookMap, hotDiscoveries, totalUsdtSwaps };
 }
 
 function calcSma(values: number[], window: number): number | null {
@@ -1257,14 +1515,18 @@ function calcAtr14Pct(bars: DailyBar[], refPrice: number): number | null {
   if (bars.length < 15 || refPrice <= 0) return null;
   const start = bars.length - 14;
   let trSum = 0;
+  let flatCount = 0;
   for (let i = start; i < bars.length; i++) {
     const prevC = bars[i - 1].close;
     const h = bars[i].high;
     const l = bars[i].low;
+    if (Math.abs(h - l) < 1e-9) flatCount += 1;
     const tr = Math.max(h - l, Math.abs(h - prevC), Math.abs(l - prevC));
     trSum += tr;
   }
-  const atr = trSum / 14;
+  const rawAtr = trSum / 14;
+  // Stage-1 Yahoo Spark carries close-only bars (high === low); adjust by Garman-Klass range ratio (~1.35x)
+  const atr = flatCount === 14 ? rawAtr * 1.35 : rawAtr;
   return Number(((atr / refPrice) * 100).toFixed(2));
 }
 
@@ -1295,12 +1557,27 @@ export function buildAssetFactor(
     fundingRatePct?: number | null;
     vixPrice?: number | null;
     isDynamicHot?: boolean;
+    exchangeMaxLeverage?: number | null;
+    orderbookImbalance?: number | null;
+    spreadBps?: number | null;
+    basisPct?: number | null;
+    oiUsd?: number | null;
+    oiDeltaPct?: number | null;
     overrideMultipliers?: FactorMultiplierSet;
   }
 ): GlobalMarketAssetFactor {
   const fxToCny = getFxToCny(spec.currency, params.fx);
   const { price, prevClose, changePct, bars } = params;
-  const maxLev = GLOBAL_MARKET_META[spec.market].maxLeverage;
+  const exchangeMaxLeverage = Math.max(
+    1,
+    Math.floor(
+      typeof params.exchangeMaxLeverage === 'number' &&
+        Number.isFinite(params.exchangeMaxLeverage) &&
+        params.exchangeMaxLeverage >= 1
+        ? params.exchangeMaxLeverage
+        : resolveExchangeMaxLeverage(spec)
+    )
+  );
 
   const closes = bars.map((b) => b.close);
   if (price > 0 && closes.length > 0 && Math.abs(closes[closes.length - 1] - price) / price > 0.0005) {
@@ -1463,18 +1740,18 @@ export function buildAssetFactor(
     signalNote = `空头趋势共振 (${trendRegime}, RSI ${rsi14 ?? '--'}, 5D ${ret5dPct ?? '--'}%)`;
   }
 
-  // Institutional Safety-Capped Adaptive Leverage (常态 1.5x~3x 股市 / 2x~5x 期货 / 2x~6x 加密；仅少数 S 级放高档)
+  // Institutional Safety-Capped Adaptive Leverage (AI 推荐杠杆受风控保护；手工区可选至 exchangeMaxLeverage)
   const vol = atr14Pct ?? 2.5;
   const edgeScore =
     recommendedAction === 'LONG' ? longScore : recommendedAction === 'SHORT' ? shortScore : 50;
   let lev = 1;
   if (recommendedAction !== 'FLAT') {
-    if (maxLev <= 5) {
+    if (spec.market !== 'FUT' && spec.market !== 'CRYPTO') {
       if (edgeScore >= 82 && vol <= 3.5) lev = 3.5;
       else if (edgeScore >= 75 && vol <= 4.5) lev = 2.5;
       else if (edgeScore >= 70) lev = 1.8;
       else lev = 1.4;
-    } else if (maxLev <= 20) {
+    } else if (spec.market === 'FUT') {
       const volScale = vol <= 1.8 ? 1.0 : vol <= 3.2 ? 0.72 : 0.45;
       const base =
         edgeScore >= 82 ? 6 : edgeScore >= 76 ? 4.5 : edgeScore >= 70 ? 3.0 : 2.0;
@@ -1493,6 +1770,7 @@ export function buildAssetFactor(
                 : 2.0;
       lev = Math.max(1.5, Math.min(params.isDynamicHot ? 2.5 : 8, Number((base * volScale).toFixed(1))));
     }
+    lev = Math.max(1, Math.min(exchangeMaxLeverage, lev));
   }
 
   const recentPrecision = spec.decimals >= 5 ? 7 : Math.max(2, spec.decimals);
@@ -1525,6 +1803,12 @@ export function buildAssetFactor(
     shortScore,
     recommendedAction,
     recommendedLeverage: lev,
+    exchangeMaxLeverage,
+    orderbookImbalance: params.orderbookImbalance ?? null,
+    spreadBps: params.spreadBps ?? null,
+    basisPct: params.basisPct ?? null,
+    oiUsd: params.oiUsd ?? null,
+    oiDeltaPct: params.oiDeltaPct ?? null,
     signalNote,
     klineBars: bars.length,
     recentCloses,
@@ -1601,6 +1885,7 @@ export async function getGlobalMarketFeedBundle(
     cha50Bars,
     vixRes,
     tnxRes,
+    hsiRes,
     n225Res,
     ks11Res,
     twiiRes,
@@ -1612,6 +1897,7 @@ export async function getGlobalMarketFeedBundle(
     fetchSinaCha50Bars(forceRefresh),
     fetchYahooBars('^VIX', forceRefresh),
     fetchYahooBars('^TNX', forceRefresh),
+    fetchYahooBars('^HSI', forceRefresh),
     fetchYahooBars('^N225', forceRefresh),
     fetchYahooBars('^KS11', forceRefresh),
     fetchYahooBars('^TWII', forceRefresh),
@@ -1647,7 +1933,7 @@ export async function getGlobalMarketFeedBundle(
   }
   for (const spec of rankedYahoo) {
     const c = perMarketCount[spec.market] ?? 0;
-    if (c < 16) {
+    if (c < 32) {
       chartPrioritySet.add(spec.sourceSymbol);
       perMarketCount[spec.market] = c + 1;
     }
@@ -1724,6 +2010,10 @@ export async function getGlobalMarketFeedBundle(
       const tick = okxPerps.tickers.get(spec.sourceSymbol);
       const bars = okxCandleMap.get(spec.sourceSymbol) ?? [];
       const fr = okxPerps.fundingRates.get(spec.sourceSymbol) ?? null;
+      const okxLev = okxPerps.maxLeverages.get(spec.sourceSymbol) ?? null;
+      const oiInfo = okxPerps.oiMap.get(spec.sourceSymbol);
+      const basisPct = okxPerps.basisMap.get(spec.sourceSymbol) ?? null;
+      const bookInfo = okxPerps.bookMap.get(spec.sourceSymbol);
       const price = tick?.price ?? bars[bars.length - 1]?.close ?? 0;
       const prevClose = tick?.prev24h ?? bars[bars.length - 2]?.close ?? price;
       const changePct =
@@ -1741,6 +2031,12 @@ export async function getGlobalMarketFeedBundle(
           fundingRatePct: fr,
           vixPrice,
           isDynamicHot: extraHeldCryptoSet.has(spec.symbol),
+          exchangeMaxLeverage: okxLev,
+          orderbookImbalance: bookInfo?.obi ?? null,
+          spreadBps: bookInfo?.spreadBps ?? null,
+          basisPct,
+          oiUsd: oiInfo?.oiUsd ?? null,
+          oiDeltaPct: oiInfo?.oiDeltaPct ?? null,
         })
       );
       continue;
@@ -1805,8 +2101,8 @@ export async function getGlobalMarketFeedBundle(
       vixPrice,
       isDynamicHot: hotYahooSet.has(spec.symbol) || extraHeldYahooSet.has(spec.symbol),
     });
-    // Only admit dynamically screened equities when verified live quotes + 20d+ K-line history exist
-    if (hotYahooSet.has(spec.symbol) && !built.dataHealthy) continue;
+    // Admit dynamically screened equities if live quote exists; AI autopilot still strictly filters on a.dataHealthy
+    if (hotYahooSet.has(spec.symbol) && !built.dataHealthy && built.price <= 0) continue;
     assetsByMarket[spec.market].push(built);
   }
 
@@ -1814,6 +2110,10 @@ export async function getGlobalMarketFeedBundle(
   for (const hot of okxPerps.hotDiscoveries) {
     const bars = okxCandleMap.get(hot.instId) ?? [];
     const fr = okxPerps.fundingRates.get(hot.instId) ?? null;
+    const okxLev = okxPerps.maxLeverages.get(hot.instId) ?? null;
+    const oiInfo = okxPerps.oiMap.get(hot.instId);
+    const basisPct = okxPerps.basisMap.get(hot.instId) ?? null;
+    const bookInfo = okxPerps.bookMap.get(hot.instId);
     const decimals =
       hot.ticker.price < 0.001 ? 7 : hot.ticker.price < 0.1 ? 5 : hot.ticker.price < 10 ? 3 : 2;
     const dynamicSpec: GlobalInstrumentSpec = {
@@ -1839,8 +2139,14 @@ export async function getGlobalMarketFeedBundle(
       fundingRatePct: fr,
       vixPrice,
       isDynamicHot: true,
+      exchangeMaxLeverage: okxLev,
+      orderbookImbalance: bookInfo?.obi ?? null,
+      spreadBps: bookInfo?.spreadBps ?? null,
+      basisPct,
+      oiUsd: oiInfo?.oiUsd ?? null,
+      oiDeltaPct: oiInfo?.oiDeltaPct ?? null,
     });
-    if (built.dataHealthy) {
+    if (built.dataHealthy || built.price > 0) {
       assetsByMarket.CRYPTO.push(built);
     }
   }
@@ -1848,9 +2154,17 @@ export async function getGlobalMarketFeedBundle(
   // Build Tailored Macro Drivers per Market
   const spy = assetsByMarket.US.find((a) => a.symbol === 'SPY');
   const qqq = assetsByMarket.US.find((a) => a.symbol === 'QQQ');
+  const hsiSina = sinaPacket.indexQuotes.get('HSI');
   const n225Sina = sinaPacket.indexQuotes.get('N225');
   const kospiSina = sinaPacket.indexQuotes.get('KOSPI');
   const twiiTwse = twseQuotes.get('tse_t00.tw');
+
+  const hsiPrice = hsiSina?.price ?? hsiRes.price ?? null;
+  const hsiChg =
+    hsiSina?.changePct ??
+    (hsiRes.price && hsiRes.prevClose
+      ? Number((((hsiRes.price - hsiRes.prevClose) / hsiRes.prevClose) * 100).toFixed(2))
+      : null);
 
   const n225Price = n225Sina?.price ?? n225Res.price ?? null;
   const n225Chg =
@@ -1880,9 +2194,34 @@ export async function getGlobalMarketFeedBundle(
   >;
   const prevDynMap = gPrev[prevDynamicSymbolsKey] ?? {};
 
-  // Cross-sectional MAD/Z-Score + Rank ICIR Alpha Enrichment + Pre-Trade TCA per market
+  // Cross-sectional 18 Orthogonal Factors + ML Trained Weights + Dynamic Liquidity TCA + Meta-Labeling P(win)
+  const cachedHeadlines = getCachedNewsHeadlines();
+  const benchSymbolByMarket: Record<GlobalMarketId, string> = {
+    HK: '2800.HK',
+    US: 'SPY',
+    JP: '1306.T',
+    KR: '005930.KS',
+    TW: '2330.TW',
+    FUT: 'ES=F',
+    CRYPTO: 'BTC-USDT',
+  };
+  const todayIso = new Date().toISOString().slice(0, 10);
   for (const m of GLOBAL_MARKET_IDS) {
+    if (cachedHeadlines.length > 0) {
+      for (const a of assetsByMarket[m]) {
+        if (!a.dataHealthy) continue;
+        a.newsSentimentScore = evaluateStockNewsImpact(
+          a.name,
+          a.symbol,
+          a.category,
+          cachedHeadlines
+        ).sentimentScore;
+      }
+    }
     const feeBps = Math.round(GLOBAL_MARKET_META[m].feeRate * 20_000);
+    const trained = getActiveTrainedModel(m);
+    const benchCloses =
+      assetsByMarket[m].find((x) => x.symbol === benchSymbolByMarket[m])?.recentCloses ?? [];
     const alphaMap = evaluateCrossSectionalAlpha({
       items: assetsByMarket[m]
         .filter((a) => a.dataHealthy && (a.recentCloses?.length ?? 0) >= 12)
@@ -1895,22 +2234,96 @@ export async function getGlobalMarketFeedBundle(
             typeof a.fundingRatePct === 'number'
               ? -a.fundingRatePct * 100
               : a.changePct * 0.4,
+          orderbookImbalance: a.orderbookImbalance ?? null,
+          spreadBps: a.spreadBps ?? null,
+          oiDeltaPct: a.oiDeltaPct ?? null,
+          fundingRatePct: a.fundingRatePct ?? null,
+          basisPct: a.basisPct ?? null,
+          newsSentimentScore: a.newsSentimentScore ?? null,
+          benchmarkCloses: benchCloses,
+          advUsd: a.volume24hUsd ?? null,
           sector: a.category,
           feeBps,
           carryBps: m === 'CRYPTO' ? 4 : m === 'FUT' ? 1 : 3,
         })),
+      learnedWeights: trained?.ridge.weights,
     });
+
+    const marketAtrs = assetsByMarket[m]
+      .map((x) => x.atr14Pct)
+      .filter((v): v is number => typeof v === 'number' && v > 0);
+    const regimeVol =
+      marketAtrs.length > 0
+        ? marketAtrs.reduce((s, v) => s + v, 0) / marketAtrs.length
+        : 2.4;
+
+    const liveSnapRows: {
+      date: string;
+      symbol: string;
+      sector?: string;
+      close: number;
+      atrPct: number;
+      regimeVol: number;
+      features: RawFactorVector;
+    }[] = [];
 
     for (const a of assetsByMarket[m]) {
       const rep = alphaMap.get(a.symbol);
       if (!rep) continue;
       a.alphaReport = rep;
-      const zAdj = Math.max(-12, Math.min(12, Math.round(rep.compositeZ * 6.5)));
+      const zAdj = Math.max(-14, Math.min(14, Math.round(rep.compositeZ * 7.0)));
       a.longScore = Math.max(0, Math.min(100, a.longScore + zAdj));
       a.shortScore = Math.max(0, Math.min(100, a.shortScore - zAdj));
-      if (!rep.passesTCA && a.recommendedAction !== 'FLAT') {
-        a.signalNote = `${a.signalNote} · TCA净Alpha(${rep.netAlphaBps}bps)偏薄`;
+      const dirSign: 1 | -1 = rep.compositeZ >= 0 ? 1 : -1;
+      a.mlPredictedReturnBps = Math.round(rep.compositeZ * Math.max(1, a.atr14Pct ?? 2.2) * 52);
+      // Unified Train-Serve Meta-Labeler feature #5: exact same flowContrarian rawValue unit as training
+      const flowRawVal = rep.factors.find((f) => f.key === 'flowContrarian')?.rawValue ?? 0;
+      a.mlWinProbability = predictMetaWinProbability(trained?.metaLabeler, {
+        absSignalZ: Math.abs(rep.compositeZ),
+        atrPct: a.atr14Pct ?? 2.4,
+        regimeVol,
+        directionSign: dirSign,
+        flowStrength: flowRawVal,
+      });
+
+      const baseDirScore = Math.max(a.longScore, a.shortScore);
+      if (!rep.passesTCA && baseDirScore < 82) {
+        a.recommendedAction = 'FLAT';
+        a.signalNote = `${a.signalNote} · TCA净Alpha(${rep.netAlphaBps}bps)不足，主动规避摩擦`;
+      } else if (a.mlWinProbability < 0.44 && a.recommendedAction !== 'FLAT') {
+        a.recommendedAction = 'FLAT';
+        a.signalNote = `${a.signalNote} · Meta胜率(${Math.round(a.mlWinProbability * 100)}%)偏低空仓观望`;
       }
+
+      if (a.dataHealthy && (a.recentCloses?.length ?? 0) >= 12) {
+        const rawVec = computeRawFactorVector({
+          closes: a.recentCloses ?? [a.price],
+          changePct: a.changePct,
+          atr14Pct: a.atr14Pct,
+          flowSignal: flowRawVal,
+          fundingRatePct: a.fundingRatePct ?? null,
+          orderbookImbalance: a.orderbookImbalance ?? null,
+          oiDeltaPct: a.oiDeltaPct ?? null,
+          basisPct: a.basisPct ?? null,
+          newsSentimentScore: a.newsSentimentScore ?? null,
+          benchmarkCloses: benchCloses,
+        });
+        for (const fk of ALPHA_FACTOR_KEYS) {
+          if (!Number.isFinite(rawVec[fk])) rawVec[fk] = 0;
+        }
+        liveSnapRows.push({
+          date: todayIso,
+          symbol: a.symbol,
+          sector: a.category,
+          close: a.price,
+          atrPct: a.atr14Pct ?? regimeVol,
+          regimeVol,
+          features: rawVec,
+        });
+      }
+    }
+    if (liveSnapRows.length > 0) {
+      recordLiveCrossSectionSnapshot(m, liveSnapRows);
     }
 
     assetsByMarket[m].sort((a, b) => {
@@ -1995,6 +2408,22 @@ export async function getGlobalMarketFeedBundle(
       : null;
 
   const drivers: Record<GlobalMarketId, GlobalMarketDriverSummary> = {
+    HK: makeSummary('HK', {
+      indexName: '恒生指数 HSI',
+      indexPrice: hsiPrice,
+      indexChangePct: hsiChg,
+      macroLine: `港元汇率 HKD/CNY ${sinaPacket.fx.HKD_CNY > 0 ? sinaPacket.fx.HKD_CNY.toFixed(4) : '--'} · 港交所3000+全池动态扫雷`,
+      macroBias: calcBias(hsiChg, vixPrice),
+      vixPrice,
+      us10yYield: null,
+      avgFundingRatePct: null,
+      fxPairLabel: 'HKD/CNY',
+      fxPrice: sinaPacket.fx.HKD_CNY > 0 ? Number(sinaPacket.fx.HKD_CNY.toFixed(4)) : null,
+      fxChangePct: sinaPacket.fx.usdhkdChgPct,
+      rawScreenedCount:
+        hotYahooMeta.rawHkCount +
+        GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.market === 'HK').length,
+    }),
     US: makeSummary('US', {
       indexName: '纳指100 / 标普500',
       indexPrice: qqq?.price ?? spy?.price ?? null,
@@ -2144,6 +2573,7 @@ async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
               high?: (number | null)[];
               low?: (number | null)[];
               close?: (number | null)[];
+              volume?: (number | null)[];
             }[];
           };
         }[];
@@ -2156,6 +2586,7 @@ async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
     const highs = q?.high ?? [];
     const lows = q?.low ?? [];
     const closes = q?.close ?? [];
+    const volumes = q?.volume ?? [];
     const out: DatedDailyBar[] = [];
     for (let i = 0; i < closes.length; i++) {
       const ts = tsList[i];
@@ -2174,7 +2605,11 @@ async function fetchYahooDatedBars(symbol: string): Promise<DatedDailyBar[]> {
         typeof lows[i] === 'number' && Number.isFinite(lows[i]!) && lows[i]! > 0
           ? lows[i]!
           : Math.min(o, c);
-      out.push({ date: d, open: o, high: h, low: l, close: c });
+      const v =
+        typeof volumes[i] === 'number' && Number.isFinite(volumes[i]!) && volumes[i]! >= 0
+          ? volumes[i]!
+          : undefined;
+      out.push({ date: d, open: o, high: h, low: l, close: c, volume: v });
     }
     if (out.length > 0) {
       cache.set(`y:${symbol}`, { expiresAt: Date.now() + 10 * 60_000, bars: out });
@@ -2212,6 +2647,7 @@ async function fetchOkxDatedBars(instId: string): Promise<DatedDailyBar[]> {
       const h = Number(row?.[2]);
       const l = Number(row?.[3]);
       const c = Number(row?.[4]);
+      const v = Number(row?.[5]);
       if (Number.isFinite(ms) && Number.isFinite(c) && c > 0) {
         out.push({
           date: new Date(ms).toISOString().slice(0, 10),
@@ -2219,6 +2655,7 @@ async function fetchOkxDatedBars(instId: string): Promise<DatedDailyBar[]> {
           high: Number.isFinite(h) && h > 0 ? h : c,
           low: Number.isFinite(l) && l > 0 ? l : c,
           close: c,
+          volume: Number.isFinite(v) && v >= 0 ? v : undefined,
         });
       }
     }
@@ -2284,29 +2721,33 @@ export async function fetchGlobalMarketHistoricalBars(market: GlobalMarketId): P
 }> {
   const specs = GLOBAL_INSTRUMENTS.filter((s) => s.market === market).slice(0, 36);
   const benchSymbol =
-    market === 'US'
-      ? '^GSPC'
-      : market === 'JP'
-        ? '^N225'
-        : market === 'KR'
-          ? '^KS11'
-          : market === 'TW'
-            ? '^TWII'
-            : market === 'FUT'
-              ? 'GC=F'
-              : 'BTC-USDT-SWAP';
+    market === 'HK'
+      ? '^HSI'
+      : market === 'US'
+        ? '^GSPC'
+        : market === 'JP'
+          ? '^N225'
+          : market === 'KR'
+            ? '^KS11'
+            : market === 'TW'
+              ? '^TWII'
+              : market === 'FUT'
+                ? 'GC=F'
+                : 'BTC-USDT-SWAP';
   const benchmarkLabel =
-    market === 'US'
-      ? '标普500 (^GSPC)'
-      : market === 'JP'
-        ? '日经225 (^N225)'
-        : market === 'KR'
-          ? '韩国 KOSPI (^KS11)'
-          : market === 'TW'
-            ? '台湾加权 (^TWII)'
-            : market === 'FUT'
-              ? 'COMEX 黄金 (GC=F)'
-              : 'BTC 永续合约';
+    market === 'HK'
+      ? '恒生指数 (^HSI)'
+      : market === 'US'
+        ? '标普500 (^GSPC)'
+        : market === 'JP'
+          ? '日经225 (^N225)'
+          : market === 'KR'
+            ? '韩国 KOSPI (^KS11)'
+            : market === 'TW'
+              ? '台湾加权 (^TWII)'
+              : market === 'FUT'
+                ? 'COMEX 黄金 (GC=F)'
+                : 'BTC 永续合约';
 
   const [sinaPacket, benchmarkBars] = await Promise.all([
     fetchSinaLivePacket(),

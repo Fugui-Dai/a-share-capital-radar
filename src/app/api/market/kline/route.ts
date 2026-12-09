@@ -4,16 +4,18 @@ import { fetchSymbolHistoryForChart } from '@/lib/global-market-feeds';
 import { GLOBAL_MARKET_IDS, type AllMarketTabId, type GlobalMarketId } from '@/lib/global-markets';
 import { normalizeToTsCode, tsCodeToSecid } from '@/lib/live-quotes';
 
-type KlineTimeframe = '15m' | '1h' | '1d' | '1w';
+export type KlineTimeframe = 'intraday' | '5m' | '15m' | '30m' | '1h' | '1d' | '1w';
+export type KlineFqt = 0 | 1 | 2;
 
-interface MultiTfBar {
-  time: string | number; // string YYYY-MM-DD for 1d/1w; unix sec for 15m/1h
+export interface MultiTfBar {
+  time: string | number; // string YYYY-MM-DD for 1d/1w; unix sec for intraday/5m/15m/30m/1h
   date: string;
   open: number;
   high: number;
   low: number;
   close: number;
   volume: number;
+  vwap?: number;
 }
 
 function isGlobalMarketId(v: string): v is GlobalMarketId {
@@ -22,8 +24,23 @@ function isGlobalMarketId(v: string): v is GlobalMarketId {
 
 function normalizeTf(raw: string | null): KlineTimeframe {
   const s = (raw ?? '1d').toLowerCase();
-  if (s === '15m' || s === '1h' || s === '1w') return s;
+  if (
+    s === 'intraday' ||
+    s === '5m' ||
+    s === '15m' ||
+    s === '30m' ||
+    s === '1h' ||
+    s === '1w'
+  ) {
+    return s;
+  }
   return '1d';
+}
+
+function normalizeFqt(raw: string | null): KlineFqt {
+  const n = Number(raw);
+  if (n === 0 || n === 2) return n;
+  return 1;
 }
 
 function parseEmBarTimeToUnixSec(rawDateTime: string): number {
@@ -35,33 +52,100 @@ function parseEmBarTimeToUnixSec(rawDateTime: string): number {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
+async function fetchAShareIntraday(
+  symbol: string
+): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
+  const tsCode = normalizeToTsCode(symbol) ?? symbol;
+  const secid = tsCodeToSecid(tsCode);
+  if (!secid) return { bars: [], prevClose: null };
+
+  const url = `https://push2his.eastmoney.com/api/qt/stock/trends2/get?secid=${encodeURIComponent(
+    secid
+  )}&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13&fields2=f51,f52,f53,f54,f55,f56,f57,f58&ndays=1&iscr=0`;
+  const json = await httpGetJsonWithRetry<{
+    data?: { preClose?: number; prePrice?: number; trends?: string[] };
+  }>(url, 1);
+
+  const rawPre = Number(json?.data?.preClose ?? json?.data?.prePrice);
+  const prevClose = Number.isFinite(rawPre) && rawPre > 0 ? rawPre : null;
+  const trends = json?.data?.trends ?? [];
+  const out: MultiTfBar[] = [];
+
+  for (const row of trends) {
+    const parts = String(row).split(',');
+    const dt = parts[0] ?? '';
+    const o = Number(parts[1]) || 0;
+    const c = Number(parts[2]) || 0;
+    const h = Number(parts[3]) || 0;
+    const l = Number(parts[4]) || 0;
+    const turnover = Number(parts[6]) || Number(parts[5]) || 0;
+    const avgPx = Number(parts[7]) || 0;
+    if (!dt || c <= 0) continue;
+    const ts = parseEmBarTimeToUnixSec(dt);
+    if (ts === 0) continue;
+    out.push({
+      time: ts,
+      date: dt,
+      open: o > 0 ? o : c,
+      high: h > 0 ? h : c,
+      low: l > 0 ? l : c,
+      close: c,
+      volume: turnover,
+      vwap: avgPx > 0 ? avgPx : c,
+    });
+  }
+
+  return { bars: out, prevClose };
+}
+
 async function fetchAShareMultiTf(
   symbol: string,
   tf: KlineTimeframe,
+  fqt: KlineFqt,
   limit: number
-): Promise<MultiTfBar[]> {
-  if (tf === '1d') {
+): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
+  if (tf === 'intraday') {
+    return fetchAShareIntraday(symbol);
+  }
+
+  if (tf === '1d' && fqt === 1) {
     const bars = await fetchEtfDailyBars(symbol, limit);
-    return bars.map((b) => ({
-      time: b.date,
-      date: b.date,
-      open: b.open,
-      high: b.high,
-      low: b.low,
-      close: b.close,
-      volume: b.turnoverYuan ?? 0,
-    }));
+    return {
+      bars: bars.map((b) => ({
+        time: b.date,
+        date: b.date,
+        open: b.open,
+        high: b.high,
+        low: b.low,
+        close: b.close,
+        volume: b.turnoverYuan ?? 0,
+      })),
+      prevClose: bars.length >= 2 ? bars[bars.length - 2].close : null,
+    };
   }
 
   const tsCode = normalizeToTsCode(symbol) ?? symbol;
   const secid = tsCodeToSecid(tsCode);
-  if (!secid) return [];
+  if (!secid) return { bars: [], prevClose: null };
 
-  const klt = tf === '15m' ? 15 : tf === '1h' ? 60 : 102;
-  const url = `http://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=${klt}&fqt=1&end=20500101&lmt=${limit}`;
+  const klt =
+    tf === '5m'
+      ? 5
+      : tf === '15m'
+        ? 15
+        : tf === '30m'
+          ? 30
+          : tf === '1h'
+            ? 60
+            : tf === '1d'
+              ? 101
+              : 102;
+  const url = `http://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=${klt}&fqt=${fqt}&end=20500101&lmt=${limit}`;
   const json = await httpGetJsonWithRetry<{ data?: { klines?: string[] } }>(url, 1);
   const klines = json?.data?.klines ?? [];
   const out: MultiTfBar[] = [];
+  const isIntraday = tf === '5m' || tf === '15m' || tf === '30m' || tf === '1h';
+
   for (const line of klines) {
     const parts = String(line).split(',');
     const dt = parts[0] ?? '';
@@ -71,7 +155,6 @@ async function fetchAShareMultiTf(
     const l = Number(parts[4]) || 0;
     const turnover = Number(parts[6]) || 0;
     if (!dt || c <= 0) continue;
-    const isIntraday = tf === '15m' || tf === '1h';
     const timeVal: string | number = isIntraday ? parseEmBarTimeToUnixSec(dt) : dt.slice(0, 10);
     if (isIntraday && timeVal === 0) continue;
     out.push({
@@ -84,7 +167,10 @@ async function fetchAShareMultiTf(
       volume: turnover,
     });
   }
-  return out;
+  return {
+    bars: out,
+    prevClose: out.length >= 2 ? out[out.length - 2].close : null,
+  };
 }
 
 async function fetchGlobalMultiTf(
@@ -92,10 +178,13 @@ async function fetchGlobalMultiTf(
   symbol: string,
   tf: KlineTimeframe,
   limit: number
-): Promise<MultiTfBar[]> {
-  if (tf === '1d' || symbol === 'CHA50') {
+): Promise<{ bars: MultiTfBar[]; prevClose: number | null }> {
+  if (symbol === 'CHA50' && tf === 'intraday') {
+    return { bars: [], prevClose: null };
+  }
+  if ((tf === '1d' || symbol === 'CHA50') && tf !== 'intraday') {
     const bars = await fetchSymbolHistoryForChart(market, symbol);
-    return bars.slice(-limit).map((b) => ({
+    const sliced = bars.slice(-limit).map((b) => ({
       time: b.date,
       date: b.date,
       open: b.open,
@@ -104,19 +193,39 @@ async function fetchGlobalMultiTf(
       close: b.close,
       volume: 0,
     }));
+    return {
+      bars: sliced,
+      prevClose: sliced.length >= 2 ? sliced[sliced.length - 2].close : null,
+    };
   }
 
   if (market === 'CRYPTO') {
     const instId = symbol.endsWith('-SWAP') ? symbol : `${symbol}-SWAP`;
-    const okxBar = tf === '15m' ? '15m' : tf === '1h' ? '1H' : '1W';
+    const okxBar =
+      tf === 'intraday'
+        ? '1m'
+        : tf === '5m'
+          ? '5m'
+          : tf === '15m'
+            ? '15m'
+            : tf === '30m'
+              ? '30m'
+              : tf === '1h'
+                ? '1H'
+                : '1W';
+    const effLimit = tf === 'intraday' ? 240 : limit;
     const res = await fetch(
-      `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(instId)}&bar=${okxBar}&limit=${limit}`,
+      `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(
+        instId
+      )}&bar=${okxBar}&limit=${effLimit}`,
       { cache: 'no-store', signal: AbortSignal.timeout(6000) }
     );
-    if (!res.ok) return [];
+    if (!res.ok) return { bars: [], prevClose: null };
     const json = (await res.json()) as { data?: string[][] };
     const raw = json?.data ?? [];
     const out: MultiTfBar[] = [];
+    let cumPV = 0;
+    let cumV = 0;
     for (let i = raw.length - 1; i >= 0; i--) {
       const row = raw[i];
       const ms = Number(row?.[0]);
@@ -126,7 +235,11 @@ async function fetchGlobalMultiTf(
       const c = Number(row?.[4]);
       const vol = Number(row?.[7] ?? row?.[5]) || 0;
       if (!Number.isFinite(ms) || !Number.isFinite(c) || c <= 0) continue;
-      const dateIso = new Date(ms).toISOString();
+      const dateIso = new Date(ms + 8 * 3600_000).toISOString();
+      const typical = ((o > 0 ? o : c) + (h > 0 ? h : c) + (l > 0 ? l : c) + c) / 4;
+      const vSafe = Math.max(0, vol);
+      cumPV += typical * vSafe;
+      cumV += vSafe;
       out.push({
         time: tf === '1w' ? dateIso.slice(0, 10) : Math.floor(ms / 1000),
         date: tf === '1w' ? dateIso.slice(0, 10) : dateIso.slice(0, 16).replace('T', ' '),
@@ -135,14 +248,40 @@ async function fetchGlobalMultiTf(
         low: l > 0 ? l : c,
         close: c,
         volume: vol,
+        vwap: tf === 'intraday' ? (cumV > 0 ? cumPV / cumV : c) : undefined,
       });
     }
-    return out;
+    return {
+      bars: out,
+      prevClose: out.length > 0 ? out[0].open : null,
+    };
   }
 
-  // Yahoo Finance multi-timeframe
-  const yInterval = tf === '15m' ? '15m' : tf === '1h' ? '1h' : '1wk';
-  const yRange = tf === '15m' ? '5d' : tf === '1h' ? '1mo' : '2y';
+  // Yahoo Finance multi-timeframe & intraday
+  const yInterval =
+    tf === 'intraday'
+      ? '2m'
+      : tf === '5m'
+        ? '5m'
+        : tf === '15m'
+          ? '15m'
+          : tf === '30m'
+            ? '30m'
+            : tf === '1h'
+              ? '1h'
+              : '1wk';
+  const yRange =
+    tf === 'intraday'
+      ? '1d'
+      : tf === '5m'
+        ? '5d'
+        : tf === '15m'
+          ? '5d'
+          : tf === '30m'
+            ? '1mo'
+            : tf === '1h'
+              ? '1mo'
+              : '2y';
   const res = await fetch(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
       symbol
@@ -153,10 +292,11 @@ async function fetchGlobalMultiTf(
       signal: AbortSignal.timeout(6000),
     }
   );
-  if (!res.ok) return [];
+  if (!res.ok) return { bars: [], prevClose: null };
   const json = (await res.json()) as {
     chart?: {
       result?: {
+        meta?: { chartPreviousClose?: number; previousClose?: number };
         timestamp?: number[];
         indicators?: {
           quote?: {
@@ -171,25 +311,40 @@ async function fetchGlobalMultiTf(
     };
   };
   const r = json?.chart?.result?.[0];
+  const prevRaw = Number(r?.meta?.previousClose ?? r?.meta?.chartPreviousClose);
+  const prevClose = Number.isFinite(prevRaw) && prevRaw > 0 ? prevRaw : null;
   const tsList = r?.timestamp ?? [];
   const q = r?.indicators?.quote?.[0];
   const out: MultiTfBar[] = [];
+  let cumPV = 0;
+  let cumV = 0;
   for (let i = 0; i < (q?.close?.length ?? 0); i++) {
     const ts = tsList[i];
     const c = q?.close?.[i];
     if (!ts || typeof c !== 'number' || !Number.isFinite(c) || c <= 0) continue;
+    const o = typeof q?.open?.[i] === 'number' && q.open[i]! > 0 ? q.open[i]! : c;
+    const h = typeof q?.high?.[i] === 'number' && q.high[i]! > 0 ? q.high[i]! : c;
+    const l = typeof q?.low?.[i] === 'number' && q.low[i]! > 0 ? q.low[i]! : c;
+    const vol = typeof q?.volume?.[i] === 'number' ? q.volume[i]! : 0;
+    const typical = (h + l + c) / 3;
+    cumPV += typical * Math.max(0, vol);
+    cumV += Math.max(0, vol);
     const dateIso = new Date(ts * 1000).toISOString();
     out.push({
       time: tf === '1w' ? dateIso.slice(0, 10) : ts,
       date: tf === '1w' ? dateIso.slice(0, 10) : dateIso.slice(0, 16).replace('T', ' '),
-      open: typeof q?.open?.[i] === 'number' && q.open[i]! > 0 ? q.open[i]! : c,
-      high: typeof q?.high?.[i] === 'number' && q.high[i]! > 0 ? q.high[i]! : c,
-      low: typeof q?.low?.[i] === 'number' && q.low[i]! > 0 ? q.low[i]! : c,
+      open: o,
+      high: h,
+      low: l,
       close: c,
-      volume: typeof q?.volume?.[i] === 'number' ? q.volume[i]! : 0,
+      volume: vol,
+      vwap: tf === 'intraday' ? (cumV > 0 ? cumPV / cumV : c) : undefined,
     });
   }
-  return out.slice(-limit);
+  return {
+    bars: tf === 'intraday' ? out : out.slice(-limit),
+    prevClose,
+  };
 }
 
 export async function GET(req: NextRequest) {
@@ -198,6 +353,7 @@ export async function GET(req: NextRequest) {
     const marketRaw = (req.nextUrl.searchParams.get('market') ?? 'A').toUpperCase();
     const symbol = (req.nextUrl.searchParams.get('symbol') ?? '').trim();
     const tf = normalizeTf(req.nextUrl.searchParams.get('tf'));
+    const fqt = normalizeFqt(req.nextUrl.searchParams.get('fqt'));
     const limit = Math.min(240, Math.max(20, Number(req.nextUrl.searchParams.get('limit') ?? 120) || 120));
 
     if (!symbol) {
@@ -207,9 +363,9 @@ export async function GET(req: NextRequest) {
     const market: AllMarketTabId =
       marketRaw === 'A' || isGlobalMarketId(marketRaw) ? (marketRaw as AllMarketTabId) : 'A';
 
-    const bars =
+    const data =
       market === 'A'
-        ? await fetchAShareMultiTf(symbol, tf, limit)
+        ? await fetchAShareMultiTf(symbol, tf, fqt, limit)
         : await fetchGlobalMultiTf(market, symbol, tf, limit);
 
     return NextResponse.json({
@@ -217,7 +373,9 @@ export async function GET(req: NextRequest) {
       market,
       symbol,
       tf,
-      bars,
+      fqt,
+      prevClose: data.prevClose,
+      bars: data.bars,
     });
   } catch (err) {
     return NextResponse.json(

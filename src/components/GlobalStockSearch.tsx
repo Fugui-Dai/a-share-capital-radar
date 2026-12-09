@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import { Loader2, Search, X, Zap } from 'lucide-react';
 import type { StockSearchResultItem } from '@/app/api/market/search/route';
 
 interface GlobalStockSearchProps {
   onSelectStock: (tsCode: string) => void;
+  onTradeStock?: (tsCode: string) => void;
 }
 
 export default function GlobalStockSearch({
   onSelectStock,
+  onTradeStock,
 }: GlobalStockSearchProps) {
   const [query, setQuery] = useState('');
   const [searchedQuery, setSearchedQuery] = useState('');
@@ -65,7 +67,7 @@ export default function GlobalStockSearch({
     !loading && searchedQuery === trimmedQuery && items.length > 0;
 
   return (
-    <div ref={boxRef} className="relative w-full max-w-[440px] sm:w-[290px] lg:w-[360px]">
+    <div ref={boxRef} className="relative w-full max-w-[440px] sm:w-[240px] xl:w-[300px]">
       <div className="relative flex items-center">
         <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
         <input
@@ -100,7 +102,7 @@ export default function GlobalStockSearch({
             }
           }}
           placeholder="搜全A股代码/简称 · 估值/筹码/主力诊股"
-          className="w-full rounded-lg border border-slate-700/80 bg-[#131822] py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-amber-400/60 focus:bg-[#171e2b]"
+          className="h-9 w-full rounded-xl border border-slate-700/80 bg-[#131822] pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-amber-400/60 focus:bg-[#171e2b]"
         />
         {loading ? (
           <Loader2 className="absolute right-2.5 h-3.5 w-3.5 animate-spin text-amber-400" aria-hidden="true" />
@@ -155,6 +157,21 @@ export default function GlobalStockSearch({
                       {item.marketLabel} · 研判
                     </span>
                   </button>
+                  {onTradeStock && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTradeStock(item.tsCode);
+                        setOpen(false);
+                      }}
+                      title="直达交易台下单"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/30"
+                    >
+                      <Zap className="h-3 w-3" />
+                      <span>交易</span>
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

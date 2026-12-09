@@ -124,20 +124,16 @@ export default function LhbBoardCard({
           </div>
         )}
 
-        <div
-          className={`flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-xs tabular-nums ${
-            compact ? 'w-full' : ''
-          }`}
-        >
-          <div className="bd-inset inline-flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1 font-mono text-xs">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+          <div className="bd-inset inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs">
             {compact && (
-              <span className="shrink-0 text-purple-200">
+              <span className="text-purple-200">
                 {marketNews?.lhbDate?.slice(5) ?? '--'}
               </span>
             )}
-            <span className="shrink-0 text-slate-300">净额</span>
+            <span className="text-slate-300">净额</span>
             <span
-              className={`shrink-0 font-bold ${
+              className={`font-bold ${
                 stats.netSumYi >= 0 ? 'text-red-300' : 'text-emerald-300'
               }`}
             >
@@ -145,11 +141,11 @@ export default function LhbBoardCard({
             </span>
           </div>
 
-          <div className="bd-inset inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border p-0.5 text-xs">
+          <div className="bd-inset flex flex-wrap gap-1 rounded-lg border p-1 text-xs">
             <button
               type="button"
               onClick={() => setFilterMode('all')}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 font-semibold transition ${
+              className={`h-7 cursor-pointer rounded-md px-2 font-semibold transition ${
                 filterMode === 'all'
                   ? 'bg-white/[0.15] text-white'
                   : 'text-slate-300 hover:text-white'
@@ -160,7 +156,7 @@ export default function LhbBoardCard({
             <button
               type="button"
               onClick={() => setFilterMode('inst')}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 font-semibold transition ${
+              className={`h-7 cursor-pointer rounded-md px-2 font-semibold transition ${
                 filterMode === 'inst'
                   ? 'bg-sky-500/25 text-sky-200'
                   : 'text-slate-300 hover:text-white'
@@ -171,7 +167,7 @@ export default function LhbBoardCard({
             <button
               type="button"
               onClick={() => setFilterMode('quant')}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 font-semibold transition ${
+              className={`h-7 cursor-pointer rounded-md px-2 font-semibold transition ${
                 filterMode === 'quant'
                   ? 'bg-amber-500/25 text-amber-200'
                   : 'text-slate-300 hover:text-white'
@@ -182,7 +178,7 @@ export default function LhbBoardCard({
             <button
               type="button"
               onClick={() => setFilterMode('buy')}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 font-semibold transition ${
+              className={`h-7 cursor-pointer rounded-md px-2 font-semibold transition ${
                 filterMode === 'buy'
                   ? 'bg-red-500/25 text-red-200'
                   : 'text-slate-300 hover:text-white'
@@ -193,7 +189,7 @@ export default function LhbBoardCard({
             <button
               type="button"
               onClick={() => setFilterMode('sell')}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-0.5 font-semibold transition ${
+              className={`h-7 cursor-pointer rounded-md px-2 font-semibold transition ${
                 filterMode === 'sell'
                   ? 'bg-emerald-500/25 text-emerald-200'
                   : 'text-slate-300 hover:text-white'
@@ -204,7 +200,7 @@ export default function LhbBoardCard({
             <button
               type="button"
               onClick={() => setFilterMode('limitup')}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 font-semibold transition ${
+              className={`inline-flex h-7 cursor-pointer items-center gap-0.5 rounded-md px-2 font-semibold transition ${
                 filterMode === 'limitup'
                   ? 'bg-amber-500/25 text-amber-100'
                   : 'text-slate-300 hover:text-white'
@@ -302,10 +298,10 @@ export default function LhbBoardCard({
                             e.stopPropagation();
                             onTradeStock(row.tsCode);
                           }}
-                          title="直达量化交易台"
-                          className="cursor-pointer rounded border border-sky-400/30 bg-sky-500/10 p-0.5 text-sky-200 transition hover:bg-sky-500/25"
+                          title="直达交易台下单"
+                          className="inline-flex h-7 cursor-pointer items-center gap-0.5 rounded-md border border-sky-400/35 bg-sky-500/15 px-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/30"
                         >
-                          <ArrowUpRight className="h-3 w-3" />
+                          <ArrowUpRight className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>

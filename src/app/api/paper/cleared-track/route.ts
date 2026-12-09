@@ -79,29 +79,33 @@ export async function POST(req: NextRequest) {
     );
 
     const benchSymbol =
-      market === 'US'
-        ? '^GSPC'
-        : market === 'JP'
-          ? '^N225'
-          : market === 'KR'
-            ? '^KS11'
-            : market === 'TW'
-              ? '^TWII'
-              : market === 'FUT'
-                ? 'GC=F'
-                : 'BTC-USDT-SWAP';
+      market === 'HK'
+        ? '^HSI'
+        : market === 'US'
+          ? '^GSPC'
+          : market === 'JP'
+            ? '^N225'
+            : market === 'KR'
+              ? '^KS11'
+              : market === 'TW'
+                ? '^TWII'
+                : market === 'FUT'
+                  ? 'GC=F'
+                  : 'BTC-USDT-SWAP';
     const benchmarkLabel =
-      market === 'US'
-        ? '标普500'
-        : market === 'JP'
-          ? '日经225'
-          : market === 'KR'
-            ? '韩国KOSPI'
-            : market === 'TW'
-              ? '台湾加权'
-              : market === 'FUT'
-                ? 'COMEX黄金'
-                : 'BTC永续';
+      market === 'HK'
+        ? '恒生指数'
+        : market === 'US'
+          ? '标普500'
+          : market === 'JP'
+            ? '日经225'
+            : market === 'KR'
+              ? '韩国KOSPI'
+              : market === 'TW'
+                ? '台湾加权'
+                : market === 'FUT'
+                  ? 'COMEX黄金'
+                  : 'BTC永续';
 
     const fallbackSym =
       clearedSymbols[0] ?? acc.positions[0]?.symbol ?? acc.trades[0]?.symbol ?? '';

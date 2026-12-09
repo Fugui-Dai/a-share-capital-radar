@@ -1,4 +1,5 @@
 import http from 'http';
+import { detectListingBoard } from './four-camp-warroom';
 
 export interface OrderBookSnapshot {
   preClose?: number;
@@ -31,6 +32,44 @@ export interface ValuationModelItem {
   formulaNote: string;
 }
 
+export interface QuarterlyFinancialPoint {
+  reportDate: string;
+  reportLabel: string;
+  revenueYi: number | null;
+  revenueYoYPct: number | null;
+  netProfitYi: number | null;
+  profitYoYPct: number | null;
+  deductedProfitYi: number | null;
+  roePct: number | null;
+  grossMarginPct: number | null;
+  netMarginPct: number | null;
+  debtRatioPct: number | null;
+  ocfPerShare: number | null;
+  eps: number | null;
+}
+
+export interface StockUnlockEvent {
+  unlockDate: string;
+  daysFromToday: number;
+  shareType: string;
+  unlockSharesWan: number | null;
+  unlockMarketCapYi: number | null;
+  ratioOfFloatPct: number | null;
+  status: 'EXPIRED_RECENT' | 'UPCOMING_SOON' | 'PAST' | 'FUTURE';
+}
+
+export interface StockCompanyProfile {
+  exchange: string;
+  board: string;
+  limitPct: number;
+  listingDate: string | null;
+  province: string | null;
+  mainBusiness: string | null;
+  coreThemes: { name: string; reason: string }[];
+  partnerHighlights: string[];
+  unlockEvents: StockUnlockEvent[];
+}
+
 export interface StockValuationResult {
   valuationType:
     | '稳健蓝筹/白马'
@@ -59,20 +98,49 @@ export interface StockValuationResult {
   pb4yMin: number | null;
   pb4yMax: number | null;
   fundamentals: StockFundamentals | null;
+  quarterlySeries?: QuarterlyFinancialPoint[];
+  companyProfile?: StockCompanyProfile | null;
   models: ValuationModelItem[];
   methodologySummary: string;
 }
 
+interface EmOrgInfoRow {
+  LISTING_DATE?: string;
+  PROVINCE?: string;
+  MAIN_BUSINESS?: string;
+  ORG_PROFILE?: string;
+  TRADE_MARKET?: string;
+}
+
+interface EmCoreThemeRow {
+  BOARD_NAME?: string;
+  SELECTED_BOARD_REASON?: string;
+}
+
+interface EmLiftStageRow {
+  FREE_DATE?: string;
+  FREE_SHARES?: number;
+  CURRENT_FREE_SHARES?: number;
+  FREE_MARKET_CAP?: number;
+  FREE_RATIO?: number;
+  SHARE_TYPE?: string;
+}
+
 interface EmMainFinRow {
   REPORT_DATE?: string;
+  REPORT_DATE_NAME?: string;
   EPSJB?: number;
   BPS?: number;
   ROEJQ?: number;
+  TOTALOPERATEREVE?: number;
   PARENTNETPROFIT?: number;
+  KCFJCXSYJLR?: number;
   TOTALOPERATEREVETZ?: number;
   PARENTNETPROFITTZ?: number;
   XSMLL?: number;
   XSJLL?: number;
+  ZCFZL?: number;
+  MGJYXJJE?: number;
 }
 
 interface EmDividendRow {
@@ -166,13 +234,14 @@ export async function computeStockValuation(
   };
 
   try {
-    const [emQuoteRes, finRes, divRes, klines] = await Promise.all([
+    const pureCode = tsCode.split('.')[0] ?? '';
+    const [emQuoteRes, finRes, divRes, klines, orgRes, themeRes, liftRes] = await Promise.all([
       fetch(
         `https://push2.eastmoney.com/api/qt/stock/get?invt=2&fltt=2&secid=${ids.secid}&fields=f43,f105,f116,f162,f163,f164,f167,f173,f184,f185,f186,f187,f188`,
         { cache: 'no-store', headers: hdr, signal: AbortSignal.timeout(5000) }
       ).catch(() => null),
       fetch(
-        `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_FINANCE_MAINFINADATA&columns=REPORT_DATE,EPSJB,BPS,ROEJQ,PARENTNETPROFIT,TOTALOPERATEREVETZ,PARENTNETPROFITTZ,XSMLL,XSJLL&filter=${encodeURIComponent(
+        `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_FINANCE_MAINFINADATA&columns=REPORT_DATE,REPORT_DATE_NAME,EPSJB,BPS,ROEJQ,TOTALOPERATEREVE,PARENTNETPROFIT,KCFJCXSYJLR,TOTALOPERATEREVETZ,PARENTNETPROFITTZ,XSMLL,XSJLL,ZCFZL,MGJYXJJE&filter=${encodeURIComponent(
           `(SECUCODE="${tsCode}")`
         )}&pageSize=22&sortColumns=REPORT_DATE&sortTypes=-1`,
         { cache: 'no-store', headers: hdr, signal: AbortSignal.timeout(5000) }
@@ -184,6 +253,24 @@ export async function computeStockValuation(
         { cache: 'no-store', headers: hdr, signal: AbortSignal.timeout(5000) }
       ).catch(() => null),
       fetchSinaDailyKlines(ids.sym, 1000),
+      fetch(
+        `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_BASIC_ORGINFO&columns=LISTING_DATE,PROVINCE,MAIN_BUSINESS,ORG_PROFILE,TRADE_MARKET&filter=${encodeURIComponent(
+          `(SECUCODE="${tsCode}")`
+        )}&pageSize=1`,
+        { cache: 'no-store', headers: hdr, signal: AbortSignal.timeout(4500) }
+      ).catch(() => null),
+      fetch(
+        `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_CORETHEME_BOARDTYPE&columns=BOARD_NAME,SELECTED_BOARD_REASON&filter=${encodeURIComponent(
+          `(SECUCODE="${tsCode}")`
+        )}&pageSize=8`,
+        { cache: 'no-store', headers: hdr, signal: AbortSignal.timeout(4500) }
+      ).catch(() => null),
+      fetch(
+        `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_LIFT_STAGE&columns=FREE_DATE,FREE_SHARES,CURRENT_FREE_SHARES,FREE_MARKET_CAP,FREE_RATIO,SHARE_TYPE&filter=${encodeURIComponent(
+          `(SECURITY_CODE="${pureCode}")`
+        )}&pageSize=6&sortColumns=FREE_DATE&sortTypes=-1`,
+        { cache: 'no-store', headers: hdr, signal: AbortSignal.timeout(4500) }
+      ).catch(() => null),
     ]);
 
     const emJson = emQuoteRes?.ok
@@ -194,6 +281,15 @@ export async function computeStockValuation(
       : null;
     const divJson = divRes?.ok
       ? ((await divRes.json()) as { result?: { data?: EmDividendRow[] } })
+      : null;
+    const orgJson = orgRes?.ok
+      ? ((await orgRes.json()) as { result?: { data?: EmOrgInfoRow[] } })
+      : null;
+    const themeJson = themeRes?.ok
+      ? ((await themeRes.json()) as { result?: { data?: EmCoreThemeRow[] } })
+      : null;
+    const liftJson = liftRes?.ok
+      ? ((await liftRes.json()) as { result?: { data?: EmLiftStageRow[] } })
       : null;
 
     const em = emJson?.data;
@@ -651,11 +747,118 @@ export async function computeStockValuation(
       netMarginPct,
       revenueYoYPct,
       profitYoYPct,
-      debtRatioPct,
+      debtRatioPct: debtRatioPct ?? toNum(latestFin?.ZCFZL),
       dividendYieldPct,
       ttmDpsYuan,
       bps: latestBps ? Number(latestBps.toFixed(2)) : null,
       epsTtm,
+    };
+
+    const quarterlySeries: QuarterlyFinancialPoint[] = fins
+      .slice(0, 8)
+      .map((row) => {
+        const dt = String(row.REPORT_DATE ?? '').slice(0, 10);
+        const revRaw = toNum(row.TOTALOPERATEREVE);
+        const npRaw = toNum(row.PARENTNETPROFIT);
+        const kcfRaw = toNum(row.KCFJCXSYJLR);
+        const rawLabel = String(row.REPORT_DATE_NAME ?? '').trim();
+        const mmdd = dt.slice(5);
+        const fallbackLabel =
+          mmdd === '03-31'
+            ? `${dt.slice(0, 4)}Q1`
+            : mmdd === '06-30'
+              ? `${dt.slice(0, 4)}Q2`
+              : mmdd === '09-30'
+                ? `${dt.slice(0, 4)}Q3`
+                : mmdd === '12-31'
+                  ? `${dt.slice(0, 4)}Q4`
+                  : dt;
+        return {
+          reportDate: dt,
+          reportLabel: rawLabel || fallbackLabel,
+          revenueYi: revRaw !== null ? Number((revRaw / 1e8).toFixed(2)) : null,
+          revenueYoYPct: toNum(row.TOTALOPERATEREVETZ),
+          netProfitYi: npRaw !== null ? Number((npRaw / 1e8).toFixed(2)) : null,
+          profitYoYPct: toNum(row.PARENTNETPROFITTZ),
+          deductedProfitYi: kcfRaw !== null ? Number((kcfRaw / 1e8).toFixed(2)) : null,
+          roePct: toNum(row.ROEJQ),
+          grossMarginPct: toNum(row.XSMLL),
+          netMarginPct: toNum(row.XSJLL),
+          debtRatioPct: toNum(row.ZCFZL),
+          ocfPerShare: toNum(row.MGJYXJJE),
+          eps: toNum(row.EPSJB),
+        };
+      })
+      .filter((q) => Boolean(q.reportDate))
+      .reverse();
+
+    const boardMeta = detectListingBoard(tsCode);
+    const orgRow = orgJson?.result?.data?.[0];
+    const themeRows = themeJson?.result?.data ?? [];
+    const liftRows = liftJson?.result?.data ?? [];
+
+    const coreThemes = themeRows
+      .filter((t) => Boolean(t.BOARD_NAME))
+      .slice(0, 6)
+      .map((t) => ({
+        name: String(t.BOARD_NAME ?? '').trim(),
+        reason: String(t.SELECTED_BOARD_REASON ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      }));
+
+    const partnerHighlights: string[] = [];
+    for (const th of coreThemes) {
+      if (/合作|客户|供应|订单|华为|英伟达|特斯拉|苹果|宁德|阿里|腾讯|字节|比亚迪|中芯|微软|谷歌|三大运营商|国家电网|中国移动|中国电信/.test(th.reason)) {
+        partnerHighlights.push(`${th.name}：${th.reason.slice(0, 88)}`);
+      }
+      if (partnerHighlights.length >= 3) break;
+    }
+
+    const nowMs = Date.now();
+    const unlockEvents: StockUnlockEvent[] = liftRows
+      .map((r) => {
+        const dtStr = String(r.FREE_DATE ?? '').slice(0, 10);
+        const dtMs = Date.parse(dtStr);
+        const daysFromToday = Number.isFinite(dtMs)
+          ? Math.round((dtMs - nowMs) / 86_400_000)
+          : 0;
+        const sharesRaw = toNum(r.CURRENT_FREE_SHARES) ?? toNum(r.FREE_SHARES);
+        const mvRaw = toNum(r.FREE_MARKET_CAP);
+        const ratioRaw = toNum(r.FREE_RATIO);
+        const status: StockUnlockEvent['status'] =
+          daysFromToday >= -30 && daysFromToday <= 0
+            ? 'EXPIRED_RECENT'
+            : daysFromToday > 0 && daysFromToday <= 60
+              ? 'UPCOMING_SOON'
+              : daysFromToday < -30
+                ? 'PAST'
+                : 'FUTURE';
+        return {
+          unlockDate: dtStr,
+          daysFromToday,
+          shareType: String(r.SHARE_TYPE ?? '限售股').trim() || '限售股',
+          unlockSharesWan: sharesRaw !== null ? Number((sharesRaw / 1e4).toFixed(1)) : null,
+          unlockMarketCapYi: mvRaw !== null ? Number((mvRaw / 1e8).toFixed(2)) : null,
+          ratioOfFloatPct:
+            ratioRaw !== null
+              ? Number((ratioRaw <= 1 ? ratioRaw * 100 : ratioRaw).toFixed(2))
+              : null,
+          status,
+        };
+      })
+      .filter((u) => Boolean(u.unlockDate));
+
+    const companyProfile: StockCompanyProfile = {
+      exchange: boardMeta.exchange,
+      board: boardMeta.board,
+      limitPct: boardMeta.limitPct,
+      listingDate: orgRow?.LISTING_DATE ? String(orgRow.LISTING_DATE).slice(0, 10) : null,
+      province: orgRow?.PROVINCE ? String(orgRow.PROVINCE).trim() : null,
+      mainBusiness: orgRow?.MAIN_BUSINESS
+        ? String(orgRow.MAIN_BUSINESS).replace(/\s+/g, ' ').trim().slice(0, 180)
+        : null,
+      coreThemes,
+      partnerHighlights,
+      unlockEvents,
     };
 
     return {
@@ -675,6 +878,8 @@ export async function computeStockValuation(
       pb4yMin,
       pb4yMax,
       fundamentals,
+      quarterlySeries,
+      companyProfile,
       models,
       methodologySummary: summaryParts[0],
     };

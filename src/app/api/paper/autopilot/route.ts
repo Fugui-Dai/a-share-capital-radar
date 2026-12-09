@@ -3,6 +3,7 @@ import { isAShareTradingSession } from '@/lib/ashare-time';
 import { fetchAShareQuantPool } from '@/lib/eastmoney-etf';
 import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
 import {
+  matchPendingPaperOrders,
   readPaperAccount,
   repricePaperAccount,
   withPaperAccountLock,
@@ -25,7 +26,36 @@ export async function POST(req: NextRequest) {
     const account = readPaperAccount();
 
     if (!force && (!account.autoPilotEnabled || !isAShareTradingSession())) {
-      const heldQuotes = await fetchBatchLiveQuotes(account.positions.map((p) => p.tsCode));
+      const targetCodes = Array.from(
+        new Set([
+          ...account.positions.map((p) => p.tsCode),
+          ...(account.pendingOrders ?? []).map((o) => o.symbol),
+        ])
+      );
+      const heldQuotes = await fetchBatchLiveQuotes(targetCodes);
+      if (isAShareTradingSession()) {
+        const omsOutcome = await withPaperAccountLock(async () => {
+          const latest = readPaperAccount();
+          const matched = matchPendingPaperOrders(latest, heldQuotes);
+          const repriced = repricePaperAccount(matched.account, heldQuotes);
+          if (matched.filledCount > 0) {
+            writePaperAccount({
+              ...matched.account,
+              peakAssets: repriced.peakAssets,
+              positions: repriced.positions,
+              equityCurve: repriced.equityCurve,
+              intradayEquityTrail: repriced.intradayEquityTrail,
+            });
+          }
+          return { summary: repriced, filledCount: matched.filledCount };
+        });
+        return NextResponse.json({
+          ok: true,
+          skipped: true,
+          executedCount: omsOutcome.filledCount,
+          summary: omsOutcome.summary,
+        });
+      }
       const summary = repricePaperAccount(account, heldQuotes);
       return NextResponse.json({ ok: true, skipped: true, executedCount: 0, summary });
     }
@@ -154,6 +184,15 @@ export async function POST(req: NextRequest) {
       etfCandidates: hydratedEtfs,
       stockCandidates: hydratedStocks,
       newsItems: Array.isArray(body?.newsItems) ? body.newsItems : [],
+      warRoomDirective:
+        body?.warRoomDirective === 'EMPTY_CASH' ||
+        body?.warRoomDirective === 'WAIT_AND_SEE' ||
+        body?.warRoomDirective === 'DIP_BUY' ||
+        body?.warRoomDirective === 'BOTTOM_FISH_BATCH' ||
+        body?.warRoomDirective === 'RIDE_TREND' ||
+        body?.warRoomDirective === 'TAKE_PROFIT_TRIM'
+          ? body.warRoomDirective
+          : undefined,
     };
 
     const result = await withPaperAccountLock(async () => {
@@ -189,6 +228,7 @@ export async function POST(req: NextRequest) {
         trades: cycleRes.summary.trades,
         decisionLogs: cycleRes.summary.decisionLogs,
         equityCurve: cycleRes.summary.equityCurve,
+        intradayEquityTrail: cycleRes.summary.intradayEquityTrail,
       });
 
       return { skipped: false as const, ...cycleRes };

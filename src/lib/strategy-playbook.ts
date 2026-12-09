@@ -173,7 +173,7 @@ const PLAYBOOK_FILE = path.join(DATA_DIR, 'strategy-playbook.json');
 const STRATEGY_DOCS_FILE = path.join(DOCS_DIR, 'STRATEGY_FACTORS.md');
 const EVOLUTION_JSON_FILE = path.join(DATA_DIR, 'strategy-evolution.json');
 
-const ALL_MARKETS: PlaybookMarketId[] = ['A', 'US', 'JP', 'KR', 'TW', 'FUT', 'CRYPTO'];
+const ALL_MARKETS: PlaybookMarketId[] = ['A', 'HK', 'US', 'JP', 'KR', 'TW', 'FUT', 'CRYPTO'];
 
 export const DEFAULT_MULTIPLIER: FactorMultiplierSet = {
   trendScale: 1.0,
@@ -755,7 +755,7 @@ export function syncStrategyFactorsMarkdown(
       }
     }
 
-    const md = `# 华尔街 7 市场量化策略因子与自学习手册（自动双向同步）
+    const md = `# 华尔街 8 市场量化策略因子与自学习手册（自动双向同步）
 
 > **单一真实来源（Single Source of Truth）**：本手册由 \`data/strategy-playbook.json\` 与 \`data/strategy-evolution.json\` 自动同步渲染。每笔新交易都会附带结构化因子快照 \`entrySnapshot\`，系统据此计算各因子真实 IC、结合「卖飞 vs 逃顶」卖点追踪校准止盈止损，并在升级权重前使用 90 日无未来函数历史回测进行影子比武验证，保证越学越强不退步。
 
@@ -763,7 +763,7 @@ export function syncStrategyFactorsMarkdown(
 - **自进化归因档案**：\`data/strategy-evolution.json\`（门槛修正、黑名单冷却、方向惩罚与参数变更记录）
 - **核心策略源码**：
   - A 股执行引擎：\`src/lib/quant-trader.ts\` + \`src/lib/paper-trading.ts\` + \`src/lib/eastmoney-etf.ts\`
-  - 海外 6 市场执行引擎：\`src/lib/global-quant-trader.ts\` + \`src/lib/global-market-feeds.ts\` + \`src/lib/global-paper-trading.ts\`
+  - 海外 7 市场执行引擎：\`src/lib/global-quant-trader.ts\` + \`src/lib/global-market-feeds.ts\` + \`src/lib/global-paper-trading.ts\`
   - 因子剧本与回测晋级：\`src/lib/strategy-playbook.ts\` + \`src/lib/strategy-evolution.ts\` + \`src/lib/backtest-engine.ts\`
 - **最近同步时间**：\`${playbook.updatedAt}\`
 
@@ -786,7 +786,7 @@ export function syncStrategyFactorsMarkdown(
 
 ---
 
-## 二、7 市场当前自进化因子乘数与卖点校准总表
+## 二、8 市场当前自进化因子乘数与卖点校准总表
 
 | 市场 | 趋势因子 | 动量因子 | 资金/波动因子 | 宏观/新闻因子 | 待晋级候选 (趋/动/资/宏) | 门槛修正 | 多/空惩罚 | 杠杆缩放 | 止盈/止损校准 | 最短持仓 | 拉黑标的 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

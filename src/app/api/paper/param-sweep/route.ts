@@ -27,6 +27,7 @@ export interface ParamSweepPayload {
 
 const DEFAULT_SYMBOL_BY_MARKET: Record<AllMarketTabId, string> = {
   A: '510300.SH',
+  HK: '0700.HK',
   US: 'SPY',
   JP: '1306.T',
   KR: '005930.KS',

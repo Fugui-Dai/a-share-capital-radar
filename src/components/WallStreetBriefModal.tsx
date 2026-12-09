@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -17,29 +17,39 @@ import {
 } from 'lucide-react';
 import type { EtfSharesPayload } from '@/app/api/etf/shares/route';
 import type { LongTrajectoryPayload } from '@/app/api/market/long-trajectory/route';
-import type { UnusualAlertItem } from '@/app/api/market/news/route';
+import type { MarketNewsPayload, UnusualAlertItem } from '@/app/api/market/news/route';
+import type { StealthSleeperItem } from '@/app/api/market/stealth/route';
 import type { DailyTrajectoryPoint } from '@/app/api/market/trajectory/route';
 import { evaluateNationalTeamCaution } from '@/lib/caution-signal';
+import type { PaperAccountSummary } from '@/lib/paper-types';
 import {
   evaluateMarketQuantAdvice,
   evaluateWallStreetDesk,
 } from '@/lib/quant-advisor';
 import type {
   EtfRealtimeItem,
+  HoldingsSummary,
   MarketFlowPayload,
   ResonanceScore,
 } from '@/lib/types';
+import FourCampWarRoomView from './FourCampWarRoomView';
 
 interface WallStreetBriefModalProps {
   open: boolean;
   marketFlow: MarketFlowPayload | null;
+  marketNews?: MarketNewsPayload | null;
+  stealthItems?: StealthSleeperItem[];
   etfItems: EtfRealtimeItem[];
   etfShares: EtfSharesPayload | null;
   longData: LongTrajectoryPayload | null;
   dailyTrajectory?: DailyTrajectoryPoint[];
   resonanceScore?: ResonanceScore;
+  holdings?: HoldingsSummary | null;
+  paperSummary?: PaperAccountSummary | null;
   alertCount?: number;
   unusualAlerts?: UnusualAlertItem[];
+  onSelectStock?: (tsCode: string) => void;
+  onTradeStock?: (tsCode: string) => void;
   onClose: () => void;
 }
 
@@ -57,15 +67,22 @@ export default function WallStreetBriefModal(props: WallStreetBriefModalProps) {
 function WallStreetBriefModalContent({
   open,
   marketFlow,
+  marketNews = null,
+  stealthItems = [],
   etfItems,
   etfShares,
   longData,
   dailyTrajectory,
   resonanceScore,
+  holdings = null,
+  paperSummary = null,
   alertCount = 0,
   unusualAlerts,
+  onSelectStock,
+  onTradeStock,
   onClose,
 }: WallStreetBriefModalProps) {
+  const [briefTab, setBriefTab] = useState<'warroom' | 'macro'>('warroom');
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -141,16 +158,34 @@ function WallStreetBriefModalContent({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-gradient-to-r from-blue-500/[0.07] via-indigo-500/[0.05] to-[#0b0e14] px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-300" />
+            <Sparkles className="h-4 w-4 text-sky-300" />
             <h2 className="text-turbopack text-base font-bold tracking-tight">
-              华尔街首席战略台 · 牛熊周期、宏观四象限与四大触发器
+              作战复盘与战略推演中心
             </h2>
-            <span className="rounded-md border border-indigo-400/35 bg-indigo-500/15 px-2 py-0.5 text-xs font-semibold text-indigo-100">
-              {advice.macroDiagnosis.cyclePhase} · {advice.macroDiagnosis.tacticalBadge}
-            </span>
-            <span className="rounded-md bg-[#171d28] px-2 py-0.5 font-mono text-xs text-slate-200">
-              建议 {advice.positionMin}%–{advice.positionMax}% · {advice.styleBias}
-            </span>
+            <div className="inline-flex rounded-lg border border-white/[0.1] bg-[#090d16] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setBriefTab('warroom')}
+                className={`cursor-pointer rounded-md px-2.5 py-1 font-semibold transition ${
+                  briefTab === 'warroom'
+                    ? 'bg-sky-500/25 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                四阵营作战复盘
+              </button>
+              <button
+                type="button"
+                onClick={() => setBriefTab('macro')}
+                className={`cursor-pointer rounded-md px-2.5 py-1 font-semibold transition ${
+                  briefTab === 'macro'
+                    ? 'bg-indigo-500/25 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                宏观风控与5灯
+              </button>
+            </div>
           </div>
           <button
             type="button"
@@ -164,6 +199,28 @@ function WallStreetBriefModalContent({
 
         {/* Scrollable Content */}
         <div className="space-y-4 overflow-y-auto p-4 text-[13px]">
+          {briefTab === 'warroom' ? (
+            <FourCampWarRoomView
+              marketFlow={marketFlow}
+              marketNews={marketNews}
+              stealthItems={stealthItems}
+              etfItems={etfItems}
+              etfShares={etfShares}
+              resonanceScore={resonanceScore}
+              holdings={holdings}
+              caution={caution}
+              paperSummary={paperSummary}
+              onSelectStock={(code) => {
+                onClose();
+                onSelectStock?.(code);
+              }}
+              onTradeStock={(code) => {
+                onClose();
+                onTradeStock?.(code);
+              }}
+            />
+          ) : (
+            <>
           {/* Top Verdict Banner */}
           <div className="bd-inset rounded-xl border px-3.5 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -648,6 +705,8 @@ function WallStreetBriefModalContent({
           <div className="border-t border-slate-700/75 pt-2 text-xs text-slate-300">
             注：以上归因、触发器与情景概率均由公开资金流、两融与大盘ETF份额数据按量化模型实时计算，仅供研究观察，不构成保本或具体证券买卖建议。
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>

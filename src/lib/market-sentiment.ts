@@ -102,11 +102,61 @@ let marginCache: {
   payload: MarginFlowSummary | undefined;
 } = { expiresAt: 0, payload: undefined };
 
+let breadthCache: {
+  expiresAt: number;
+  payload: { advance: number; decline: number; flat: number; advancePct: number } | undefined;
+} = { expiresAt: 0, payload: undefined };
+
 registerServerCacheClearer('market-sentiment', () => {
   sentimentCache = { expiresAt: 0, payload: undefined };
   fourTierCache = { expiresAt: 0, payload: undefined };
   marginCache = { expiresAt: 0, payload: undefined };
+  breadthCache = { expiresAt: 0, payload: undefined };
 });
+
+/**
+ * Fetches true whole-market A-share breadth (SH + SZ + BJ ~5,300 stocks) from Eastmoney ulist.
+ * Prevents skewed breadth readings when computed from a small active quant pool.
+ */
+export async function fetchAShareMarketBreadth(): Promise<
+  { advance: number; decline: number; flat: number; advancePct: number } | undefined
+> {
+  const now = Date.now();
+  if (now < breadthCache.expiresAt && breadthCache.payload) {
+    return breadthCache.payload;
+  }
+  const url =
+    'http://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&secids=1.000001,0.399001,0.899050&fields=f12,f104,f105,f106';
+  const json = await httpGetJson<{
+    data?: { diff?: { f104?: number; f105?: number; f106?: number }[] };
+  }>(url);
+  const diff = json?.data?.diff ?? [];
+  if (Array.isArray(diff) && diff.length > 0) {
+    let advance = 0;
+    let decline = 0;
+    let flat = 0;
+    for (const d of diff) {
+      advance += Number(d.f104) || 0;
+      decline += Number(d.f105) || 0;
+      flat += Number(d.f106) || 0;
+    }
+    const total = advance + decline;
+    if (total > 0) {
+      const payload = {
+        advance,
+        decline,
+        flat,
+        advancePct: Number(((advance / total) * 100).toFixed(1)),
+      };
+      breadthCache = {
+        expiresAt: now + getDynamicCacheTtlMs(10_000, 60_000),
+        payload,
+      };
+      return payload;
+    }
+  }
+  return breadthCache.payload;
+}
 
 async function queryPoolForDate(compactDate: string) {
   const base = 'http://push2ex.eastmoney.com';

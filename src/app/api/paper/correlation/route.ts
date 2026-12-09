@@ -14,6 +14,66 @@ export async function GET(req: NextRequest) {
   await connection();
   try {
     const marketRaw = (req.nextUrl.searchParams.get('market') ?? 'A').toUpperCase();
+    if (marketRaw === 'ALL') {
+      const accountA = readPaperAccount();
+      const store = readGlobalPaperStore();
+      const feeds = await getGlobalMarketFeedBundle(false);
+      const targets: { symbol: string; name: string; closes: number[] }[] = [];
+
+      const aHeld = accountA.positions.slice(0, 4);
+      const aBars = await Promise.all(
+        aHeld.map((p) => fetchEtfDailyBars(p.tsCode, 32).catch(() => []))
+      );
+      aHeld.forEach((p, idx) => {
+        const closes = aBars[idx].map((b) => b.close);
+        if (closes.length >= 10) {
+          targets.push({ symbol: p.tsCode, name: `[A] ${p.name}`, closes });
+        }
+      });
+
+      for (const m of GLOBAL_MARKET_IDS) {
+        const acc = store.accounts[m];
+        const assetMap = new Map((feeds.assets[m] ?? []).map((a) => [a.symbol, a]));
+        for (const p of acc.positions.slice(0, 2)) {
+          const a = assetMap.get(p.symbol);
+          if (a?.recentCloses && a.recentCloses.length >= 10 && targets.length < 10) {
+            targets.push({ symbol: p.symbol, name: `[${m}] ${p.name}`, closes: a.recentCloses });
+          }
+        }
+      }
+
+      if (targets.length < 4) {
+        const hs300 = await fetchEtfDailyBars('510300.SH', 32).catch(() => []);
+        if (hs300.length >= 10) {
+          targets.push({ symbol: '510300.SH', name: '[A] 沪深300', closes: hs300.map((b) => b.close) });
+        }
+        for (const [m, sym] of [
+          ['US', 'SPY'],
+          ['HK', '2800.HK'],
+          ['JP', '1306.T'],
+          ['FUT', 'GC=F'],
+          ['CRYPTO', 'BTC-USDT'],
+        ] as const) {
+          if (targets.length >= 8) break;
+          const hit = (feeds.assets[m] ?? []).find((a) => a.symbol === sym);
+          if (hit?.recentCloses && hit.recentCloses.length >= 10 && !targets.some((t) => t.symbol === sym)) {
+            targets.push({ symbol: hit.symbol, name: `[${m}] ${hit.name}`, closes: hit.recentCloses });
+          }
+        }
+      }
+
+      const totalHoldingCount =
+        accountA.positions.length +
+        GLOBAL_MARKET_IDS.reduce((s, m) => s + store.accounts[m].positions.length, 0);
+
+      return NextResponse.json({
+        ok: true,
+        market: 'ALL',
+        holdingCount: totalHoldingCount,
+        ...buildCorrelationMatrix(targets.slice(0, 10)),
+      });
+    }
+
     const market: AllMarketTabId =
       marketRaw === 'A' || isGlobalMarketId(marketRaw) ? (marketRaw as AllMarketTabId) : 'A';
 

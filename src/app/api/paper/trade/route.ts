@@ -5,6 +5,7 @@ import {
   createDefaultPaperAccount,
   createDefaultRiskControls,
   createDefaultStrategySleeves,
+  DEFAULT_TWAP_INTERVAL_SEC,
   executePaperOrder,
   getSellableShares,
   getShanghaiDateStr,
@@ -12,6 +13,8 @@ import {
   repricePaperAccount,
   withPaperAccountLock,
   writePaperAccount,
+  type AShareMarginMode,
+  type AShareOrderSide,
   type OmsOrder,
   type OmsOrderType,
   type StrategySleeveId,
@@ -160,7 +163,29 @@ export async function POST(req: NextRequest) {
       if (!tsCode) {
         return NextResponse.json({ error: '请输入合法的 A 股代码（如 600519.SH / 510300.SH）' }, { status: 400 });
       }
-      const side = String(body?.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
+      const rawSide = String(body?.side ?? 'BUY').toUpperCase();
+      const side: AShareOrderSide =
+        rawSide === 'SELL'
+          ? 'SELL'
+          : rawSide === 'SHORT_OPEN'
+            ? 'SHORT_OPEN'
+            : rawSide === 'COVER_SHORT'
+              ? 'COVER_SHORT'
+              : 'BUY';
+      const rawMarginMode = String(body?.marginMode ?? 'CASH').toUpperCase();
+      const rawLev = Number(body?.leverage);
+      const marginMode: AShareMarginMode =
+        side === 'SHORT_OPEN' || side === 'COVER_SHORT' || rawMarginMode === 'SHORT_LENDING'
+          ? 'SHORT_LENDING'
+          : rawMarginMode === 'FINANCING' || (Number.isFinite(rawLev) && rawLev > 1.01)
+            ? 'FINANCING'
+            : 'CASH';
+      const leverage =
+        marginMode === 'FINANCING'
+          ? Number(Math.min(2, Math.max(1, Number.isFinite(rawLev) ? rawLev : 2)).toFixed(2))
+          : marginMode === 'SHORT_LENDING'
+            ? Number(Math.min(1.5, Math.max(1, Number.isFinite(rawLev) ? rawLev : 1)).toFixed(2))
+            : 1;
       const orderTypeRaw = String(body?.orderType ?? 'MARKET').toUpperCase();
       const orderType: OmsOrderType =
         orderTypeRaw === 'LIMIT'
@@ -203,6 +228,8 @@ export async function POST(req: NextRequest) {
             orderType: 'TWAP',
             slippageBps: 1,
             side,
+            marginMode,
+            leverage,
             tsCode,
             name: live.name || tsCode,
             sector: String(body?.sector ?? 'TWAP算法单'),
@@ -231,6 +258,8 @@ export async function POST(req: NextRequest) {
             symbol: tsCode,
             name: live.name || tsCode,
             side,
+            marginMode,
+            leverage,
             orderType: 'TWAP',
             qty: remShares,
             budgetYuan: remBudget,
@@ -238,6 +267,8 @@ export async function POST(req: NextRequest) {
             takeProfitPrice: Number.isFinite(takeProfitPrice) && takeProfitPrice > 0 ? takeProfitPrice : undefined,
             twapTotalSlices: twapSlices,
             twapFilledSlices: 1,
+            twapIntervalSec: DEFAULT_TWAP_INTERVAL_SEC,
+            lastSliceFilledAt: nowIso,
             status: 'WORKING',
             note: String(body?.note ?? 'TWAP 算法拆单'),
           };
@@ -258,8 +289,8 @@ export async function POST(req: NextRequest) {
             return { ok: false as const, error: '限价单必须填写有效委托价格' };
           }
           const needQueue =
-            (side === 'BUY' && live.price > limitPrice) ||
-            (side === 'SELL' && live.price < limitPrice);
+            ((side === 'BUY' || side === 'COVER_SHORT') && live.price > limitPrice) ||
+            ((side === 'SELL' || side === 'SHORT_OPEN') && live.price < limitPrice);
           if (needQueue) {
             const ord: OmsOrder = {
               id: `ord-A-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -271,6 +302,8 @@ export async function POST(req: NextRequest) {
               symbol: tsCode,
               name: live.name || tsCode,
               side,
+              marginMode,
+              leverage,
               orderType: 'LIMIT',
               qty: Number.isFinite(requestedShares) && requestedShares > 0 ? Math.floor(requestedShares / 100) * 100 : undefined,
               budgetYuan: Number.isFinite(budgetYuan) && budgetYuan > 0 ? budgetYuan : undefined,
@@ -281,9 +314,19 @@ export async function POST(req: NextRequest) {
               note: String(body?.note ?? '人工限价委托'),
             };
             account.pendingOrders = [ord, ...(account.pendingOrders ?? [])].slice(0, 60);
+            const sideVerb =
+              side === 'SHORT_OPEN'
+                ? '融券卖出'
+                : side === 'COVER_SHORT'
+                  ? '买券还券'
+                  : side === 'SELL'
+                    ? '卖出'
+                    : marginMode === 'FINANCING'
+                      ? `融资买入(${leverage}x)`
+                      : '买入';
             account = appendDecisionLog(account, {
               tag: 'ORDER',
-              title: `[人工限价挂单] ${side === 'BUY' ? '买入' : '卖出'} ${live.name} @ ¥${limitPrice}`,
+              title: `[人工限价挂单] ${sideVerb} ${live.name} @ ¥${limitPrice}`,
               detail: `当前市价 ¥${live.price.toFixed(3)}，已挂入 OMS 撮合队列等待触发。`,
               tone: 'indigo',
             });
@@ -300,6 +343,8 @@ export async function POST(req: NextRequest) {
           orderType,
           slippageBps: orderType === 'LIMIT' ? 0 : 2,
           side,
+          marginMode,
+          leverage,
           tsCode,
           name: live.name || tsCode,
           sector: String(body?.sector ?? '手工交易'),
@@ -319,7 +364,13 @@ export async function POST(req: NextRequest) {
                 ? `人工追踪止损单(回撤 ${Number.isFinite(trailingCallbackPct) ? trailingCallbackPct : 2.5}%)`
                 : orderType === 'BRACKET'
                   ? '人工Bracket条件委托'
-                  : '人工市价委托')
+                  : side === 'SHORT_OPEN'
+                    ? '人工融券卖出委托'
+                    : side === 'COVER_SHORT'
+                      ? '人工买券还券委托'
+                      : marginMode === 'FINANCING'
+                        ? `人工融资买入(${leverage}x)`
+                        : '人工市价委托')
           ),
         });
         if (!res.ok) {
@@ -327,11 +378,21 @@ export async function POST(req: NextRequest) {
         }
         account = res.account;
         if (res.fill) {
+          const fillVerb =
+            side === 'SHORT_OPEN'
+              ? '融券卖出'
+              : side === 'COVER_SHORT'
+                ? '买券还券'
+                : side === 'SELL'
+                  ? '卖出'
+                  : marginMode === 'FINANCING'
+                    ? `融资买入(${leverage}x)`
+                    : '买入';
           account = appendDecisionLog(account, {
             tag: 'ORDER',
-            title: `[人工${side === 'BUY' ? '买入' : '卖出'}] ${live.name} ${res.fill.shares}股 @ ¥${res.fill.price}`,
+            title: `[人工${fillVerb}] ${live.name} ${res.fill.shares}股 @ ¥${res.fill.price}`,
             detail: `金额 ¥${Math.round(res.fill.amount).toLocaleString('zh-CN')} · 佣金印花 ¥${(res.fill.fee + res.fill.stampDuty).toFixed(2)}`,
-            tone: side === 'BUY' ? 'rose' : 'emerald',
+            tone: side === 'BUY' || side === 'COVER_SHORT' ? 'rose' : 'emerald',
           });
         }
         writePaperAccount(account);
@@ -348,34 +409,43 @@ export async function POST(req: NextRequest) {
     if (action === 'CLOSE_POSITION') {
       const tsCode = normalizeToTsCode(String(body?.tsCode ?? body?.symbol ?? ''));
       const fraction = Math.max(0.1, Math.min(1, Number(body?.fraction ?? 1)));
+      const reqPosSide = String(body?.positionSide ?? '').toUpperCase();
       if (!tsCode) {
         return NextResponse.json({ error: '缺少标的代码' }, { status: 400 });
       }
       const quotes = await fetchBatchLiveQuotes([tsCode]);
       const outcome = await withPaperAccountLock(async () => {
         let account = readPaperAccount();
-        const pos = account.positions.find((p) => p.tsCode === tsCode);
+        const pos =
+          (reqPosSide === 'SHORT'
+            ? account.positions.find((p) => p.tsCode === tsCode && p.positionSide === 'SHORT')
+            : reqPosSide === 'LONG'
+              ? account.positions.find((p) => p.tsCode === tsCode && p.positionSide !== 'SHORT')
+              : undefined) ?? account.positions.find((p) => p.tsCode === tsCode);
         if (!pos) return { ok: false as const, error: `未持有 ${tsCode}` };
+        const isShort = pos.positionSide === 'SHORT';
         const live = quotes.get(tsCode);
         const price = live && live.price > 0 ? live.price : pos.lastPrice;
-        const sellable = getSellableShares(pos, getShanghaiDateStr());
+        const closeable = isShort ? pos.shares : getSellableShares(pos, getShanghaiDateStr());
         const targetShares =
           fraction >= 0.99
-            ? sellable
-            : Math.max(100, Math.floor((sellable * fraction) / 100) * 100);
+            ? closeable
+            : Math.max(100, Math.floor((closeable * fraction) / 100) * 100);
         const res = executePaperOrder({
           account,
           actor: 'MANUAL',
           strategyId: pos.strategyId ?? 'manual',
           orderType: 'MARKET',
           slippageBps: 2,
-          side: 'SELL',
+          side: isShort ? 'COVER_SHORT' : 'SELL',
           tsCode: pos.tsCode,
           name: pos.name,
           price,
           changePct: live?.changePct ?? pos.changePct,
           requestedShares: targetShares,
-          reason: `人工一键平仓 (${Math.round(fraction * 100)}%)`,
+          reason: isShort
+            ? `人工买券还券 (${Math.round(fraction * 100)}%)`
+            : `人工一键平仓 (${Math.round(fraction * 100)}%)`,
         });
         if (!res.ok) return { ok: false as const, error: res.error || '平仓失败' };
         account = res.account;
@@ -405,7 +475,8 @@ export async function POST(req: NextRequest) {
         let closedCount = 0;
         let blockedT1 = 0;
         for (const pos of [...account.positions]) {
-          const sellable = getSellableShares(pos, today);
+          const isShort = pos.positionSide === 'SHORT';
+          const sellable = isShort ? pos.shares : getSellableShares(pos, today);
           if (sellable <= 0) {
             blockedT1 += 1;
             continue;
@@ -417,7 +488,7 @@ export async function POST(req: NextRequest) {
             strategyId: pos.strategyId ?? 'manual',
             orderType: 'MARKET',
             slippageBps: 3,
-            side: 'SELL',
+            side: isShort ? 'COVER_SHORT' : 'SELL',
             tsCode: pos.tsCode,
             name: pos.name,
             price: live && live.price > 0 ? live.price : pos.lastPrice,
@@ -448,6 +519,42 @@ export async function POST(req: NextRequest) {
         writePaperAccount(account);
         return { ok: true as const, closedCount, blockedT1, summary: repricePaperAccount(account, qMap) };
       });
+      return NextResponse.json(outcome);
+    }
+
+    if (action === 'EDIT_ORDER') {
+      const orderId = String(body?.orderId ?? '');
+      const limitPrice = body?.limitPrice !== undefined ? Number(body.limitPrice) : undefined;
+      const stopLossPrice = body?.stopLossPrice !== undefined ? Number(body.stopLossPrice) : undefined;
+      const takeProfitPrice = body?.takeProfitPrice !== undefined ? Number(body.takeProfitPrice) : undefined;
+      const outcome = await withPaperAccountLock(async () => {
+        let account = readPaperAccount();
+        const ord = (account.pendingOrders ?? []).find((o) => o.id === orderId && o.status === 'WORKING');
+        if (!ord) return { ok: false as const, error: '未找到可修改的活动委托' };
+        if (limitPrice !== undefined) {
+          if (!Number.isFinite(limitPrice) || limitPrice <= 0) {
+            return { ok: false as const, error: '委托限价须大于 0' };
+          }
+          ord.limitPrice = limitPrice;
+        }
+        if (stopLossPrice !== undefined) {
+          ord.stopLossPrice = Number.isFinite(stopLossPrice) && stopLossPrice > 0 ? stopLossPrice : undefined;
+        }
+        if (takeProfitPrice !== undefined) {
+          ord.takeProfitPrice = Number.isFinite(takeProfitPrice) && takeProfitPrice > 0 ? takeProfitPrice : undefined;
+        }
+        ord.updatedAt = new Date().toISOString();
+        account = appendDecisionLog(account, {
+          tag: 'ORDER',
+          title: `[委托改单] ${ord.name}`,
+          detail: `限价 ¥${ord.limitPrice ?? '--'} · 止损 ¥${ord.stopLossPrice ?? '--'} · 止盈 ¥${ord.takeProfitPrice ?? '--'}`,
+          tone: 'indigo',
+        });
+        writePaperAccount(account);
+        const qMap = await fetchBatchLiveQuotes(account.positions.map((p) => p.tsCode));
+        return { ok: true as const, summary: repricePaperAccount(account, qMap) };
+      });
+      if (!outcome.ok) return NextResponse.json({ error: outcome.error }, { status: 400 });
       return NextResponse.json(outcome);
     }
 
@@ -484,7 +591,7 @@ export async function POST(req: NextRequest) {
           | Partial<Record<StrategySleeveId, { enabled?: boolean; weightPct?: number }>>
           | undefined;
         if (incomingSleeves && typeof incomingSleeves === 'object') {
-          for (const key of ['trend_cta', 'breakout_momentum', 'mean_reversion', 'stealth_event'] as StrategySleeveId[]) {
+          for (const key of ['trend_cta', 'breakout_momentum', 'mean_reversion', 'stealth_event', 'carry_basis', 'stat_arb_pairs'] as StrategySleeveId[]) {
             const patch = incomingSleeves[key];
             if (!patch) continue;
             if (typeof patch.enabled === 'boolean') sleeves[key].enabled = patch.enabled;
@@ -498,21 +605,21 @@ export async function POST(req: NextRequest) {
         const incomingRc = body?.riskControls as Record<string, unknown> | undefined;
         if (incomingRc && typeof incomingRc === 'object') {
           if (typeof incomingRc.maxDrawdownKillPct === 'number') {
-            rc.maxDrawdownKillPct = Math.max(3, Math.min(40, incomingRc.maxDrawdownKillPct));
+            rc.maxDrawdownKillPct = Math.max(3, Math.min(100, incomingRc.maxDrawdownKillPct));
           }
           if (typeof incomingRc.volTargetPct === 'number') {
-            rc.volTargetPct = Math.max(5, Math.min(45, incomingRc.volTargetPct));
+            rc.volTargetPct = Math.max(5, Math.min(100, incomingRc.volTargetPct));
           }
           if (typeof incomingRc.maxSingleWeightPct === 'number') {
-            rc.maxSingleWeightPct = Math.max(10, Math.min(60, incomingRc.maxSingleWeightPct));
+            rc.maxSingleWeightPct = Math.max(10, Math.min(100, incomingRc.maxSingleWeightPct));
           }
           if (typeof incomingRc.dailyLossLimitPct === 'number') {
-            rc.dailyLossLimitPct = Math.max(1, Math.min(25, incomingRc.dailyLossLimitPct));
+            rc.dailyLossLimitPct = Math.max(1, Math.min(100, incomingRc.dailyLossLimitPct));
           }
           if (typeof incomingRc.maxSingleOrderNotionalRmb === 'number') {
             rc.maxSingleOrderNotionalRmb = Math.max(
               50_000,
-              Math.min(20_000_000, Math.round(incomingRc.maxSingleOrderNotionalRmb))
+              Math.min(100_000_000, Math.round(incomingRc.maxSingleOrderNotionalRmb))
             );
           }
           if (typeof incomingRc.killSwitchActive === 'boolean') {

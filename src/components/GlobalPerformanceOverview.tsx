@@ -7,12 +7,18 @@ import {
   GLOBAL_MARKET_META,
   type AllMarketTabId,
 } from '@/lib/global-markets';
-import type { GlobalPaperStoreSummary } from '@/lib/global-paper-types';
+import {
+  formatRmbAsMarketNative,
+  MARKET_CURRENCY_META,
+} from '@/lib/currency-format';
+import type { GlobalFxRates, GlobalPaperStoreSummary } from '@/lib/global-paper-types';
 import type { PaperAccountSummary } from '@/lib/paper-types';
+import { QuantEquityChartCanvas } from './QuantChartCanvas';
 
 interface GlobalPerformanceOverviewProps {
   aShareSummary: PaperAccountSummary | null;
   globalSummaries: GlobalPaperStoreSummary | null;
+  fx?: GlobalFxRates | null;
   onSelectTab: (tab: AllMarketTabId) => void;
 }
 
@@ -46,6 +52,7 @@ function fmtRmb(val: number): string {
 export default function GlobalPerformanceOverview({
   aShareSummary,
   globalSummaries,
+  fx = null,
   onSelectTab,
 }: GlobalPerformanceOverviewProps) {
   const rows: MarketRow[] = useMemo(() => {
@@ -154,14 +161,13 @@ export default function GlobalPerformanceOverview({
   const curveValues = combinedCurve.map((p) => p.total);
   const cMin = curveValues.length ? Math.min(...curveValues) : 0;
   const cMax = curveValues.length ? Math.max(...curveValues) : 1;
-  const cSpan = Math.max(1, cMax - cMin);
 
   return (
     <div className="rounded-xl border border-indigo-400/25 bg-[#0c121e] p-3 text-xs tabular-nums">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2">
         <div className="flex items-center gap-1.5 font-bold text-white">
           <Award className="h-4 w-4 text-amber-300" />
-          <span>华尔街 7 市场联合作战战绩排行与归因总览</span>
+          <span>华尔街 8 市场联合作战战绩排行与归因总览</span>
         </div>
         <div className="flex items-center gap-3 font-mono text-xs text-slate-300">
           <span>
@@ -179,17 +185,17 @@ export default function GlobalPerformanceOverview({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        {/* Left 7 Cols: Sorted Yield Leaderboard Table */}
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+        {/* Left 8 Cols: Sorted Yield Leaderboard Table */}
         <div className="overflow-x-auto lg:col-span-8">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-full border-collapse text-left text-xs tabular-nums">
             <thead className="border-b border-white/[0.08] text-xs text-slate-400">
               <tr>
-                <th className="py-1 font-medium">排名 · 市场</th>
-                <th className="py-1 text-right font-medium">总权益 / 盈亏</th>
-                <th className="py-1 text-right font-medium">收益率分布</th>
-                <th className="py-1 text-right font-medium">资金费/利息</th>
-                <th className="py-1 text-right font-medium">胜率 / 问责权重</th>
+                <th className="whitespace-nowrap py-1 pr-2 font-medium">排名 · 市场</th>
+                <th className="whitespace-nowrap py-1 text-right font-medium">总权益 / 盈亏</th>
+                <th className="whitespace-nowrap py-1 pl-3 text-right font-medium">收益率分布</th>
+                <th className="whitespace-nowrap py-1 pl-3 text-right font-medium">资金费/利息</th>
+                <th className="whitespace-nowrap py-1 pl-3 text-right font-medium">胜率 / 问责权重</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.05]">
@@ -205,13 +211,16 @@ export default function GlobalPerformanceOverview({
                     onClick={() => onSelectTab(r.id)}
                     className="cursor-pointer transition hover:bg-indigo-500/12"
                   >
-                    <td className="py-1.5 pr-2">
+                    <td className="whitespace-nowrap py-1.5 pr-2">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-xs font-bold text-slate-400">
                           #{idx + 1}
                         </span>
-                        <span className="font-semibold text-white">{r.label}</span>
-                        <span className="rounded bg-slate-800 px-1 py-0 text-xs text-cyan-300">
+                        <span className="whitespace-nowrap font-semibold text-white">{r.label}</span>
+                        <span className="rounded bg-white/[0.06] px-1 py-0 text-[10px] font-mono text-slate-400">
+                          {MARKET_CURRENCY_META[r.id].shortLabel}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap rounded bg-slate-800 px-1 py-0 text-xs text-cyan-300">
                           {r.positionsCount}仓
                         </span>
                       </div>
@@ -219,14 +228,23 @@ export default function GlobalPerformanceOverview({
                     <td className="py-1.5 text-right font-mono">
                       {r.ready ? (
                         <>
-                          <div className="font-semibold text-slate-100">{fmtRmb(r.equityRmb)}</div>
+                          <div className="font-semibold text-slate-100">
+                            {formatRmbAsMarketNative(r.equityRmb, r.id, fx, { compact: true })}
+                            {r.id !== 'A' && (
+                              <span className="ml-1 text-[10px] text-slate-500">
+                                ({fmtRmb(r.equityRmb)})
+                              </span>
+                            )}
+                          </div>
                           <div
                             className={`text-xs ${
                               r.pnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'
                             }`}
                           >
-                            {r.pnlRmb >= 0 ? '+' : ''}
-                            {fmtRmb(r.pnlRmb)}
+                            {formatRmbAsMarketNative(r.pnlRmb, r.id, fx, {
+                              compact: true,
+                              signed: true,
+                            })}
                           </div>
                         </>
                       ) : (
@@ -290,31 +308,25 @@ export default function GlobalPerformanceOverview({
           <div className="flex items-center justify-between text-xs">
             <span className="flex items-center gap-1 font-semibold text-slate-200">
               <TrendingUp className="h-3.5 w-3.5 text-indigo-300" />
-              <span>7池合计净值曲线 ({combinedCurve.length}日)</span>
+              <span>8池合计净值曲线 ({combinedCurve.length}日)</span>
             </span>
             <span className="font-mono text-slate-400">
               峰值 {fmtRmb(cMax)}
             </span>
           </div>
 
-          <div className="my-2 h-28 w-full overflow-hidden rounded bg-[#070b12] p-1">
+          <div className="my-2 w-full">
             {combinedCurve.length >= 2 ? (
-              <svg viewBox="0 0 240 80" preserveAspectRatio="none" className="h-full w-full">
-                <polyline
-                  fill="none"
-                  stroke="#818cf8"
-                  strokeWidth="2.2"
-                  points={combinedCurve
-                    .map((p, i) => {
-                      const x = (i / Math.max(1, combinedCurve.length - 1)) * 240;
-                      const y = 74 - ((p.total - cMin) / cSpan) * 68;
-                      return `${x.toFixed(1)},${y.toFixed(1)}`;
-                    })
-                    .join(' ')}
-                />
-              </svg>
+              <QuantEquityChartCanvas
+                points={combinedCurve.map((p) => ({
+                  date: p.date,
+                  equity: p.total,
+                }))}
+                height={152}
+                primaryLabel="8池联合净值"
+              />
             ) : (
-              <div className="flex h-full items-center justify-center text-xs text-slate-500">
+              <div className="flex h-28 items-center justify-center rounded bg-[#070b12] text-xs text-slate-500">
                 今日实时净值已汇总，随多日累积生成完整对比曲线
               </div>
             )}

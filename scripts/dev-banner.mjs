@@ -1,5 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 /**
- * Prints a clean TrueColor ASCII typography banner on `npm run dev` / `npm run start`.
+ * Prints a clean TrueColor ASCII typography banner on `npm run dev` / `npm run start`,
+ * plus UTF-8 launcher messages & smart build freshness detection for `启动A股资金雷达.bat`.
  * Zero external dependencies.
  */
 
@@ -57,13 +61,84 @@ function printGradientText(text) {
   return `${out}${RESET}`;
 }
 
+function getLatestMtimeMs(dirPath) {
+  let latest = 0;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const ent of entries) {
+    const full = path.join(dirPath, ent.name);
+    if (ent.isDirectory()) {
+      latest = Math.max(latest, getLatestMtimeMs(full));
+    } else if (ent.isFile()) {
+      try {
+        latest = Math.max(latest, fs.statSync(full).mtimeMs);
+      } catch {
+        // ignore transient file errors
+      }
+    }
+  }
+  return latest;
+}
+
+function isProductionBuildFresh() {
+  const cwd = process.cwd();
+  const buildIdPath = path.join(cwd, '.next', 'BUILD_ID');
+  let buildMtime = 0;
+  try {
+    buildMtime = fs.statSync(buildIdPath).mtimeMs;
+  } catch {
+    return false;
+  }
+  const srcLatest = getLatestMtimeMs(path.join(cwd, 'src'));
+  let pkgMtime = 0;
+  try {
+    pkgMtime = fs.statSync(path.join(cwd, 'package.json')).mtimeMs;
+  } catch {
+    pkgMtime = 0;
+  }
+  return buildMtime >= Math.max(srcLatest, pkgMtime);
+}
+
+const NOTICES = {
+  init: '  [Init] 未检测到依赖目录，正在执行 npm install...',
+  init_err: '\n  [Error] npm install 失败，请检查网络后重试。',
+  port_busy: '  [提示] 检测到 3000 端口已有服务在运行。\n  [R] 重启服务加载最新代码  /  [O] 直接打开浏览器 (4秒后默认 R): ',
+  restart: '  [Restart] 正在关闭旧端口进程以加载最新改动...',
+  clean_lock: '  [Clean] 清理残留 Next.js 开发锁文件...',
+  mode_select: '  [启动模式] 已检测到最新 v6.0 生产构建：\n    [P] 生产极速模式（秒开 · 含实时访问日志）\n    [D] 开发热更新模式（改代码免重启 · 完整 200 耗时日志）\n  请按键选择 [P / D]（3秒后自动进入 P 生产极速模式）: ',
+  start_prod: '  [Start] 启动 v6.0 极速生产模式 http://localhost:3000（就绪后自动打开浏览器，窗口将输出实时请求日志）...\n',
+  start_dev: '  [Start] 启动 v6.0 热更新开发模式 http://localhost:3000（改代码免重启，就绪后自动打开浏览器）...\n',
+  stopped: '  [Stopped] 服务已退出，请查看上方日志排查。',
+};
+
 function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('--check-mode')) {
+    process.exit(isProductionBuildFresh() ? 0 : 10);
+    return;
+  }
+  const noticeArg = args.find((a) => a.startsWith('--notice='));
+  if (noticeArg) {
+    const key = noticeArg.slice('--notice='.length);
+    const msg = NOTICES[key] ?? '';
+    if (key === 'mode_select' || key === 'port_busy') {
+      process.stdout.write(msg);
+    } else {
+      console.log(msg);
+    }
+    return;
+  }
+
   if (process.env.SKIP_DEV_BANNER === '1') {
     return;
   }
 
   if (process.env.NO_COLOR) {
-    console.log('\n  [CAPITAL RADAR · QUANT PRO] A股资金雷达 · 华尔街7市场自营量化终端\n');
+    console.log('\n  [QUANTUM RADAR v6.0] 华尔街全息量化驾驶舱 · 8市场自营终端\n');
     return;
   }
 
@@ -73,10 +148,10 @@ function main() {
   }
   console.log('');
   console.log(
-    `  ${printGradientText('CAPITAL RADAR · QUANT PRO')} ${DIM}│${RESET} ${BOLD}A股资金雷达 & 7市场自营量化终端${RESET}`
+    `  ${printGradientText('QUANTUM RADAR · v6.0')} ${DIM}│${RESET} ${BOLD}Hybrid Citadel Holo Fusion · 8市场机构级量化终端${RESET}`
   );
   console.log(
-    `  ${DIM}国家队ETF底仓 · 12因子行业中性化Alpha · 实时五档逐笔盘口 · 统一OMS台账${RESET}`
+    `  ${DIM}四阵营作战复盘与解禁排雷 · 18因子MVO与动态冲击滑点 · 3D粒子星核 · 统一OMS账本${RESET}`
   );
   console.log('');
 }
@@ -84,5 +159,5 @@ function main() {
 try {
   main();
 } catch {
-  // Never block `next dev` startup if terminal formatting encounters an exotic environment
+  // Never block `next dev` / `next start` startup if terminal formatting encounters an exotic environment
 }

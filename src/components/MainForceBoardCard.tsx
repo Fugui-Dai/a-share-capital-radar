@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, TrendingUp } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, TrendingUp, Zap } from 'lucide-react';
 import type {
   MainForceStockRankItem,
   MarketNewsPayload,
@@ -12,6 +12,7 @@ interface MainForceBoardCardProps {
   marketNews: MarketNewsPayload | null;
   compact?: boolean;
   onSelectStock: (tsCode: string) => void;
+  onTradeStock?: (tsCode: string) => void;
 }
 
 type BoardMode = 'split' | 'buy' | 'sell';
@@ -23,6 +24,7 @@ function MainForceColumn({
   maxAbsYi,
   compact = false,
   onSelectStock,
+  onTradeStock,
 }: {
   title: string;
   side: 'buy' | 'sell';
@@ -30,6 +32,7 @@ function MainForceColumn({
   maxAbsYi: number;
   compact?: boolean;
   onSelectStock: (tsCode: string) => void;
+  onTradeStock?: (tsCode: string) => void;
 }) {
   const isBuy = side === 'buy';
   return (
@@ -117,15 +120,27 @@ function MainForceColumn({
                   </span>
                 </div>
 
-                <div className="relative flex items-baseline justify-between gap-1">
-                  <span
-                    className={`font-mono text-sm font-bold ${
-                      isBuy ? 'text-red-400' : 'text-emerald-400'
-                    }`}
-                  >
-                    {formatArrowYiSmart(row.mainNetYi)}
-                  </span>
-                  <span className="font-mono text-xs text-slate-300">
+                <div className="relative flex items-baseline justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span
+                      className={`shrink-0 font-mono text-sm font-bold ${
+                        isBuy ? 'text-red-400' : 'text-emerald-400'
+                      }`}
+                    >
+                      {formatArrowYiSmart(row.mainNetYi)}
+                    </span>
+                    <div className="h-1.5 min-w-[36px] flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        className={`h-full rounded-full ${
+                          isBuy
+                            ? 'bg-gradient-to-r from-red-500 to-rose-400'
+                            : 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                        }`}
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-xs text-slate-300">
                     超大{' '}
                     <strong
                       className={
@@ -161,9 +176,25 @@ function MainForceColumn({
                     )}
                   </div>
 
-                  <span className="shrink-0 font-mono font-medium text-slate-200">
-                    {Number.isFinite(row.price) ? `¥${row.price.toFixed(2)}` : '--'}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {onTradeStock && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTradeStock(row.tsCode);
+                        }}
+                        title="直达交易台下单"
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/15 px-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/30"
+                      >
+                        <Zap className="h-3 w-3" />
+                        <span>交易</span>
+                      </button>
+                    )}
+                    <span className="shrink-0 font-mono font-medium text-slate-200">
+                      {Number.isFinite(row.price) ? `¥${row.price.toFixed(2)}` : '--'}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -183,6 +214,7 @@ export default function MainForceBoardCard({
   marketNews,
   compact = false,
   onSelectStock,
+  onTradeStock,
 }: MainForceBoardCardProps) {
   const [mode, setMode] = useState<BoardMode>(compact ? 'buy' : 'split');
   const buyList = useMemo(
@@ -238,7 +270,7 @@ export default function MainForceBoardCard({
         )}
 
         <div
-          className={`flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-xs tabular-nums ${
+          className={`flex flex-wrap items-center justify-between gap-1.5 text-xs tabular-nums ${
             compact ? 'w-full' : ''
           }`}
         >
@@ -260,7 +292,7 @@ export default function MainForceBoardCard({
             )}
           </div>
 
-          <div className="bd-inset inline-flex shrink-0 flex-nowrap whitespace-nowrap rounded-lg border p-0.5 text-xs">
+          <div className="bd-inset inline-flex shrink-0 rounded-lg border p-1 text-xs">
             {(
               (compact
                 ? [
@@ -277,9 +309,9 @@ export default function MainForceBoardCard({
                 key={opt.id}
                 type="button"
                 onClick={() => setMode(opt.id)}
-                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2 py-0.5 font-semibold transition ${
+                className={`h-7 shrink-0 cursor-pointer rounded-md px-3 font-semibold transition ${
                   mode === opt.id
-                    ? 'bg-cyan-500/25 text-cyan-100 ring-1 ring-cyan-400/50'
+                    ? 'bg-sky-500/25 text-white ring-1 ring-sky-400/50'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -303,6 +335,7 @@ export default function MainForceBoardCard({
             maxAbsYi={summary.maxAbsYi}
             compact={compact}
             onSelectStock={onSelectStock}
+            onTradeStock={onTradeStock}
           />
         )}
         {(mode === 'split' || mode === 'sell') && (
@@ -313,6 +346,7 @@ export default function MainForceBoardCard({
             maxAbsYi={summary.maxAbsYi}
             compact={compact}
             onSelectStock={onSelectStock}
+            onTradeStock={onTradeStock}
           />
         )}
       </div>

@@ -35,6 +35,9 @@ export interface ASharePoolEtfItem {
   changePct: number;
   turnoverYi: number;
   volumeRatio: number;
+  recentCloses?: number[];
+  atr14Pct?: number | null;
+  rsi14?: number | null;
 }
 
 export interface ASharePoolStockItem {
@@ -54,7 +57,13 @@ export interface ASharePoolStockItem {
   peTtm?: number | null;
   pb?: number | null;
   roePct?: number | null;
+  revenueYoYPct?: number | null;
+  profitYoYPct?: number | null;
+  grossMarginPct?: number | null;
   funnelScore?: number;
+  recentCloses?: number[];
+  atr14Pct?: number | null;
+  rsi14?: number | null;
 }
 
 export interface AShareFunnelStats {
@@ -76,9 +85,94 @@ let aSharePoolCache: { expiresAt: number; data: AShareQuantPoolSnapshot } | null
 let aSharePoolInflight: Promise<AShareQuantPoolSnapshot> | null = null;
 let aSharePoolSeq = 0;
 
+interface FinSnapshotEntry {
+  expiresAt: number;
+  roePct: number | null;
+  revenueYoYPct: number | null;
+  profitYoYPct: number | null;
+  grossMarginPct: number | null;
+}
+
+const finSnapshotCache = new Map<string, FinSnapshotEntry>();
+
+async function enrichStocksWithFinancialSnapshot(stocks: ASharePoolStockItem[]): Promise<void> {
+  const now = Date.now();
+  const missingCodes: string[] = [];
+  for (const s of stocks) {
+    const cached = finSnapshotCache.get(s.code);
+    if (!cached || cached.expiresAt <= now) {
+      missingCodes.push(s.code);
+    }
+  }
+
+  if (missingCodes.length > 0) {
+    const cutoffDate = `${new Date().getFullYear() - 1}-01-01`;
+    const chunks: string[][] = [];
+    for (let i = 0; i < Math.min(missingCodes.length, 320); i += 80) {
+      chunks.push(missingCodes.slice(i, i + 80));
+    }
+
+    type FinRow = {
+      SECURITY_CODE?: string;
+      ROEJQ?: number | null;
+      TOTALOPERATEREVETZ?: number | null;
+      PARENTNETPROFITTZ?: number | null;
+      XSMLL?: number | null;
+    };
+
+    const results = await Promise.allSettled(
+      chunks.map(async (chunk) => {
+        const quoted = chunk.map((c) => `"${c}"`).join(',');
+        const filter = `(SECURITY_CODE in (${quoted}))(REPORT_DATE>='${cutoffDate}')`;
+        const url = `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_FINANCE_MAINFINADATA&columns=SECURITY_CODE,REPORT_DATE,ROEJQ,TOTALOPERATEREVETZ,PARENTNETPROFITTZ,XSMLL&filter=${encodeURIComponent(
+          filter
+        )}&sortColumns=REPORT_DATE&sortTypes=-1&pageSize=300&pageNumber=1`;
+        const res = await fetch(url, {
+          cache: 'no-store',
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(2500),
+        });
+        if (!res.ok) return [] as FinRow[];
+        const json = (await res.json()) as { result?: { data?: FinRow[] } };
+        return json?.result?.data ?? [];
+      })
+    );
+
+    const ttlMs = 30 * 60 * 1000;
+    for (const r of results) {
+      if (r.status !== 'fulfilled') continue;
+      for (const row of r.value) {
+        const code = String(row.SECURITY_CODE ?? '').trim();
+        if (!code || (finSnapshotCache.get(code)?.expiresAt ?? 0) > now) continue;
+        const toClean = (v: unknown) =>
+          typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(2)) : null;
+        finSnapshotCache.set(code, {
+          expiresAt: now + ttlMs,
+          roePct: toClean(row.ROEJQ),
+          revenueYoYPct: toClean(row.TOTALOPERATEREVETZ),
+          profitYoYPct: toClean(row.PARENTNETPROFITTZ),
+          grossMarginPct: toClean(row.XSMLL),
+        });
+      }
+    }
+  }
+
+  for (const s of stocks) {
+    const snap = finSnapshotCache.get(s.code);
+    if (!snap) continue;
+    if ((s.roePct === null || s.roePct === undefined) && snap.roePct !== null) {
+      s.roePct = snap.roePct;
+    }
+    s.revenueYoYPct = snap.revenueYoYPct;
+    s.profitYoYPct = snap.profitYoYPct;
+    s.grossMarginPct = snap.grossMarginPct;
+  }
+}
+
 registerServerCacheClearer('eastmoney-etf', () => {
   dailyCache.clear();
   minuteCache.clear();
+  finSnapshotCache.clear();
   aSharePoolCache = null;
 });
 
@@ -867,6 +961,7 @@ export async function fetchAShareQuantPool(
 
       eligibleStocks.sort((a, b) => (b.funnelScore ?? 0) - (a.funnelScore ?? 0));
       const promotedStocks = eligibleStocks.slice(0, 420);
+      await enrichStocksWithFinancialSnapshot(promotedStocks).catch(() => undefined);
       const scanMs = Date.now() - t0;
 
       const parsedRawCount = Number(String(rawCountVal ?? '').replace(/[^\d]/g, '')) || 0;

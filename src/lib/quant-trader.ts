@@ -1,18 +1,36 @@
 import { isAShareTradingSession } from './ashare-time';
 import type { LhbArchetype } from './capital-intelligence';
 import { fetchEtfDailyBars } from './eastmoney-etf';
+import type { MarketUnlockAlertItem, PrimaryStrategyAction } from './four-camp-warroom';
+import { checkStockUnlockBlackout, fetchMarketUnlockAlerts } from './market-unlocks';
+import {
+  checkEarningsBlackout,
+  fetchUpcomingEarningsSchedule,
+  type EarningsScheduleItem,
+} from './market-calendar';
+import {
+  checkCatalystToxicVeto,
+  fetchEarningsCatalystDigest,
+  type EarningsCatalystDigest,
+} from './earnings-catalyst';
 import { evaluateStockNewsImpact, type NewsHeadlineInput } from './news-catalyst';
 import type { CautionLevel } from './caution-signal';
+import { optimizePortfolioWeights, type OptimizerAssetInput } from './portfolio-optimizer';
 import {
   fetchDailyTrendCheck,
   type LiveQuoteSnapshot,
 } from './live-quotes';
 import {
+  ALPHA_FACTOR_KEYS,
   checkPortfolioCorrelationRisk,
   checkSectorExposureCap,
+  computeRawFactorVector,
   evaluateCrossSectionalAlpha,
   isASharePriceLimitBlocked,
+  type RawFactorVector,
 } from './quant-alpha-engine';
+import { recordLiveCrossSectionSnapshot } from './feature-store';
+import { getActiveTrainedModel, predictMetaWinProbability } from './quant-ml-trainer';
 import {
   appendDecisionLog,
   createDefaultStrategySleeves,
@@ -90,6 +108,12 @@ export interface TraderTelemetryInput {
   etfCandidates: QuantEtfCandidate[];
   stockCandidates: QuantStockCandidate[];
   newsItems?: NewsHeadlineInput[];
+  /** Restricted-share lock-up expiry alerts for pre-trade blackout veto */
+  unlockAlerts?: MarketUnlockAlertItem[];
+  earningsSchedule?: EarningsScheduleItem[];
+  catalystDigest?: Pick<EarningsCatalystDigest, 'releases' | 'forecasts' | 'bearishNotices'>;
+  /** Fiduciary Four-Camp War Room primary directive */
+  warRoomDirective?: PrimaryStrategyAction;
 }
 
 interface AutonomousRegime {
@@ -146,10 +170,19 @@ function getBeijingMinutesOfDay(now: Date = new Date()): number {
  * Self-adapts risk posture, target gross exposure, stop/trailing bands, and entry hurdle
  * strictly from live macro, sentiment, FX, and caution telemetry (zero manual switches).
  */
-function evaluateAutonomousRegime(input: TraderTelemetryInput): AutonomousRegime {
+export function evaluateAutonomousRegime(input: TraderTelemetryInput): AutonomousRegime {
   const regPb = getStrategyPlaybook().active.aShareRegime;
   const vetoReasons: string[] = [];
   let targetExposurePct = input.cautionLevel === 'evacuate' ? 0 : input.cautionLevel === 'caution' ? 48 : 76;
+
+  if (input.warRoomDirective === 'EMPTY_CASH') {
+    vetoReasons.push('四阵营作战复盘触发「空仓避险」(视同自有资金风控红线)');
+    targetExposurePct = 0;
+  } else if (input.warRoomDirective === 'WAIT_AND_SEE') {
+    targetExposurePct = Math.min(targetExposurePct, 30);
+  } else if (input.warRoomDirective === 'TAKE_PROFIT_TRIM') {
+    targetExposurePct = Math.min(targetExposurePct, 42);
+  }
 
   if (input.cautionLevel === 'evacuate') {
     vetoReasons.push('国家队风控处于「撤退警戒」');
@@ -200,15 +233,23 @@ function evaluateAutonomousRegime(input: TraderTelemetryInput): AutonomousRegime
     };
   }
 
+  const warRoomCap =
+    input.warRoomDirective === 'WAIT_AND_SEE'
+      ? 30
+      : input.warRoomDirective === 'TAKE_PROFIT_TRIM'
+        ? 42
+        : 100;
+
   const breadthStrong = input.breadthAdvancePct === null || input.breadthAdvancePct >= 52;
   if (
+    warRoomCap > 42 &&
     input.cautionLevel === 'safe' &&
     ((input.cyclePhase?.includes('主升') && input.resonanceScore >= 62 && breadthStrong) ||
       (input.resonanceScore >= 72 && (input.breadthAdvancePct ?? 50) >= 58))
   ) {
     return {
       regimeLabel: '主升共振强攻（可满仓）',
-      targetExposurePct: 100,
+      targetExposurePct: Math.min(100, warRoomCap),
       allowNewEntry: true,
       vetoReasons,
       maxPositions: 15,
@@ -223,10 +264,19 @@ function evaluateAutonomousRegime(input: TraderTelemetryInput): AutonomousRegime
     };
   }
 
-  if (input.cautionLevel === 'caution' || input.cyclePhase?.includes('分歧')) {
+  if (
+    warRoomCap <= 42 ||
+    input.cautionLevel === 'caution' ||
+    input.cyclePhase?.includes('分歧')
+  ) {
     return {
-      regimeLabel: '震荡分化试探',
-      targetExposurePct: 48,
+      regimeLabel:
+        input.warRoomDirective === 'WAIT_AND_SEE'
+          ? '四阵营轻仓观望'
+          : input.warRoomDirective === 'TAKE_PROFIT_TRIM'
+            ? '四阵营逢高兑现'
+            : '震荡分化试探',
+      targetExposurePct: Math.min(48, warRoomCap),
       allowNewEntry: true,
       vetoReasons,
       maxPositions: 6,
@@ -243,7 +293,7 @@ function evaluateAutonomousRegime(input: TraderTelemetryInput): AutonomousRegime
 
   return {
     regimeLabel: '标准趋势配置',
-    targetExposurePct: 74,
+    targetExposurePct: Math.min(74, warRoomCap),
     allowNewEntry: true,
     vetoReasons,
     maxPositions: 10,
@@ -985,26 +1035,36 @@ export async function runWallStreetQuantCycle(
       let trendNote = '';
       const boughtSectorsThisCycle = new Set<string>();
 
-      // Batch cross-sectional 12-factor Alpha + Industry Neutralization + Pre-Trade TCA on top shortlist
+      // Batch cross-sectional 18-Factor Alpha + Learned Ridge Weights + Meta-Labeling P(win) + Pre-Trade TCA on top 24 shortlist
+      const trainedA = getActiveTrainedModel('A');
       const stockMetaMap = new Map(input.stockCandidates.map((s) => [s.tsCode, s]));
-      const topEvalList = shortlist.slice(0, 10);
-      const topBarsList = await Promise.all(
-        topEvalList.map((c) => fetchEtfDailyBars(c.tsCode, 32).catch(() => []))
-      );
+      const topEvalList = shortlist.slice(0, 24);
+      const [topBarsList, hs300BarsA] = await Promise.all([
+        Promise.all(topEvalList.map((c) => fetchEtfDailyBars(c.tsCode, 32).catch(() => []))),
+        fetchEtfDailyBars('510300.SH', 32).catch(() => []),
+      ]);
       const shortlistBarsMap = new Map(
         topEvalList.map((c, idx) => [c.tsCode, topBarsList[idx] ?? []])
       );
+      const hs300ClosesA = hs300BarsA.map((b) => b.close);
       const shortlistAlphaMap = evaluateCrossSectionalAlpha({
         items: topEvalList
           .map((c) => {
             const bars = shortlistBarsMap.get(c.tsCode) ?? [];
             const stMeta = stockMetaMap.get(c.tsCode);
+            const newsScore =
+              input.newsItems && input.newsItems.length > 0
+                ? evaluateStockNewsImpact(c.name, c.tsCode.split('.')[0], c.sector, input.newsItems)
+                    .sentimentScore
+                : 0;
             return {
               symbol: c.tsCode,
               closes: bars.map((b) => b.close),
               volumes: bars.map((b) => b.turnoverYuan ?? 0),
               changePct: c.changePct,
               flowSignal: stMeta?.mainNetRatioPct ?? c.changePct * 0.3,
+              newsSentimentScore: newsScore,
+              benchmarkCloses: hs300ClosesA,
               sector: c.sector,
               peTtm: stMeta?.peTtm ?? null,
               pb: stMeta?.pb ?? null,
@@ -1014,13 +1074,158 @@ export async function runWallStreetQuantCycle(
             };
           })
           .filter((it) => it.closes.length >= 12),
+        learnedWeights: trainedA?.ridge.weights,
         targetVolPct: account.riskControls?.volTargetPct ?? 18,
       });
+
+      const aLiveSnapRows: {
+        date: string;
+        symbol: string;
+        sector?: string;
+        close: number;
+        atrPct: number;
+        regimeVol: number;
+        features: RawFactorVector;
+      }[] = [];
+      const aWinProbMap = new Map<string, number>();
+
+      for (const cand of topEvalList) {
+        const rep = shortlistAlphaMap.get(cand.tsCode);
+        if (!rep) continue;
+        const zBoost = Math.max(-10, Math.min(10, Math.round(rep.compositeZ * 5.5)));
+        cand.score = Math.max(0, Math.min(100, cand.score + zBoost));
+        const stMeta = stockMetaMap.get(cand.tsCode);
+        const bars = shortlistBarsMap.get(cand.tsCode) ?? [];
+        const pWin = predictMetaWinProbability(trainedA?.metaLabeler, {
+          absSignalZ: Math.abs(rep.compositeZ),
+          atrPct: Math.max(1.0, Math.abs(cand.changePct) + 1.2),
+          regimeVol: 2.2,
+          directionSign: rep.compositeZ >= 0 ? 1 : -1,
+          flowStrength: stMeta?.mainNetRatioPct ?? cand.changePct * 0.3,
+        });
+        aWinProbMap.set(cand.tsCode, pWin);
+        if (cand.factorSnapshot) {
+          cand.factorSnapshot.scoreTotal = cand.score;
+          cand.factorSnapshot.mlWinProbability = pWin;
+        }
+        if (bars.length >= 15) {
+          const vec = computeRawFactorVector({
+            closes: bars.map((b) => b.close),
+            volumes: bars.map((b) => b.turnoverYuan ?? 0),
+            changePct: cand.changePct,
+            flowSignal: stMeta?.mainNetRatioPct ?? cand.changePct * 0.3,
+            peTtm: stMeta?.peTtm ?? null,
+            pb: stMeta?.pb ?? null,
+            roePct: stMeta?.roePct ?? null,
+            benchmarkCloses: hs300ClosesA,
+          });
+          for (const fk of ALPHA_FACTOR_KEYS) {
+            if (!Number.isFinite(vec[fk])) vec[fk] = 0;
+          }
+          aLiveSnapRows.push({
+            date: runningSummary.todayDate,
+            symbol: cand.tsCode,
+            sector: cand.sector,
+            close: cand.price,
+            atrPct: 2.2,
+            regimeVol: 2.2,
+            features: vec,
+          });
+        }
+      }
+      if (aLiveSnapRows.length > 0) {
+        recordLiveCrossSectionSnapshot('A', aLiveSnapRows);
+      }
+      shortlist.sort((a, b) => {
+        const at = tSellPriceMap.has(a.tsCode) ? 1 : 0;
+        const bt = tSellPriceMap.has(b.tsCode) ? 1 : 0;
+        if (at !== bt) return bt - at;
+        return b.score - a.score;
+      });
+
+      // Resolve restricted-share lock-up expiry, upcoming earnings blackout & toxic catalyst digest
+      const [activeUnlockAlerts, activeEarningsSchedule, activeCatalystDigest] = await Promise.all([
+        input.unlockAlerts
+          ? Promise.resolve(input.unlockAlerts)
+          : fetchMarketUnlockAlerts(false).then((r) => r.items).catch(() => []),
+        input.earningsSchedule
+          ? Promise.resolve(input.earningsSchedule)
+          : fetchUpcomingEarningsSchedule(false).then((r) => r.items).catch(() => []),
+        input.catalystDigest
+          ? Promise.resolve(input.catalystDigest)
+          : fetchEarningsCatalystDigest(false).catch(() => ({
+              releases: [],
+              forecasts: [],
+              bearishNotices: [],
+            })),
+      ]);
+
+      // Covariance-aware Ledoit-Wolf MVO portfolio weight optimizer for A-share candidates
+      const mvoAssets: OptimizerAssetInput[] = [];
+      for (const c of shortlist.slice(0, 12)) {
+        const bars = shortlistBarsMap.get(c.tsCode) ?? [];
+        if (bars.length < 8) continue;
+        const dailyReturns: number[] = [];
+        const datedReturns: { date: string; ret: number }[] = [];
+        for (let i = 1; i < bars.length; i++) {
+          const prevC = bars[i - 1].close;
+          const curC = bars[i].close;
+          if (prevC > 0 && curC > 0) {
+            const r = Math.log(curC / prevC);
+            dailyReturns.push(r);
+            if (bars[i].date) datedReturns.push({ date: bars[i].date, ret: r });
+          }
+        }
+        if (dailyReturns.length < 6) continue;
+        const exPos = runningSummary.positions.find((p) => p.tsCode === c.tsCode);
+        const curW =
+          exPos && runningSummary.totalAssets > 0
+            ? (exPos.shares * c.price) / runningSummary.totalAssets
+            : 0;
+        const cAlpha = shortlistAlphaMap.get(c.tsCode);
+        mvoAssets.push({
+          symbol: c.tsCode,
+          expectedAlphaBps: cAlpha?.expectedAlphaBps ?? Math.max(25, (c.score - 60) * 6),
+          currentWeight: curW,
+          maxAbsWeight: (c.assetType === 'etf' ? regime.maxEtfWeightPct : regime.maxStockWeightPct) / 100,
+          side: 'LONG',
+          dailyReturns,
+          datedReturns: datedReturns.length >= 6 ? datedReturns : undefined,
+        });
+      }
+      const aMvoWeights =
+        mvoAssets.length >= 2
+          ? optimizePortfolioWeights({
+              assets: mvoAssets,
+              grossBudgetLimit: Math.max(0.15, effectiveTargetExposurePct / 100),
+              riskAversion: 2.8,
+              deadband: 0.015,
+            })
+          : new Map<string, number>();
 
       for (const cand of shortlist) {
         if (buyFillsThisCycle >= maxFillsThisCycle || runningSparePct < 2) break;
         if (evoBefore.blockedSymbols[cand.tsCode]) continue;
         if (soldTodaySet.has(cand.tsCode)) continue;
+
+        // Pre-trade restricted-share lock-up expiry & earnings blackout veto
+        if (cand.assetType === 'stock') {
+          const unlockGuard = checkStockUnlockBlackout(cand.tsCode, activeUnlockAlerts);
+          if (unlockGuard.blocked) {
+            if (!trendNote) trendNote = unlockGuard.reason ?? `${cand.name} 触发限售股解禁排雷拦截`;
+            continue;
+          }
+          const earningsGuard = checkEarningsBlackout(cand.tsCode, activeEarningsSchedule, 2);
+          if (earningsGuard.blocked) {
+            if (!trendNote) trendNote = earningsGuard.reason ?? `${cand.name} 触发财报静默窗拦截`;
+            continue;
+          }
+          const toxicCatalystGuard = checkCatalystToxicVeto(cand.tsCode, activeCatalystDigest);
+          if (toxicCatalystGuard.blocked) {
+            if (!trendNote) trendNote = toxicCatalystGuard.reason ?? `${cand.name} 触发重大利空/业绩暴雷拦截`;
+            continue;
+          }
+        }
 
         const priceLimitGuard = isASharePriceLimitBlocked({
           side: 'BUY',
@@ -1037,7 +1242,14 @@ export async function runWallStreetQuantCycle(
         const candAlpha = shortlistAlphaMap.get(cand.tsCode);
         if (candAlpha && !candAlpha.passesTCA && cand.score < 84) {
           if (!trendNote) {
-            trendNote = `${cand.name} 12因子行业中性化事前TCA净预期(${candAlpha.netAlphaBps}bps)偏薄，暂不追单`;
+            trendNote = `${cand.name} 18因子行业中性化事前TCA净预期(${candAlpha.netAlphaBps}bps)偏薄，暂不追单`;
+          }
+          continue;
+        }
+        const aWinProb = aWinProbMap.get(cand.tsCode) ?? 0.55;
+        if (!tSellPriceMap.has(cand.tsCode) && aWinProb < 0.43 && cand.score < 84) {
+          if (!trendNote) {
+            trendNote = `${cand.name} Meta胜率估计仅 ${Math.round(aWinProb * 100)}% (<43%)，主动放弃低置信开仓`;
           }
           continue;
         }
@@ -1142,7 +1354,21 @@ export async function runWallStreetQuantCycle(
         );
         const sleeveScale = sleeveCfg ? Math.max(0.5, Math.min(1.5, sleeveCfg.weightPct / 25)) : 1;
         const rpScale = candAlpha ? candAlpha.riskParityScale : 1;
-        const allocPct = Math.round(rawAllocPct * sleeveScale * rpScale);
+        const metaProbScale = Math.max(0.55, Math.min(1.25, 0.55 + (aWinProb - 0.5) * 2.0));
+        const heuristicAllocPct = Math.round(rawAllocPct * sleeveScale * rpScale * metaProbScale);
+        const mvoTargetW = aMvoWeights.get(cand.tsCode);
+        const mvoAllocPct =
+          typeof mvoTargetW === 'number' && mvoTargetW > 0
+            ? Math.max(2, Math.round(mvoTargetW * 100))
+            : null;
+        // Blend heuristic conviction with Ledoit-Wolf MVO covariance allocation (60% MVO / 40% conviction)
+        const allocPct =
+          mvoAllocPct !== null
+            ? Math.min(
+                cand.assetType === 'etf' ? regime.maxEtfWeightPct : regime.maxStockWeightPct,
+                Math.round(mvoAllocPct * 0.6 + heuristicAllocPct * 0.4)
+              )
+            : heuristicAllocPct;
         const budgetYuan = (runningSummary.totalAssets * allocPct) / 100;
 
         // Single-sector exposure cap (<= 35% of total equity)
@@ -1180,12 +1406,21 @@ export async function runWallStreetQuantCycle(
           const appliedFloor = sleeperQualifies(cand)
             ? Math.min(regime.minEntryScore, 72)
             : regime.minEntryScore;
+          const candBarsForAdv = shortlistBarsMap.get(cand.tsCode) ?? [];
+          const advSamples = candBarsForAdv
+            .slice(-20)
+            .map((b) => b.turnoverYuan ?? 0)
+            .filter((v) => v > 0);
+          const avgDailyTurnoverRmb =
+            advSamples.length > 0
+              ? advSamples.reduce((s, v) => s + v, 0) / advSamples.length
+              : undefined;
           const orderRes = executePaperOrder({
             account,
             actor: 'AI',
             strategyId: effSleeveId,
             orderType: 'MARKET',
-            slippageBps: 2,
+            avgDailyTurnoverRmb,
             side: 'BUY',
             tsCode: cand.tsCode,
             name: cand.name,
@@ -1195,7 +1430,7 @@ export async function runWallStreetQuantCycle(
             budgetYuan,
             stopLossPct: appliedStopPct,
             trailingDropPct: appliedTrailPct,
-            reason: `[${sleeveCfg?.label ?? '量化'}·${tierLabel}·自主定仓${allocPct}%] ${candReasonFull} · ${candTrendNote} [分:${cand.score}]`,
+            reason: `[${sleeveCfg?.label ?? '量化'}·${tierLabel}·${mvoAllocPct !== null ? 'MVO' : '自主'}定仓${allocPct}%] ${candReasonFull} · ${candTrendNote} [分:${cand.score}]`,
             entrySnapshot: isTDipBuyback ? undefined : cand.factorSnapshot,
             preserveSnapshotOnAdd: isTDipBuyback,
           });

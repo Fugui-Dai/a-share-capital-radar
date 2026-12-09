@@ -7,10 +7,14 @@ import {
 } from './quant-guardrails';
 import { appendTradeAuditLog } from './trade-audit-log';
 import {
+  appendIntradayEquityPoint,
   createDefaultRiskControls,
   createDefaultStrategySleeves,
+  DEFAULT_TWAP_INTERVAL_SEC,
   getSellableShares,
   type AccountabilityPostMortem,
+  type AShareMarginMode,
+  type AShareOrderSide,
   type OmsOrder,
   type OmsOrderType,
   type PaperAccountState,
@@ -90,6 +94,7 @@ export function createDefaultPaperAccount(initialCapital = 1_000_000): PaperAcco
         returnPct: 0,
       },
     ],
+    intradayEquityTrail: [{ time: nowIso, date: today, totalAssets: initialCapital }],
     strategySleeves: createDefaultStrategySleeves(),
     riskControls: createDefaultRiskControls(35),
     accountabilityScore: 100,
@@ -117,6 +122,8 @@ function mergeStrategySleeves(
     breakout_momentum: { ...defaults.breakout_momentum, ...(raw.breakout_momentum ?? {}) },
     mean_reversion: { ...defaults.mean_reversion, ...(raw.mean_reversion ?? {}) },
     stealth_event: { ...defaults.stealth_event, ...(raw.stealth_event ?? {}) },
+    carry_basis: { ...defaults.carry_basis, ...(raw.carry_basis ?? {}) },
+    stat_arb_pairs: { ...defaults.stat_arb_pairs, ...(raw.stat_arb_pairs ?? {}) },
     manual: { ...defaults.manual, ...(raw.manual ?? {}) },
   };
 }
@@ -167,6 +174,9 @@ function normalizeParsedAccount(parsed: Partial<PaperAccountState>): PaperAccoun
     trades: Array.isArray(parsed.trades) ? parsed.trades : [],
     decisionLogs: Array.isArray(parsed.decisionLogs) ? parsed.decisionLogs : [],
     equityCurve: Array.isArray(parsed.equityCurve) ? parsed.equityCurve : [],
+    intradayEquityTrail: Array.isArray(parsed.intradayEquityTrail)
+      ? parsed.intradayEquityTrail
+      : [],
     strategySleeves: mergeStrategySleeves(parsed.strategySleeves),
     riskControls: mergeRiskControls(parsed.riskControls, 35),
     accountabilityScore:
@@ -242,7 +252,7 @@ function foldOverflowTrades(state: PaperAccountState): {
   let archivedClosedTrades = state.archivedClosedTrades ?? 0;
   if (state.trades.length > 120) {
     for (const old of state.trades.slice(120)) {
-      if (old.side === 'SELL' && typeof old.realizedPnl === 'number') {
+      if ((old.side === 'SELL' || old.side === 'COVER_SHORT') && typeof old.realizedPnl === 'number') {
         archivedRealizedPnl += old.realizedPnl;
         archivedClosedTrades += 1;
         if (old.realizedPnl > 0) archivedWinTrades += 1;
@@ -274,6 +284,7 @@ export function writePaperAccount(state: PaperAccountState): PaperAccountState {
     trades: folded.trades,
     decisionLogs: state.decisionLogs.slice(0, 80),
     equityCurve: state.equityCurve.slice(-90),
+    intradayEquityTrail: (state.intradayEquityTrail ?? []).slice(-96),
     strategySleeves: mergeStrategySleeves(state.strategySleeves),
     riskControls: mergeRiskControls(state.riskControls, 35),
     accountabilityScore: state.accountabilityScore ?? 100,
@@ -396,7 +407,12 @@ export function repricePaperAccount(
   quotesMap: Map<string, LiveQuoteSnapshot>
 ): PaperAccountSummary {
   const today = getShanghaiDateStr();
-  let marketValue = 0;
+  let longMarketValue = 0;
+  let financingDebtRmb = 0;
+  let shortLiabilityRmb = 0;
+  let shortMarginLockedRmb = 0;
+  let shortEntryProceedsRmb = 0;
+  let shortEquityContribRmb = 0;
   let unrealizedPnl = 0;
 
   const updatedPositions = account.positions.map((pos) => {
@@ -404,15 +420,34 @@ export function repricePaperAccount(
     const lastPrice = q && q.price > 0 ? q.price : pos.lastPrice;
     const changePct = q ? q.changePct : pos.changePct;
     const name = q?.name || pos.name;
+    const isShort = pos.positionSide === 'SHORT';
     const peakPrice = Math.max(pos.peakPrice || lastPrice, lastPrice);
-    const curRetPct = pos.avgCost > 0 ? ((lastPrice - pos.avgCost) / pos.avgCost) * 100 : 0;
+    const curRetPct =
+      pos.avgCost > 0
+        ? isShort
+          ? ((pos.avgCost - lastPrice) / pos.avgCost) * 100
+          : ((lastPrice - pos.avgCost) / pos.avgCost) * 100
+        : 0;
     const mfePct = Number(Math.max(pos.mfePct ?? 0, curRetPct, 0).toFixed(2));
     const maePct = Number(Math.min(pos.maePct ?? 0, curRetPct, 0).toFixed(2));
     const todayBoughtShares = pos.lastBuyDate === today ? pos.todayBoughtShares : 0;
     const posMv = lastPrice * pos.shares;
     const posCost = pos.avgCost * pos.shares;
-    marketValue += posMv;
-    unrealizedPnl += posMv - posCost;
+
+    if (isShort) {
+      const marginLocked = pos.marginUsedRmb ?? posCost;
+      const shortPnl = posCost - posMv;
+      shortLiabilityRmb += posMv;
+      shortMarginLockedRmb += marginLocked;
+      shortEntryProceedsRmb += posCost;
+      shortEquityContribRmb += marginLocked + shortPnl;
+      unrealizedPnl += shortPnl;
+    } else {
+      longMarketValue += posMv;
+      financingDebtRmb += pos.borrowedRmb ?? 0;
+      unrealizedPnl += posMv - posCost;
+    }
+
     return {
       ...pos,
       name,
@@ -425,7 +460,21 @@ export function repricePaperAccount(
     };
   });
 
-  const totalAssets = Number((account.cash + marketValue).toFixed(2));
+  const marketValue = Number((longMarketValue + shortLiabilityRmb).toFixed(2));
+  const totalAssets = Number(
+    (account.cash + longMarketValue - financingDebtRmb + shortEquityContribRmb).toFixed(2)
+  );
+  const totalMarginDebtRmb = Number((financingDebtRmb + shortLiabilityRmb).toFixed(2));
+  const collateralRatioPct =
+    totalMarginDebtRmb > 0
+      ? Number(
+          (
+            ((account.cash + longMarketValue + shortMarginLockedRmb + shortEntryProceedsRmb) /
+              totalMarginDebtRmb) *
+            100
+          ).toFixed(1)
+        )
+      : null;
   const peakAssets = Math.max(account.peakAssets ?? account.initialCapital, totalAssets);
   const totalPnl = Number((totalAssets - account.initialCapital).toFixed(2));
   const totalReturnPct =
@@ -439,7 +488,7 @@ export function repricePaperAccount(
   let winTrades = account.archivedWinTrades ?? 0;
   let closedTrades = account.archivedClosedTrades ?? 0;
   for (const t of account.trades) {
-    if (t.side === 'SELL' && typeof t.realizedPnl === 'number') {
+    if ((t.side === 'SELL' || t.side === 'COVER_SHORT') && typeof t.realizedPnl === 'number') {
       realizedPnlTotal += t.realizedPnl;
       closedTrades += 1;
       if (t.realizedPnl > 0) winTrades += 1;
@@ -457,7 +506,7 @@ export function repricePaperAccount(
     time: nowIso,
     totalAssets,
     cash: Number(account.cash.toFixed(2)),
-    marketValue: Number(marketValue.toFixed(2)),
+    marketValue,
     returnPct: totalReturnPct,
   };
   if (nextCurve.length > 0 && nextCurve[nextCurve.length - 1].date === today) {
@@ -472,7 +521,12 @@ export function repricePaperAccount(
     todayDate: today,
     positions: updatedPositions,
     equityCurve: nextCurve.slice(-90),
-    marketValue: Number(marketValue.toFixed(2)),
+    intradayEquityTrail: appendIntradayEquityPoint(
+      account.intradayEquityTrail,
+      today,
+      totalAssets
+    ),
+    marketValue,
     totalAssets,
     totalPnl,
     totalReturnPct,
@@ -482,6 +536,10 @@ export function repricePaperAccount(
     winTrades,
     closedTrades,
     winRatePct,
+    financingDebtRmb: Number(financingDebtRmb.toFixed(2)),
+    shortLiabilityRmb: Number(shortLiabilityRmb.toFixed(2)),
+    totalMarginDebtRmb,
+    collateralRatioPct,
   };
 }
 
@@ -491,7 +549,11 @@ export interface ExecuteOrderParams {
   strategyId?: StrategySleeveId;
   orderType?: OmsOrderType;
   slippageBps?: number;
-  side: 'BUY' | 'SELL';
+  /** Optional 20-day average daily turnover in RMB for Almgren-Chriss dynamic liquidity impact */
+  avgDailyTurnoverRmb?: number;
+  side: AShareOrderSide;
+  marginMode?: AShareMarginMode;
+  leverage?: number;
   tsCode: string;
   name: string;
   sector?: string;
@@ -509,6 +571,28 @@ export interface ExecuteOrderParams {
   preserveSnapshotOnAdd?: boolean;
 }
 
+/**
+ * Estimates realistic Almgren-Chriss square-root market impact slippage (bps) for A-share orders.
+ * Passive LIMIT orders incur 0 bps; MARKET orders scale with sqrt(notional / ADV).
+ */
+export function estimateAShareDynamicSlippageBps(params: {
+  orderType?: OmsOrderType;
+  estNotionalRmb: number;
+  avgDailyTurnoverRmb?: number;
+  assetType: PaperAssetType;
+}): number {
+  if (params.orderType === 'LIMIT') return 0;
+  const baseBps = params.assetType === 'etf' ? 1.5 : 2.5;
+  const fallbackAdv = params.assetType === 'etf' ? 200_000_000 : 60_000_000;
+  const adv =
+    typeof params.avgDailyTurnoverRmb === 'number' && params.avgDailyTurnoverRmb > 0
+      ? params.avgDailyTurnoverRmb
+      : fallbackAdv;
+  const participation = Math.max(0, params.estNotionalRmb) / Math.max(5_000_000, adv);
+  const impact = baseBps + 18 * Math.sqrt(Math.min(0.25, participation));
+  return Number(Math.min(35, Math.max(baseBps, impact)).toFixed(2));
+}
+
 export interface ExecuteOrderResult {
   ok: boolean;
   error?: string;
@@ -522,8 +606,11 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     actor,
     strategyId = actor === 'MANUAL' ? 'manual' : 'trend_cta',
     orderType = 'MARKET',
-    slippageBps = orderType === 'LIMIT' ? 0 : 2,
+    slippageBps: explicitSlippageBps,
+    avgDailyTurnoverRmb,
     side,
+    marginMode: rawMarginMode,
+    leverage: rawLeverage,
     tsCode,
     name,
     sector = '--',
@@ -547,11 +634,42 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
 
   const code = tsCode.split('.')[0] ?? tsCode;
   const assetType: PaperAssetType = isEtfTsCode(tsCode) ? 'etf' : 'stock';
-  const slipMult = side === 'BUY' ? 1 + slippageBps / 10_000 : 1 - slippageBps / 10_000;
+  const estNotionalRmb =
+    typeof budgetYuan === 'number' && budgetYuan > 0
+      ? budgetYuan
+      : typeof requestedShares === 'number' && requestedShares > 0
+        ? requestedShares * rawPrice
+        : 50_000;
+  const slippageBps =
+    typeof explicitSlippageBps === 'number' && Number.isFinite(explicitSlippageBps)
+      ? Math.max(0, explicitSlippageBps)
+      : estimateAShareDynamicSlippageBps({
+          orderType,
+          estNotionalRmb,
+          avgDailyTurnoverRmb,
+          assetType,
+        });
+  const slipMult =
+    side === 'BUY' || side === 'COVER_SHORT'
+      ? 1 + slippageBps / 10_000
+      : 1 - slippageBps / 10_000;
   const price = Number((rawPrice * slipMult).toFixed(assetType === 'etf' ? 3 : 2));
   const limitPct = getLimitPct(code, name, assetType);
   const today = getShanghaiDateStr();
   const nowIso = new Date().toISOString();
+
+  const resolvedMarginMode: AShareMarginMode =
+    side === 'SHORT_OPEN' || side === 'COVER_SHORT'
+      ? 'SHORT_LENDING'
+      : rawMarginMode === 'FINANCING' || (typeof rawLeverage === 'number' && rawLeverage > 1.01)
+        ? 'FINANCING'
+        : 'CASH';
+  const effLeverage =
+    resolvedMarginMode === 'FINANCING'
+      ? Number(Math.min(2, Math.max(1, Number(rawLeverage) || 2)).toFixed(2))
+      : resolvedMarginMode === 'SHORT_LENDING'
+        ? Number(Math.min(1.5, Math.max(1, Number(rawLeverage) || 1)).toFixed(2))
+        : 1;
 
   if (side === 'BUY') {
     if (changePct >= limitPct - 0.15) {
@@ -566,8 +684,9 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     if (typeof requestedShares === 'number' && requestedShares > 0) {
       shares = Math.floor(requestedShares / 100) * 100;
     } else if (typeof budgetYuan === 'number' && budgetYuan > 0) {
-      const safeBudget = Math.min(budgetYuan, account.cash * 0.996);
-      shares = Math.floor(safeBudget / price / 100) * 100;
+      const safeMarginBudget = Math.min(budgetYuan, account.cash * 0.994);
+      const buyingPower = safeMarginBudget * effLeverage;
+      shares = Math.floor(buyingPower / price / 100) * 100;
     }
 
     if (shares < 100) {
@@ -579,24 +698,41 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     }
 
     let amount = Number((shares * price).toFixed(2));
+    let marginUsed = Number((amount / effLeverage).toFixed(2));
     let fees = calcOrderFees('BUY', assetType, amount);
-    while (shares >= 100 && amount + fees.totalCost > account.cash) {
+    while (shares >= 100 && marginUsed + fees.totalCost > account.cash) {
       shares -= 100;
       amount = Number((shares * price).toFixed(2));
+      marginUsed = Number((amount / effLeverage).toFixed(2));
       fees = calcOrderFees('BUY', assetType, amount);
     }
 
     if (shares < 100) {
       return {
         ok: false,
-        error: `扣除手续费后可用现金不足 1 手 ${name}`,
+        error: `扣除手续费后可用保证金不足 1 手 ${name}`,
         account,
       };
     }
 
-    const totalCashOut = Number((amount + fees.totalCost).toFixed(2));
+    const borrowedRmb = Number(Math.max(0, amount - marginUsed).toFixed(2));
+    const totalCashOut = Number((marginUsed + fees.totalCost).toFixed(2));
     const totalEquityNow =
-      account.cash + account.positions.reduce((s, p) => s + p.shares * p.lastPrice, 0);
+      account.cash +
+      account.positions.reduce((s, p) => {
+        if (p.positionSide === 'SHORT') {
+          return s + (p.marginUsedRmb ?? p.avgCost * p.shares) + (p.avgCost - p.lastPrice) * p.shares;
+        }
+        return s + p.shares * p.lastPrice - (p.borrowedRmb ?? 0);
+      }, 0);
+    const todayUnrealizedNow = account.positions.reduce(
+      (s, p) =>
+        s +
+        (p.positionSide === 'SHORT'
+          ? (p.avgCost - p.lastPrice) * p.shares
+          : (p.lastPrice - p.avgCost) * p.shares),
+      0
+    );
     const todayRealizedNow = account.trades
       .filter((t) => t.date === today && typeof t.realizedPnl === 'number')
       .reduce((s, t) => s + (t.realizedPnl ?? 0), 0);
@@ -608,10 +744,11 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
       orderNotionalRmb: amount,
       totalEquityRmb: totalEquityNow,
       todayRealizedPnlRmb: todayRealizedNow,
+      todayUnrealizedPnlRmb: todayUnrealizedNow,
       stopLossPct,
       stopLossPrice,
       side: 'BUY',
-      leverage: 1,
+      leverage: effLeverage,
       riskControls: account.riskControls,
     });
     if (preTradeGate.verdict === 'NO_GO') {
@@ -636,15 +773,27 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     }
 
     const nextCash = Number((account.cash - totalCashOut).toFixed(2));
-    const existingIdx = account.positions.findIndex((p) => p.tsCode === tsCode);
+    const existingIdx = account.positions.findIndex(
+      (p) => p.tsCode === tsCode && p.positionSide !== 'SHORT'
+    );
     const nextPositions = [...account.positions];
 
     if (existingIdx >= 0) {
       const prev = nextPositions[existingIdx];
       const totalShares = prev.shares + shares;
       const newAvgCost = Number(
-        ((prev.avgCost * prev.shares + totalCashOut) / totalShares).toFixed(8)
+        ((prev.avgCost * prev.shares + amount + fees.totalCost) / totalShares).toFixed(8)
       );
+      const nextBorrowed = Number(((prev.borrowedRmb ?? 0) + borrowedRmb).toFixed(2));
+      const nextMarginUsed = Number(
+        ((prev.marginUsedRmb ?? prev.avgCost * prev.shares) + marginUsed).toFixed(2)
+      );
+      const nextMode: AShareMarginMode =
+        nextBorrowed > 0 ? 'FINANCING' : (prev.marginMode ?? 'CASH');
+      const nextLev =
+        nextMarginUsed > 0
+          ? Number(Math.max(1, (newAvgCost * totalShares) / nextMarginUsed).toFixed(2))
+          : 1;
       const prevTodayBought = prev.lastBuyDate === today ? prev.todayBoughtShares : 0;
       const keepStealthTag = prev.entryReason.includes('冷门潜伏') || reason.includes('冷门潜伏');
       const nextReason =
@@ -660,6 +809,12 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
       nextPositions[existingIdx] = {
         ...prev,
         name,
+        positionSide: 'LONG',
+        marginMode: nextMode,
+        leverage: nextLev,
+        marginUsedRmb: nextMarginUsed,
+        borrowedRmb: nextBorrowed,
+        financingRateAnnual: nextBorrowed > 0 ? 0.065 : prev.financingRateAnnual,
         shares: totalShares,
         todayBoughtShares: prevTodayBought + shares,
         lastBuyDate: today,
@@ -681,13 +836,19 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
         entrySnapshot: nextSnapshot,
       };
     } else {
-      const effectiveCost = Number((totalCashOut / shares).toFixed(8));
+      const effectiveCost = Number(((amount + fees.totalCost) / shares).toFixed(8));
       nextPositions.push({
         tsCode,
         code,
         name,
         assetType,
         sector,
+        positionSide: 'LONG',
+        marginMode: resolvedMarginMode,
+        leverage: effLeverage,
+        marginUsedRmb: marginUsed,
+        borrowedRmb,
+        financingRateAnnual: borrowedRmb > 0 ? 0.065 : undefined,
         shares,
         todayBoughtShares: shares,
         lastBuyDate: today,
@@ -704,7 +865,10 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
         maePct: 0,
         owner: actor,
         strategyId,
-        entryReason: reason,
+        entryReason:
+          borrowedRmb > 0 && !reason.includes('融资')
+            ? `[融资${effLeverage}x] ${reason}`
+            : reason,
         entrySnapshot,
         openedAt: nowIso,
       });
@@ -722,6 +886,8 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
       mfePct: null,
       maePct: null,
       side: 'BUY',
+      marginMode: resolvedMarginMode,
+      leverage: effLeverage,
       tsCode,
       name,
       assetType,
@@ -731,7 +897,10 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
       fee: fees.fee,
       stampDuty: fees.stampDuty,
       realizedPnl: null,
-      reason,
+      reason:
+        borrowedRmb > 0
+          ? `[融资${effLeverage}x · 借入¥${Math.round(borrowedRmb).toLocaleString('zh-CN')}] ${reason}`
+          : reason,
       entrySnapshot,
     };
 
@@ -747,7 +916,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
       price,
       gateVerdict: 'GO',
       lossAtStopRmb: preTradeGate.lossAtStopRmb,
-      reason,
+      reason: fill.reason,
     });
 
     const folded = foldOverflowTrades({
@@ -767,10 +936,319 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     return { ok: true, account: nextAccount, fill };
   }
 
-  // SELL flow
-  const posIdx = account.positions.findIndex((p) => p.tsCode === tsCode);
+  // SHORT_OPEN flow (A-share Securities Lending / 融券卖出)
+  if (side === 'SHORT_OPEN') {
+    if (changePct <= -limitPct + 0.15) {
+      return {
+        ok: false,
+        error: `${name}(${tsCode}) 接近跌停 (${changePct.toFixed(2)}%)，按规则无法融券卖出`,
+        account,
+      };
+    }
+
+    let shares = 0;
+    if (typeof requestedShares === 'number' && requestedShares > 0) {
+      shares = Math.floor(requestedShares / 100) * 100;
+    } else if (typeof budgetYuan === 'number' && budgetYuan > 0) {
+      const safeMarginBudget = Math.min(budgetYuan, account.cash * 0.992);
+      shares = Math.floor((safeMarginBudget * effLeverage) / price / 100) * 100;
+    }
+
+    if (shares < 100) {
+      return {
+        ok: false,
+        error: `可用保证金不足融券卖出 1 手(100股) ${name}（单手约 ¥${(price * 100).toFixed(0)}）`,
+        account,
+      };
+    }
+
+    let amount = Number((shares * price).toFixed(2));
+    let marginUsed = Number((amount / effLeverage).toFixed(2));
+    let fees = calcOrderFees('SELL', assetType, amount);
+    while (shares >= 100 && marginUsed + fees.totalCost > account.cash) {
+      shares -= 100;
+      amount = Number((shares * price).toFixed(2));
+      marginUsed = Number((amount / effLeverage).toFixed(2));
+      fees = calcOrderFees('SELL', assetType, amount);
+    }
+
+    if (shares < 100) {
+      return {
+        ok: false,
+        error: `扣除融券卖出费用后保证金不足 1 手 ${name}`,
+        account,
+      };
+    }
+
+    const totalCashOut = Number((marginUsed + fees.totalCost).toFixed(2));
+    const nextCash = Number((account.cash - totalCashOut).toFixed(2));
+    const existingIdx = account.positions.findIndex(
+      (p) => p.tsCode === tsCode && p.positionSide === 'SHORT'
+    );
+    const nextPositions = [...account.positions];
+
+    if (existingIdx >= 0) {
+      const prev = nextPositions[existingIdx];
+      const totalShares = prev.shares + shares;
+      const newAvgCost = Number(
+        ((prev.avgCost * prev.shares + amount) / totalShares).toFixed(8)
+      );
+      const nextMarginUsed = Number(
+        ((prev.marginUsedRmb ?? prev.avgCost * prev.shares) + marginUsed).toFixed(2)
+      );
+      nextPositions[existingIdx] = {
+        ...prev,
+        name,
+        positionSide: 'SHORT',
+        marginMode: 'SHORT_LENDING',
+        leverage: Number(Math.max(1, (newAvgCost * totalShares) / Math.max(1, nextMarginUsed)).toFixed(2)),
+        marginUsedRmb: nextMarginUsed,
+        borrowedRmb: 0,
+        financingRateAnnual: 0.085,
+        shares: totalShares,
+        todayBoughtShares: 0,
+        lastBuyDate: today,
+        avgCost: newAvgCost,
+        lastPrice: price,
+        changePct,
+        stopLossPrice: stopLossPrice ?? prev.stopLossPrice,
+        takeProfitPrice: takeProfitPrice ?? prev.takeProfitPrice,
+        owner: actor === 'MANUAL' ? 'MANUAL' : (prev.owner ?? 'AI'),
+        entryReason: reason || prev.entryReason,
+      };
+    } else {
+      nextPositions.push({
+        tsCode,
+        code,
+        name,
+        assetType,
+        sector,
+        positionSide: 'SHORT',
+        marginMode: 'SHORT_LENDING',
+        leverage: effLeverage,
+        marginUsedRmb: marginUsed,
+        borrowedRmb: 0,
+        financingRateAnnual: 0.085,
+        shares,
+        todayBoughtShares: 0,
+        lastBuyDate: today,
+        avgCost: price,
+        lastPrice: price,
+        changePct,
+        peakPrice: price,
+        stopLossPct,
+        trailingDropPct,
+        stopLossPrice,
+        takeProfitPrice,
+        trailingCallbackPct,
+        mfePct: 0,
+        maePct: 0,
+        owner: actor,
+        strategyId,
+        entryReason: reason.includes('融券') ? reason : `[融券做空${effLeverage}x] ${reason}`,
+        entrySnapshot,
+        openedAt: nowIso,
+      });
+    }
+
+    const fill: PaperTradeFill = {
+      id: `fill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      time: nowIso,
+      date: today,
+      actor,
+      strategyId,
+      orderType,
+      slippageBps,
+      holdMinutes: null,
+      mfePct: null,
+      maePct: null,
+      side: 'SHORT_OPEN',
+      marginMode: 'SHORT_LENDING',
+      leverage: effLeverage,
+      tsCode,
+      name,
+      assetType,
+      shares,
+      price,
+      amount,
+      fee: fees.fee,
+      stampDuty: fees.stampDuty,
+      realizedPnl: null,
+      reason: `[融券卖出${effLeverage}x · 冻结保证金¥${Math.round(marginUsed).toLocaleString('zh-CN')}] ${reason}`,
+      entrySnapshot,
+    };
+
+    appendTradeAuditLog({
+      event: 'ORDER_FILLED',
+      market: 'A',
+      actor,
+      orderId: fill.id,
+      symbol: tsCode,
+      side: 'SHORT_OPEN',
+      orderType,
+      notionalRmb: amount,
+      price,
+      gateVerdict: 'GO',
+      reason: fill.reason,
+    });
+
+    const folded = foldOverflowTrades({
+      ...account,
+      trades: [fill, ...account.trades],
+    });
+    return {
+      ok: true,
+      account: {
+        ...account,
+        cash: nextCash,
+        positions: nextPositions,
+        trades: folded.trades,
+        archivedRealizedPnl: folded.archivedRealizedPnl,
+        archivedWinTrades: folded.archivedWinTrades,
+        archivedClosedTrades: folded.archivedClosedTrades,
+      },
+      fill,
+    };
+  }
+
+  // COVER_SHORT flow (A-share Buy-to-Cover / 买券还券)
+  if (side === 'COVER_SHORT') {
+    const posIdx = account.positions.findIndex(
+      (p) => p.tsCode === tsCode && p.positionSide === 'SHORT'
+    );
+    if (posIdx < 0) {
+      return { ok: false, error: `未持有 ${name}(${tsCode}) 融券空头仓位`, account };
+    }
+    const pos = account.positions[posIdx];
+    if (changePct >= limitPct - 0.15) {
+      return {
+        ok: false,
+        error: `${name}(${tsCode}) 接近涨停 (${changePct.toFixed(2)}%)，无法买券还券`,
+        account,
+      };
+    }
+
+    let sharesToCover =
+      typeof requestedShares === 'number' && requestedShares > 0
+        ? Math.min(pos.shares, Math.floor(requestedShares / 100) * 100)
+        : pos.shares;
+    if (pos.shares > 0 && pos.shares < 100) sharesToCover = pos.shares;
+    if (sharesToCover <= 0) {
+      return { ok: false, error: `${name}(${tsCode}) 当前无融券可平份额`, account };
+    }
+
+    const ratio = sharesToCover / pos.shares;
+    const amount = Number((sharesToCover * price).toFixed(2));
+    const fees = calcOrderFees('BUY', assetType, amount);
+    const openedMs = new Date(pos.openedAt).getTime();
+    const holdDays = Number.isFinite(openedMs)
+      ? Math.max(1, Math.ceil((Date.now() - openedMs) / 86_400_000))
+      : 1;
+    const lendingRate = pos.financingRateAnnual ?? 0.085;
+    const interest = Number(
+      (((pos.avgCost * sharesToCover) * lendingRate * holdDays) / 365).toFixed(2)
+    );
+    const releaseMargin = Number(((pos.marginUsedRmb ?? pos.avgCost * pos.shares) * ratio).toFixed(2));
+    const realizedPnl = Number(
+      ((pos.avgCost - price) * sharesToCover - fees.totalCost - interest).toFixed(2)
+    );
+
+    const nextPositions = [...account.positions];
+    const remaining = pos.shares - sharesToCover;
+    if (remaining <= 0) {
+      nextPositions.splice(posIdx, 1);
+    } else {
+      nextPositions[posIdx] = {
+        ...pos,
+        shares: remaining,
+        marginUsedRmb: Number(Math.max(0, (pos.marginUsedRmb ?? 0) - releaseMargin).toFixed(2)),
+        lastPrice: price,
+        changePct,
+      };
+    }
+
+    const holdMinutes = Number.isFinite(openedMs)
+      ? Math.max(1, Math.round((Date.now() - openedMs) / 60_000))
+      : null;
+    const costBasis = pos.avgCost * sharesToCover;
+    const rCalc = calcTradeRMultiple({
+      realizedPnlRmb: realizedPnl,
+      notionalRmb: costBasis,
+      stopLossPct: pos.stopLossPct,
+    });
+    const roePct = releaseMargin > 0 ? Number(((realizedPnl / releaseMargin) * 100).toFixed(1)) : 0;
+    const fill: PaperTradeFill = {
+      id: `fill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      time: nowIso,
+      date: today,
+      actor,
+      strategyId: pos.strategyId ?? strategyId,
+      orderType,
+      slippageBps,
+      holdMinutes,
+      mfePct: pos.mfePct ?? null,
+      maePct: pos.maePct ?? null,
+      side: 'COVER_SHORT',
+      marginMode: 'SHORT_LENDING',
+      leverage: pos.leverage ?? 1,
+      marginInterestRmb: interest,
+      tsCode,
+      name,
+      assetType,
+      shares: sharesToCover,
+      price,
+      amount,
+      fee: fees.fee,
+      stampDuty: fees.stampDuty,
+      realizedPnl,
+      initialRiskRmb: rCalc.initialRiskRmb,
+      rMultiple: rCalc.rMultiple,
+      reason: `[买券还券 · 融券息费¥${interest.toFixed(1)}] ${reason}`,
+      entrySnapshot: pos.entrySnapshot,
+    };
+
+    const pm: AccountabilityPostMortem = {
+      id: `pm-A-short-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      time: nowIso,
+      market: 'A',
+      symbol: tsCode,
+      name,
+      sideLabel: '融券做空',
+      leverage: pos.leverage ?? 1,
+      pnlRmb: realizedPnl,
+      roePct,
+      verdict: realizedPnl > 0 ? 'TARGET_HIT' : 'PROTECTED_STOP',
+      thesis: pos.entryReason,
+      reflection: `买券还券平仓，融券净盈亏 ${realizedPnl >= 0 ? '+' : ''}¥${Math.round(realizedPnl).toLocaleString('zh-CN')} (${roePct}%)，融券息费 ¥${interest.toFixed(1)}。`,
+    };
+
+    const nextCash = Number(Math.max(0, account.cash + releaseMargin + realizedPnl).toFixed(2));
+    const folded = foldOverflowTrades({
+      ...account,
+      trades: [fill, ...account.trades],
+    });
+    return {
+      ok: true,
+      account: {
+        ...account,
+        cash: nextCash,
+        positions: nextPositions,
+        trades: folded.trades,
+        postMortems: [pm, ...(account.postMortems ?? [])].slice(0, 40),
+        archivedRealizedPnl: folded.archivedRealizedPnl,
+        archivedWinTrades: folded.archivedWinTrades,
+        archivedClosedTrades: folded.archivedClosedTrades,
+      },
+      fill,
+    };
+  }
+
+  // SELL flow (Long spot / financing position)
+  const posIdx = account.positions.findIndex(
+    (p) => p.tsCode === tsCode && p.positionSide !== 'SHORT'
+  );
   if (posIdx < 0) {
-    return { ok: false, error: `未持有 ${name}(${tsCode})`, account };
+    return { ok: false, error: `未持有 ${name}(${tsCode}) 多头仓位`, account };
   }
   const pos = account.positions[posIdx];
   if (changePct <= -limitPct + 0.15) {
@@ -802,11 +1280,21 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     return { ok: false, error: `${name}(${tsCode}) 当前无可卖份额`, account };
   }
 
+  const sellRatio = sharesToSell / pos.shares;
   const amount = Number((sharesToSell * price).toFixed(2));
   const fees = calcOrderFees('SELL', assetType, amount);
   const netProceeds = Number((amount - fees.totalCost).toFixed(2));
+  const repayBorrowed = Number(((pos.borrowedRmb ?? 0) * sellRatio).toFixed(2));
+  const openedMsForInt = new Date(pos.openedAt).getTime();
+  const holdDays = Number.isFinite(openedMsForInt)
+    ? Math.max(1, Math.ceil((Date.now() - openedMsForInt) / 86_400_000))
+    : 1;
+  const financingInterest =
+    repayBorrowed > 0
+      ? Number(((repayBorrowed * (pos.financingRateAnnual ?? 0.065) * holdDays) / 365).toFixed(2))
+      : 0;
   const costBasis = pos.avgCost * sharesToSell;
-  const realizedPnl = Number((netProceeds - costBasis).toFixed(2));
+  const realizedPnl = Number((netProceeds - costBasis - financingInterest).toFixed(2));
 
   const nextPositions = [...account.positions];
   const remaining = pos.shares - sharesToSell;
@@ -816,6 +1304,11 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     nextPositions[posIdx] = {
       ...pos,
       shares: remaining,
+      borrowedRmb: Number(Math.max(0, (pos.borrowedRmb ?? 0) - repayBorrowed).toFixed(2)),
+      marginUsedRmb:
+        typeof pos.marginUsedRmb === 'number'
+          ? Number(Math.max(0, pos.marginUsedRmb * (1 - sellRatio)).toFixed(2))
+          : undefined,
       lastPrice: price,
       changePct,
     };
@@ -847,6 +1340,9 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     mfePct: finalMfe,
     maePct: finalMae,
     side: 'SELL',
+    marginMode: pos.marginMode ?? (repayBorrowed > 0 ? 'FINANCING' : 'CASH'),
+    leverage: pos.leverage ?? 1,
+    marginInterestRmb: financingInterest > 0 ? financingInterest : undefined,
     tsCode,
     name,
     assetType,
@@ -858,7 +1354,10 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     realizedPnl,
     initialRiskRmb: rCalc.initialRiskRmb,
     rMultiple: rCalc.rMultiple,
-    reason,
+    reason:
+      repayBorrowed > 0
+        ? `[卖券还款 ¥${Math.round(repayBorrowed).toLocaleString('zh-CN')} · 融息 ¥${financingInterest.toFixed(1)}] ${reason}`
+        : reason,
     entrySnapshot: pos.entrySnapshot,
   };
 
@@ -909,8 +1408,8 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     market: 'A',
     symbol: tsCode,
     name,
-    sideLabel: '现货做多',
-    leverage: 1,
+    sideLabel: (pos.borrowedRmb ?? 0) > 0 ? `融资做多(${pos.leverage ?? 2}x)` : '现货做多',
+    leverage: pos.leverage ?? 1,
     pnlRmb: realizedPnl,
     roePct,
     verdict,
@@ -922,9 +1421,10 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     ...account,
     trades: [fill, ...account.trades],
   });
+  const cashReturned = netProceeds - repayBorrowed - financingInterest;
   const nextAccount: PaperAccountState = {
     ...account,
-    cash: Number((account.cash + netProceeds).toFixed(2)),
+    cash: Number(Math.max(0, account.cash + cashReturned).toFixed(2)),
     positions: nextPositions,
     trades: folded.trades,
     archivedRealizedPnl: folded.archivedRealizedPnl,
@@ -946,11 +1446,14 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
  */
 export function matchPendingPaperOrders(
   initialAccount: PaperAccountState,
-  quotesMap: Map<string, LiveQuoteSnapshot>
+  quotesMap: Map<string, LiveQuoteSnapshot>,
+  options?: { nowMs?: number; allowTwap?: boolean }
 ): { account: PaperAccountState; filledCount: number } {
   let account = initialAccount;
   let filledCount = 0;
-  const nowIso = new Date().toISOString();
+  const nowMs = options?.nowMs ?? Date.now();
+  const allowTwap = options?.allowTwap !== false;
+  const nowIso = new Date(nowMs).toISOString();
   const working = [...(account.pendingOrders ?? [])];
   const stillWorking: OmsOrder[] = [];
   const nextHistory = [...(account.orderHistory ?? [])];
@@ -968,18 +1471,34 @@ export function matchPendingPaperOrders(
     }
 
     if (ord.orderType === 'TWAP') {
+      if (!allowTwap) {
+        stillWorking.push(ord);
+        continue;
+      }
+      const intervalMs = Math.max(10, ord.twapIntervalSec ?? DEFAULT_TWAP_INTERVAL_SEC) * 1000;
+      const lastSliceMs = ord.lastSliceFilledAt ? Date.parse(ord.lastSliceFilledAt) : NaN;
+      if (Number.isFinite(lastSliceMs) && nowMs - lastSliceMs < intervalMs) {
+        stillWorking.push(ord);
+        continue;
+      }
       const totalSlices = Math.max(2, ord.twapTotalSlices ?? 4);
       const filledSlices = ord.twapFilledSlices ?? 0;
       const remSlices = Math.max(1, totalSlices - filledSlices);
       const sliceBudget = ord.budgetYuan ? ord.budgetYuan / remSlices : undefined;
       const sliceQty = ord.qty ? Math.max(100, Math.floor(ord.qty / remSlices / 100) * 100) : undefined;
+      const ordSide: AShareOrderSide =
+        ord.side === 'SELL' || ord.side === 'SHORT_OPEN' || ord.side === 'COVER_SHORT'
+          ? ord.side
+          : 'BUY';
       const res = executePaperOrder({
         account,
         actor: ord.actor,
         strategyId: ord.strategyId,
         orderType: 'TWAP',
         slippageBps: 1,
-        side: ord.side === 'SELL' ? 'SELL' : 'BUY',
+        side: ordSide,
+        marginMode: ord.marginMode,
+        leverage: ord.leverage,
         tsCode: ord.symbol,
         name: q?.name || ord.name,
         price: livePx,
@@ -998,6 +1517,7 @@ export function matchPendingPaperOrders(
           nextHistory.unshift({
             ...ord,
             twapFilledSlices: nextFilled,
+            lastSliceFilledAt: nowIso,
             status: 'FILLED',
             filledPrice: res.fill.price,
             filledAt: nowIso,
@@ -1007,6 +1527,7 @@ export function matchPendingPaperOrders(
           stillWorking.push({
             ...ord,
             twapFilledSlices: nextFilled,
+            lastSliceFilledAt: nowIso,
             budgetYuan: ord.budgetYuan ? Math.max(0, ord.budgetYuan - (sliceBudget ?? 0)) : undefined,
             qty: ord.qty ? Math.max(0, ord.qty - res.fill.shares) : undefined,
             updatedAt: nowIso,
@@ -1029,9 +1550,13 @@ export function matchPendingPaperOrders(
       continue;
     }
 
+    const ordSide: AShareOrderSide =
+      ord.side === 'SELL' || ord.side === 'SHORT_OPEN' || ord.side === 'COVER_SHORT'
+        ? ord.side
+        : 'BUY';
     const shouldFill =
-      (ord.side === 'BUY' && livePx <= ord.limitPrice) ||
-      (ord.side === 'SELL' && livePx >= ord.limitPrice);
+      ((ordSide === 'BUY' || ordSide === 'COVER_SHORT') && livePx <= ord.limitPrice) ||
+      ((ordSide === 'SELL' || ordSide === 'SHORT_OPEN') && livePx >= ord.limitPrice);
 
     if (!shouldFill) {
       stillWorking.push(ord);
@@ -1044,7 +1569,9 @@ export function matchPendingPaperOrders(
       strategyId: ord.strategyId,
       orderType: ord.orderType,
       slippageBps: 0,
-      side: ord.side === 'SELL' ? 'SELL' : 'BUY',
+      side: ordSide,
+      marginMode: ord.marginMode,
+      leverage: ord.leverage,
       tsCode: ord.symbol,
       name: q?.name || ord.name,
       price: livePx,
@@ -1066,11 +1593,21 @@ export function matchPendingPaperOrders(
         filledAt: nowIso,
         updatedAt: nowIso,
       });
+      const sideWord =
+        ordSide === 'SHORT_OPEN'
+          ? '融券卖出'
+          : ordSide === 'COVER_SHORT'
+            ? '买券还券'
+            : ordSide === 'SELL'
+              ? '卖出'
+              : ord.marginMode === 'FINANCING'
+                ? '融资买入'
+                : '买入';
       account = appendDecisionLog(account, {
         tag: 'ORDER',
-        title: `[OMS限价触发] ${ord.side === 'BUY' ? '买入' : '卖出'} ${ord.name} ${res.fill.shares}股 @ ¥${res.fill.price}`,
+        title: `[OMS限价触发] ${sideWord} ${ord.name} ${res.fill.shares}股 @ ¥${res.fill.price}`,
         detail: `触及委托限价 ¥${ord.limitPrice} 自动撮合成交。`,
-        tone: ord.side === 'BUY' ? 'rose' : 'emerald',
+        tone: ordSide === 'BUY' || ordSide === 'COVER_SHORT' ? 'rose' : 'emerald',
       });
     } else {
       stillWorking.push({ ...ord, updatedAt: nowIso, note: res.error ?? ord.note });
@@ -1088,11 +1625,19 @@ export function matchPendingPaperOrders(
     const q = quotesMap.get(pos.tsCode);
     const livePx = q?.price ?? pos.lastPrice;
     if (livePx <= 0) continue;
-    const hitSL = typeof pos.stopLossPrice === 'number' && pos.stopLossPrice > 0 && livePx <= pos.stopLossPrice;
-    const hitTP = typeof pos.takeProfitPrice === 'number' && pos.takeProfitPrice > 0 && livePx >= pos.takeProfitPrice;
+    const isShort = pos.positionSide === 'SHORT';
+    const hitSL =
+      typeof pos.stopLossPrice === 'number' &&
+      pos.stopLossPrice > 0 &&
+      (isShort ? livePx >= pos.stopLossPrice : livePx <= pos.stopLossPrice);
+    const hitTP =
+      typeof pos.takeProfitPrice === 'number' &&
+      pos.takeProfitPrice > 0 &&
+      (isShort ? livePx <= pos.takeProfitPrice : livePx >= pos.takeProfitPrice);
     const peak = Math.max(pos.peakPrice || pos.avgCost, livePx);
     const trailDrawPct = peak > 0 ? ((peak - livePx) / peak) * 100 : 0;
     const hitTrail =
+      !isShort &&
       typeof pos.trailingCallbackPct === 'number' &&
       pos.trailingCallbackPct > 0 &&
       trailDrawPct >= pos.trailingCallbackPct &&
@@ -1103,14 +1648,16 @@ export function matchPendingPaperOrders(
       ? `触发条件止盈价 ¥${pos.takeProfitPrice}`
       : hitTrail
         ? `触发追踪止损(峰值回撤 ${trailDrawPct.toFixed(1)}% ≥ ${pos.trailingCallbackPct}%)`
-        : `跌破条件止损价 ¥${pos.stopLossPrice}`;
+        : isShort
+          ? `升破融券止损价 ¥${pos.stopLossPrice}`
+          : `跌破条件止损价 ¥${pos.stopLossPrice}`;
     const res = executePaperOrder({
       account,
       actor: 'MANUAL',
       strategyId: pos.strategyId ?? 'manual',
       orderType: hitTrail ? 'TRAILING_STOP' : 'BRACKET',
       slippageBps: 2,
-      side: 'SELL',
+      side: isShort ? 'COVER_SHORT' : 'SELL',
       tsCode: pos.tsCode,
       name: pos.name,
       price: livePx,
@@ -1139,6 +1686,9 @@ export function evaluateAShareKillSwitch(summary: PaperAccountSummary): {
   const rc = summary.riskControls ?? createDefaultRiskControls(35);
   if (rc.killSwitchActive) {
     return { triggered: true, reason: rc.killSwitchReason ?? '组合回撤熔断已激活' };
+  }
+  if (rc.maxDrawdownKillPct >= 100) {
+    return { triggered: false, reason: null };
   }
   const peak = Math.max(summary.peakAssets ?? summary.initialCapital, summary.initialCapital);
   const ddPct = peak > 0 ? ((peak - summary.totalAssets) / peak) * 100 : 0;

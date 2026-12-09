@@ -13,8 +13,11 @@ import {
 import type { GlobalMarketAssetFactor } from './global-paper-types';
 import {
   checkSectorExposureCap,
+  evaluateCrossSectionalAlpha,
   isASharePriceLimitBlocked,
 } from './quant-alpha-engine';
+import { predictMetaWinProbability } from './quant-ml-trainer';
+import { evaluateStatArbPairsSignals, type StatArbPairCandidate } from './stat-arb-engine';
 import {
   evaluateBacktestSkeptic,
   type BacktestSkepticAudit,
@@ -22,7 +25,126 @@ import {
 import { getAllEvolutionProfiles } from './strategy-evolution';
 import { getStrategyPlaybook, type FactorMultiplierSet } from './strategy-playbook';
 
-export type BacktestHorizonDays = 90 | 180 | 250;
+export type BacktestHorizonDays = 90 | 180 | 250 | 500 | 750;
+
+export type BacktestUniverseMode = 'FIXED_BENCHMARK' | 'LIVE_POOL';
+
+export interface FixedBenchmarkAShareItem {
+  code: string;
+  market: 'sh' | 'sz';
+  name: string;
+  tier: string;
+  isStock: boolean;
+}
+
+/**
+ * Look-ahead-free fixed A-share benchmark universe (broad-market + major sector ETFs).
+ * Never uses today's live mainNetYi / ROE / PE rankings to cherry-pick historical stocks.
+ */
+export function buildFixedBenchmarkAShareUniverse(): FixedBenchmarkAShareItem[] {
+  const fixedIndustryEtfs: FixedBenchmarkAShareItem[] = [
+    { code: '512480', market: 'sh', name: '半导体ETF', tier: '科技硬核', isStock: false },
+    { code: '515030', market: 'sh', name: '新能源车ETF', tier: '高端制造', isStock: false },
+    { code: '512010', market: 'sh', name: '医药ETF', tier: '医药消费', isStock: false },
+    { code: '512690', market: 'sh', name: '酒ETF', tier: '医药消费', isStock: false },
+    { code: '512800', market: 'sh', name: '银行ETF', tier: '金融红利', isStock: false },
+    { code: '512880', market: 'sh', name: '证券ETF', tier: '金融红利', isStock: false },
+    { code: '512660', market: 'sh', name: '军工ETF', tier: '高端制造', isStock: false },
+    { code: '515880', market: 'sh', name: '通信ETF', tier: '科技硬核', isStock: false },
+    { code: '512400', market: 'sh', name: '有色金属ETF', tier: '周期资源', isStock: false },
+    { code: '515220', market: 'sh', name: '煤炭ETF', tier: '周期资源', isStock: false },
+    { code: '510880', market: 'sh', name: '红利ETF', tier: '金融红利', isStock: false },
+    { code: '159995', market: 'sz', name: '芯片ETF', tier: '科技硬核', isStock: false },
+  ];
+  const seen = new Set<string>();
+  const out: FixedBenchmarkAShareItem[] = [];
+  for (const e of NATIONAL_TEAM_ETFS) {
+    if (seen.has(e.code)) continue;
+    seen.add(e.code);
+    out.push({
+      code: e.code,
+      market: e.market,
+      name: e.name,
+      tier: e.tier,
+      isStock: false,
+    });
+  }
+  for (const item of fixedIndustryEtfs) {
+    if (seen.has(item.code)) continue;
+    seen.add(item.code);
+    out.push(item);
+  }
+  return out;
+}
+
+export interface BacktestScreeningRules {
+  minRoePct?: number | null;
+  maxPeTtm?: number | null;
+  minMainNetYi?: number | null;
+  minMom20dPct?: number | null;
+  maxAtrPct?: number | null;
+  customStopLossPct?: number | null;
+  customTrailingDropPct?: number | null;
+}
+
+export interface MonthlyReturnRow {
+  year: string;
+  months: (number | null)[]; // index 0 = Jan .. 11 = Dec
+  yearReturnPct: number | null;
+}
+
+export function computeMonthlyReturnMatrix(
+  curve: { date: string; strategyEquity: number }[]
+): MonthlyReturnRow[] {
+  if (curve.length < 2) return [];
+  const sorted = [...curve]
+    .filter((pt) => Boolean(pt.date) && Number.isFinite(pt.strategyEquity) && pt.strategyEquity > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length < 2) return [];
+
+  const monthLastEq = new Map<string, number>();
+  const monthFirstEq = new Map<string, number>();
+  for (const pt of sorted) {
+    const ym = pt.date.slice(0, 7);
+    if (!monthFirstEq.has(ym)) monthFirstEq.set(ym, pt.strategyEquity);
+    monthLastEq.set(ym, pt.strategyEquity);
+  }
+
+  const orderedMonths = Array.from(monthLastEq.keys()).sort();
+  const yearsSet = new Set(orderedMonths.map((ym) => ym.slice(0, 4)));
+  const years = Array.from(yearsSet).sort();
+
+  const prevMonthEndEq = new Map<string, number>();
+  for (let i = 0; i < orderedMonths.length; i++) {
+    const ym = orderedMonths[i];
+    if (i === 0) {
+      prevMonthEndEq.set(ym, monthFirstEq.get(ym)!);
+    } else {
+      prevMonthEndEq.set(ym, monthLastEq.get(orderedMonths[i - 1])!);
+    }
+  }
+
+  return years.map((yr) => {
+    const months: (number | null)[] = Array.from({ length: 12 }, () => null);
+    let yrStartEq: number | null = null;
+    let yrEndEq: number | null = null;
+    for (let m = 0; m < 12; m++) {
+      const ym = `${yr}-${String(m + 1).padStart(2, '0')}`;
+      const endEq = monthLastEq.get(ym);
+      const baseEq = prevMonthEndEq.get(ym);
+      if (typeof endEq === 'number' && typeof baseEq === 'number' && baseEq > 0) {
+        months[m] = Number((((endEq - baseEq) / baseEq) * 100).toFixed(2));
+        if (yrStartEq === null) yrStartEq = baseEq;
+        yrEndEq = endEq;
+      }
+    }
+    const yearReturnPct =
+      yrStartEq !== null && yrEndEq !== null && yrStartEq > 0
+        ? Number((((yrEndEq - yrStartEq) / yrStartEq) * 100).toFixed(2))
+        : null;
+    return { year: yr, months, yearReturnPct };
+  });
+}
 
 export interface BacktestEquityPoint {
   date: string;
@@ -76,6 +198,7 @@ export interface BacktestResult {
   totalFeesRmb: number;
   totalCarryRmb: number;
   curve: BacktestEquityPoint[];
+  monthlyMatrix?: MonthlyReturnRow[];
   trades: BacktestTradeRecord[];
   walkForward?: {
     splitDate: string;
@@ -89,6 +212,8 @@ export interface BacktestResult {
     limitBlockedCount: number;
     sectorCapBlockedCount: number;
   };
+  screeningSummary?: string;
+  universeMode?: BacktestUniverseMode;
   skepticAudit?: BacktestSkepticAudit;
   methodologyNote: string;
 }
@@ -111,9 +236,11 @@ interface SimPosition {
   troughPrice: number;
   openedDate: string;
   atrPct: number;
+  avgTurnover20Rmb?: number;
+  pairGroupId?: string;
 }
 
-interface PendingOrder {
+export interface BacktestPendingOrder {
   kind: 'OPEN' | 'CLOSE';
   symbol: string;
   name: string;
@@ -126,7 +253,96 @@ interface PendingOrder {
   trailingDropPct: number;
   mmr: number;
   atrPct: number;
+  avgTurnover20Rmb?: number;
+  pairGroupId?: string;
   reason: string;
+}
+
+export function calcMarketImpactBps(
+  orderNotionalRmb: number,
+  avgDailyTurnoverRmb: number | undefined,
+  baseBps = 4
+): number {
+  const notional = Math.max(0, orderNotionalRmb);
+  const adv = typeof avgDailyTurnoverRmb === 'number' && avgDailyTurnoverRmb > 0
+    ? avgDailyTurnoverRmb
+    : 50_000_000;
+  const participation = notional / Math.max(100_000, adv);
+  const impact = baseBps + 18 * Math.sqrt(Math.min(0.25, participation));
+  return Number(Math.min(45, Math.max(baseBps, impact)).toFixed(2));
+}
+
+export function calcCausalCrypto8hFundingRatePct(
+  pastCloses: number[]
+): number {
+  if (pastCloses.length < 5) return 0.01;
+  const last = pastCloses[pastCloses.length - 1];
+  const ma20Slice = pastCloses.slice(-Math.min(20, pastCloses.length));
+  const ma20 = ma20Slice.reduce((s, c) => s + c, 0) / Math.max(1, ma20Slice.length);
+  const basisProxy = ma20 > 0 ? (last - ma20) / ma20 : 0;
+  // Positive funding when perp trends above 20d mean, negative in deep discounts
+  return Number(Math.max(-0.05, Math.min(0.08, 0.01 + basisProxy * 0.25)).toFixed(4));
+}
+
+export function buildStatArbBacktestPairOrders(params: {
+  pairPick: StatArbPairCandidate;
+  specL: GlobalInstrumentSpec;
+  specS: GlobalInstrumentSpec;
+  atrL: number;
+  atrS: number;
+  avgTurnL?: number;
+  avgTurnS?: number;
+  equity: number;
+  cashRmb: number;
+  pairGroupId: string;
+}): BacktestPendingOrder[] {
+  const { pairPick, specL, specS, atrL, atrS, avgTurnL, avgTurnS, equity, cashRmb, pairGroupId } = params;
+  const shortRatio = pairPick.shortHedgeRatio ?? Math.max(0.4, Math.min(2.5, pairPick.hedgeBeta));
+  const baseLongBudget = Math.min(equity * 0.08, cashRmb * 0.35);
+  const rawShortBudget = Number((baseLongBudget * shortRatio).toFixed(2));
+  const totalReq = baseLongBudget + rawShortBudget;
+  const maxCashCap = cashRmb * 0.78;
+  const scale = totalReq > maxCashCap && totalReq > 0 ? maxCashCap / totalReq : 1;
+  const longBudget = Number((baseLongBudget * scale).toFixed(2));
+  const shortBudget = Number((rawShortBudget * scale).toFixed(2));
+  if (longBudget < 20_000 || shortBudget < 20_000) return [];
+
+  return [
+    {
+      kind: 'OPEN',
+      symbol: specL.symbol,
+      name: specL.name,
+      category: specL.category,
+      side: 'LONG',
+      action: 'OPEN',
+      leverage: 2,
+      marginBudgetRmb: longBudget,
+      stopLossPct: specL.defaultStopPct,
+      trailingDropPct: specL.defaultTrailingPct,
+      mmr: specL.maintenanceMarginRate,
+      atrPct: Math.max(0.8, atrL),
+      avgTurnover20Rmb: avgTurnL,
+      pairGroupId,
+      reason: `[StatArb做多腿] ${pairPick.reason}`,
+    },
+    {
+      kind: 'OPEN',
+      symbol: specS.symbol,
+      name: specS.name,
+      category: specS.category,
+      side: 'SHORT',
+      action: 'OPEN',
+      leverage: 2,
+      marginBudgetRmb: shortBudget,
+      stopLossPct: specS.defaultStopPct,
+      trailingDropPct: specS.defaultTrailingPct,
+      mmr: specS.maintenanceMarginRate,
+      atrPct: Math.max(0.8, atrS),
+      avgTurnover20Rmb: avgTurnS,
+      pairGroupId,
+      reason: `[StatArb做空腿] ${pairPick.reason}`,
+    },
+  ];
 }
 
 function finalizeBacktestStats(params: {
@@ -326,6 +542,7 @@ function finalizeBacktestStats(params: {
     totalFeesRmb: Number(totalFeesRmb.toFixed(2)),
     totalCarryRmb: Number(totalCarryRmb.toFixed(2)),
     curve,
+    monthlyMatrix: computeMonthlyReturnMatrix(curve),
     trades: trades.slice(-120).reverse(),
     walkForward,
     skepticAudit,
@@ -354,15 +571,30 @@ function calcAtrArr(bars: { high: number; low: number; close: number }[], ref: n
 
 async function runAShareEtfBacktest(
   horizonDays: BacktestHorizonDays,
-  overrideMultipliers?: FactorMultiplierSet
+  overrideMultipliers?: FactorMultiplierSet,
+  screeningRules?: BacktestScreeningRules,
+  requestedUniverseMode?: BacktestUniverseMode
 ): Promise<BacktestResult> {
   const initialCapitalRmb = 1_000_000;
   const warmupDays = 60;
   const targetLen = horizonDays + warmupDays + 5;
+  const maxBarsFetch = Math.min(860, targetLen + 20);
+
+  const hasFundFilter = Boolean(
+    screeningRules &&
+      (typeof screeningRules.minRoePct === 'number' ||
+        typeof screeningRules.maxPeTtm === 'number' ||
+        typeof screeningRules.minMainNetYi === 'number')
+  );
+  const universeMode: BacktestUniverseMode = hasFundFilter
+    ? 'LIVE_POOL'
+    : requestedUniverseMode ?? 'FIXED_BENCHMARK';
 
   const [hs300Bars, poolSnap] = await Promise.all([
-    fetchEtfDailyBars('sh000300', Math.min(360, targetLen + 20)),
-    fetchAShareQuantPool().catch(() => ({ etfs: [], stocks: [] })),
+    fetchEtfDailyBars('sh000300', maxBarsFetch),
+    universeMode === 'LIVE_POOL'
+      ? fetchAShareQuantPool().catch(() => ({ etfs: [], stocks: [] }))
+      : Promise.resolve({ etfs: [], stocks: [] }),
   ]);
 
   if (hs300Bars.length < warmupDays + 20) {
@@ -376,46 +608,82 @@ async function runAShareEtfBacktest(
     tier: string;
     isStock: boolean;
   };
+  const filteredStocks = poolSnap.stocks.filter((ps) => {
+    if (!screeningRules) return true;
+    if (
+      typeof screeningRules.minRoePct === 'number' &&
+      (typeof ps.roePct !== 'number' || ps.roePct < screeningRules.minRoePct)
+    ) {
+      return false;
+    }
+    if (
+      typeof screeningRules.maxPeTtm === 'number' &&
+      (typeof ps.peTtm !== 'number' || ps.peTtm <= 0 || ps.peTtm > screeningRules.maxPeTtm)
+    ) {
+      return false;
+    }
+    if (
+      typeof screeningRules.minMainNetYi === 'number' &&
+      ps.mainNetYi < screeningRules.minMainNetYi
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  if (hasFundFilter && filteredStocks.length === 0) {
+    throw new Error('当前基本面筛选条件过严，实时股票池暂无满足阈值的标的，请适当放宽条件');
+  }
+
   const universeSeen = new Set<string>();
   const aShareUniverse: AShareUniverseMeta[] = [];
-  for (const e of NATIONAL_TEAM_ETFS) {
-    universeSeen.add(e.code);
-    aShareUniverse.push({
-      code: e.code,
-      market: e.market,
-      name: e.name,
-      tier: e.tier,
-      isStock: false,
-    });
-  }
-  for (const pe of poolSnap.etfs.slice(0, 26)) {
-    if (universeSeen.has(pe.code)) continue;
-    universeSeen.add(pe.code);
-    aShareUniverse.push({
-      code: pe.code,
-      market: pe.market,
-      name: pe.name,
-      tier: '高流动行业ETF',
-      isStock: false,
-    });
-  }
-  for (const ps of poolSnap.stocks.slice(0, 48)) {
-    if (universeSeen.has(ps.code)) continue;
-    universeSeen.add(ps.code);
-    aShareUniverse.push({
-      code: ps.code,
-      market: ps.tsCode.endsWith('.SH') ? 'sh' : 'sz',
-      name: ps.name,
-      tier: ps.sector || '全市场中军',
-      isStock: true,
-    });
+  if (universeMode === 'FIXED_BENCHMARK') {
+    for (const item of buildFixedBenchmarkAShareUniverse()) {
+      universeSeen.add(item.code);
+      aShareUniverse.push(item);
+    }
+  } else {
+    if (!hasFundFilter) {
+      for (const e of NATIONAL_TEAM_ETFS) {
+        universeSeen.add(e.code);
+        aShareUniverse.push({
+          code: e.code,
+          market: e.market,
+          name: e.name,
+          tier: e.tier,
+          isStock: false,
+        });
+      }
+      for (const pe of poolSnap.etfs.slice(0, 26)) {
+        if (universeSeen.has(pe.code)) continue;
+        universeSeen.add(pe.code);
+        aShareUniverse.push({
+          code: pe.code,
+          market: pe.market,
+          name: pe.name,
+          tier: '高流动行业ETF',
+          isStock: false,
+        });
+      }
+    }
+    for (const ps of filteredStocks.slice(0, 48)) {
+      if (universeSeen.has(ps.code)) continue;
+      universeSeen.add(ps.code);
+      aShareUniverse.push({
+        code: ps.code,
+        market: ps.tsCode.endsWith('.SH') ? 'sh' : 'sz',
+        name: ps.name,
+        tier: ps.sector || '全市场中军',
+        isStock: true,
+      });
+    }
   }
 
   const etfBarsList: Awaited<ReturnType<typeof fetchEtfDailyBars>>[] = [];
   for (let idx = 0; idx < aShareUniverse.length; idx += 16) {
     const chunk = aShareUniverse.slice(idx, idx + 16);
     const chunkBars = await Promise.all(
-      chunk.map((e) => fetchEtfDailyBars(`${e.market}${e.code}`, Math.min(360, targetLen + 20)))
+      chunk.map((e) => fetchEtfDailyBars(`${e.market}${e.code}`, maxBarsFetch))
     );
     etfBarsList.push(...chunkBars);
   }
@@ -430,8 +698,13 @@ async function runAShareEtfBacktest(
     return { meta, bars: etfBarsList[idx] ?? [], map };
   }).filter((x) => x.bars.length >= warmupDays + 15);
 
-  if (etfByDate.length < 4) {
-    throw new Error('A股核心宽基与龙头历史K线样本不足，无法生成横截面回测');
+  const minPoolCount = hasFundFilter ? 1 : 4;
+  if (etfByDate.length < minPoolCount) {
+    throw new Error(
+      hasFundFilter
+        ? '满足条件的标的暂无足够历史K线样本，请适当放宽筛选条件'
+        : 'A股核心宽基与龙头历史K线样本不足，无法生成横截面回测'
+    );
   }
 
   let cash = initialCapitalRmb;
@@ -444,7 +717,7 @@ async function runAShareEtfBacktest(
   let consecutiveLosses = 0;
   let limitBlockedCount = 0;
   let sectorCapBlockedCount = 0;
-  let pendingOrders: (PendingOrder & { avgVol20: number })[] = [];
+  let pendingOrders: (BacktestPendingOrder & { avgVol20: number })[] = [];
 
   for (let i = startIdx; i < dates.length; i++) {
     const d = dates[i];
@@ -479,7 +752,8 @@ async function runAShareEtfBacktest(
             limitBlockedCount += 1;
             continue; // Locked limit-down bar cannot be sold in live A-share market
           }
-          const fillPx = dayBar.open * 0.9995;
+          const impactBps = calcMarketImpactBps(pos.qty * dayBar.open, pos.avgVol20, 4);
+          const fillPx = dayBar.open * (1 - impactBps / 10_000);
           const gross = pos.qty * fillPx;
           const fee =
             Math.max(5, gross * 0.0003) + (entry?.meta.isStock ? gross * 0.0005 : 0);
@@ -520,8 +794,9 @@ async function runAShareEtfBacktest(
             limitBlockedCount += 1;
             continue; // Locked limit-up bar cannot be bought in live A-share market
           }
-          const fillPx = dayBar.open * 1.0005;
           const budget = Math.min(ord.marginBudgetRmb, cash * 0.96);
+          const impactBps = calcMarketImpactBps(budget, ord.avgVol20, 4);
+          const fillPx = dayBar.open * (1 + impactBps / 10_000);
           if (entry?.meta.isStock) {
             const totalEq =
               cash +
@@ -599,7 +874,9 @@ async function runAShareEtfBacktest(
       if (pos.lastBuyDate < d) {
         const stopPx = pos.avgEntry * (1 - pos.stopLossPct / 100);
         if (dayBar.low <= stopPx) {
-          const fillPx = Math.min(dayBar.open, stopPx) * 0.9995;
+          const stopRaw = Math.min(dayBar.open, stopPx);
+          const impactBps = calcMarketImpactBps(pos.qty * stopRaw, pos.avgVol20, 5);
+          const fillPx = stopRaw * (1 - impactBps / 10_000);
           const gross = pos.qty * fillPx;
           const fee =
             Math.max(5, gross * 0.0003) + (entry?.meta.isStock ? gross * 0.0005 : 0);
@@ -742,6 +1019,21 @@ async function runAShareEtfBacktest(
           : 0;
       const volRatio = avgTurn20 > 0 ? lastB.turnoverYuan / avgTurn20 : 1;
       const atrPct = calcAtrArr(past, lastB.close);
+      const c20Ago = closes.length >= 21 ? closes[closes.length - 21] : 0;
+      const mom20dPct = c20Ago > 0 ? ((lastB.close - c20Ago) / c20Ago) * 100 : 0;
+
+      if (
+        typeof screeningRules?.maxAtrPct === 'number' &&
+        atrPct > screeningRules.maxAtrPct
+      ) {
+        continue;
+      }
+      if (
+        typeof screeningRules?.minMom20dPct === 'number' &&
+        mom20dPct < screeningRules.minMom20dPct
+      ) {
+        continue;
+      }
 
       const tW = multA.trendScale;
       const fW = multA.flowOrVolScale;
@@ -774,6 +1066,14 @@ async function runAShareEtfBacktest(
       const top = scoredEtfs[0];
       const baseSliceA = top.score >= 85 ? 36 : top.score >= 82 ? 28 : 18;
       const slicePct = Math.min(sparePct, baseSliceA) * kellyMult * evoA.leverageScale;
+      const slVal =
+        typeof screeningRules?.customStopLossPct === 'number' && screeningRules.customStopLossPct > 0
+          ? Math.max(2, Math.min(18, screeningRules.customStopLossPct))
+          : Math.max(3.2, Math.min(6.5, top.atrPct * 1.8) + (exitCalA?.stopLossAdjustPct ?? 0));
+      const trailVal =
+        typeof screeningRules?.customTrailingDropPct === 'number' && screeningRules.customTrailingDropPct > 0
+          ? Math.max(1, Math.min(12, screeningRules.customTrailingDropPct))
+          : Math.max(2.0, Math.min(4.2, top.atrPct * 1.2) + (exitCalA?.trailingDropAdjustPct ?? 0));
       pendingOrders.push({
         kind: 'OPEN',
         symbol: top.code,
@@ -783,8 +1083,8 @@ async function runAShareEtfBacktest(
         action: 'OPEN',
         leverage: 1,
         marginBudgetRmb: Math.min(cash * 0.9, (equity * slicePct) / 100),
-        stopLossPct: Math.max(3.2, Math.min(6.5, top.atrPct * 1.8) + (exitCalA?.stopLossAdjustPct ?? 0)),
-        trailingDropPct: Math.max(2.0, Math.min(4.2, top.atrPct * 1.2) + (exitCalA?.trailingDropAdjustPct ?? 0)),
+        stopLossPct: slVal,
+        trailingDropPct: trailVal,
         mmr: 0,
         atrPct: top.atrPct,
         avgVol20: top.avgVol20,
@@ -793,9 +1093,22 @@ async function runAShareEtfBacktest(
     }
   }
 
+  const ruleBits: string[] = [];
+  if (typeof screeningRules?.minRoePct === 'number') ruleBits.push(`ROE≥${screeningRules.minRoePct}%`);
+  if (typeof screeningRules?.maxPeTtm === 'number') ruleBits.push(`PE≤${screeningRules.maxPeTtm}`);
+  if (typeof screeningRules?.minMainNetYi === 'number') ruleBits.push(`主力≥${screeningRules.minMainNetYi}亿`);
+  if (typeof screeningRules?.minMom20dPct === 'number') ruleBits.push(`20日动量≥${screeningRules.minMom20dPct}%`);
+  if (typeof screeningRules?.maxAtrPct === 'number') ruleBits.push(`ATR≤${screeningRules.maxAtrPct}%`);
+  if (typeof screeningRules?.customStopLossPct === 'number') ruleBits.push(`止损-${screeningRules.customStopLossPct}%`);
+
   const baseResult = finalizeBacktestStats({
     market: 'A',
-    marketLabel: 'A股 行业ETF + 沪深300核心龙头',
+    marketLabel:
+      ruleBits.length > 0
+        ? `A股 条件选股 (${ruleBits.join(' · ')})`
+        : universeMode === 'FIXED_BENCHMARK'
+          ? 'A股 无前视固定基准池 (宽基+核心行业ETF)'
+          : 'A股 实时活跃池对照 (行业ETF + 活跃龙头)',
     benchmarkLabel: '沪深300指数',
     horizonDays,
     warmupDays,
@@ -807,10 +1120,16 @@ async function runAShareEtfBacktest(
     totalFeesRmb: totalFees,
     totalCarryRmb: 0,
     methodologyNote:
-      '基于近1年真实东财日K复权OHLC逐日推演（第t日收盘算信号、第t+1日开盘含5bps滑点+佣金+股票千0.5印花税成交；强制检验一字涨停买不进/跌停卖不出、T+1锁仓与单行业≤35%敞口约束）。',
+      ruleBits.length > 0
+        ? `自定义条件回测（${ruleBits.join(' & ')}）：基于真实东财日K复权OHLC逐日推演（注意：ROE/PE/主力净流按当前池横截面预筛，动量/ATR/均线严格按第t日收盘因果计算、第t+1日开盘含冲击滑点成交）。`
+        : universeMode === 'FIXED_BENCHMARK'
+          ? `纯价量无前视基准模式（${horizonDays}交易日）：严格使用固定宽基与核心行业ETF池，绝不引入今日ROE/主力排名倒推历史；第t日收盘因果算信号、第t+1日开盘含平方根冲击滑点+佣金成交，强制校验涨跌停与T+1锁仓。`
+          : `实时活跃池对照模式（${horizonDays}交易日）：含今日活跃个股对照样本（存在选股前视偏差风险，仅供参考）；第t日收盘因果算信号、第t+1日开盘含冲击滑点+佣金+股票印花税成交。`,
   });
   return {
     ...baseResult,
+    universeMode,
+    screeningSummary: ruleBits.length > 0 ? ruleBits.join(' · ') : undefined,
     executionGuards: {
       limitBlockedCount,
       sectorCapBlockedCount,
@@ -820,9 +1139,11 @@ async function runAShareEtfBacktest(
 
 function getFxStaticForBacktest(
   currency: GlobalInstrumentSpec['currency'],
-  fx: { USD_CNY: number; JPY_CNY: number; KRW_CNY: number; TWD_CNY: number; USDT_CNY: number }
+  fx: { USD_CNY: number; HKD_CNY: number; JPY_CNY: number; KRW_CNY: number; TWD_CNY: number; USDT_CNY: number }
 ): number {
   switch (currency) {
+    case 'HKD':
+      return fx.HKD_CNY > 0 ? fx.HKD_CNY : 0;
     case 'JPY':
       return fx.JPY_CNY > 0 ? fx.JPY_CNY : 0;
     case 'KRW':
@@ -839,11 +1160,21 @@ function getFxStaticForBacktest(
 export async function runMarketHistoricalBacktest(
   market: AllMarketTabId,
   horizonDays: BacktestHorizonDays = 180,
-  options?: { overrideMultipliers?: FactorMultiplierSet }
+  options?: {
+    overrideMultipliers?: FactorMultiplierSet;
+    screeningRules?: BacktestScreeningRules;
+    universeMode?: BacktestUniverseMode;
+  }
 ): Promise<BacktestResult> {
   if (market === 'A') {
-    return runAShareEtfBacktest(horizonDays, options?.overrideMultipliers);
+    return runAShareEtfBacktest(
+      horizonDays,
+      options?.overrideMultipliers,
+      options?.screeningRules,
+      options?.universeMode
+    );
   }
+  const screeningRules = options?.screeningRules;
 
   const meta = GLOBAL_MARKET_META[market];
   const pbActiveG = getStrategyPlaybook().active;
@@ -891,15 +1222,49 @@ export async function runMarketHistoricalBacktest(
   const curve: BacktestEquityPoint[] = [];
   const trades: BacktestTradeRecord[] = [];
   const closedPnls: number[] = [];
-  let pendingOrders: PendingOrder[] = [];
+  let pendingOrders: BacktestPendingOrder[] = [];
 
   for (let i = startIdx; i < dates.length; i++) {
     const d = dates[i];
     const benchBar = benchmarkBars[i];
 
-    // 1. Execute day t-1 signals strictly at day t OPEN (+ conservative 5 bps slippage + commission)
+    // 1. Execute day t-1 signals strictly at day t OPEN (+ square-root avgVol20 impact slippage + commission)
     if (pendingOrders.length > 0) {
+      // Atomic pre-check for StatArb paired OPEN orders sharing a pairGroupId
+      const blockedPairGroups = new Set<string>();
+      const pairOpenGroups = new Map<string, BacktestPendingOrder[]>();
       for (const ord of pendingOrders) {
+        if (ord.kind === 'OPEN' && ord.pairGroupId) {
+          const list = pairOpenGroups.get(ord.pairGroupId) ?? [];
+          list.push(ord);
+          pairOpenGroups.set(ord.pairGroupId, list);
+        }
+      }
+      for (const [pgId, legs] of pairOpenGroups.entries()) {
+        if (legs.length < 2) {
+          blockedPairGroups.add(pgId);
+          continue;
+        }
+        let totalReqCash = 0;
+        let allValid = true;
+        for (const leg of legs) {
+          const ent = specEntries.find((e) => e.spec.symbol === leg.symbol);
+          const dayBar = ent?.dayMap.get(d);
+          if (!ent || !dayBar || dayBar.open <= 0 || positions.some((p) => p.symbol === leg.symbol)) {
+            allValid = false;
+            break;
+          }
+          totalReqCash += leg.marginBudgetRmb;
+        }
+        if (!allValid || totalReqCash > cashRmb * 0.92) {
+          blockedPairGroups.add(pgId);
+        }
+      }
+
+      for (const ord of pendingOrders) {
+        if (ord.kind === 'OPEN' && ord.pairGroupId && blockedPairGroups.has(ord.pairGroupId)) {
+          continue;
+        }
         const ent = specEntries.find((e) => e.spec.symbol === ord.symbol);
         const dayBar = ent?.dayMap.get(d);
         if (!ent || !dayBar || dayBar.open <= 0) continue;
@@ -908,11 +1273,15 @@ export async function runMarketHistoricalBacktest(
           const idx = positions.findIndex((p) => p.symbol === ord.symbol);
           if (idx < 0) continue;
           const pos = positions[idx];
-          const fillPx = pos.side === 'LONG' ? dayBar.open * 0.9995 : dayBar.open * 1.0005;
+          const impactBps = calcMarketImpactBps(pos.notionalRmb, pos.avgTurnover20Rmb, 4);
+          const fillPx =
+            pos.side === 'LONG'
+              ? dayBar.open * (1 - impactBps / 10_000)
+              : dayBar.open * (1 + impactBps / 10_000);
           const unitPnl = pos.side === 'LONG' ? fillPx - pos.avgEntry : pos.avgEntry - fillPx;
           const exitNotional = pos.qty * fillPx * ent.fxCny;
-          const exitFee = exitNotional * 0.0005;
-          const openFee = pos.notionalRmb * 0.0005;
+          const exitFee = exitNotional * meta.feeRate;
+          const openFee = pos.notionalRmb * meta.feeRate;
           const tradeGrossPnl = unitPnl * pos.qty * ent.fxCny;
           const netRealized = tradeGrossPnl - exitFee;
           cashRmb += Math.max(0, pos.marginRmb + netRealized);
@@ -941,9 +1310,13 @@ export async function runMarketHistoricalBacktest(
           positions.splice(idx, 1);
         } else {
           if (positions.some((p) => p.symbol === ord.symbol)) continue;
-          const fillPx = ord.side === 'LONG' ? dayBar.open * 1.0005 : dayBar.open * 0.9995;
-          const feeRate = 0.0005;
+          const feeRate = meta.feeRate;
           const budget = Math.min(ord.marginBudgetRmb, cashRmb * 0.9);
+          const impactBps = calcMarketImpactBps(budget * ord.leverage, ord.avgTurnover20Rmb, 4);
+          const fillPx =
+            ord.side === 'LONG'
+              ? dayBar.open * (1 + impactBps / 10_000)
+              : dayBar.open * (1 - impactBps / 10_000);
           const marginRmb = budget / (1 + ord.leverage * feeRate);
           const notionalRmb = marginRmb * ord.leverage;
           const openFee = notionalRmb * feeRate;
@@ -975,6 +1348,8 @@ export async function runMarketHistoricalBacktest(
             troughPrice: Math.min(fillPx, dayBar.low),
             openedDate: d,
             atrPct: ord.atrPct,
+            avgTurnover20Rmb: ord.avgTurnover20Rmb,
+            pairGroupId: ord.pairGroupId,
           });
           trades.push({
             id: `bt-${market}-${d}-${ord.symbol}-O`,
@@ -994,14 +1369,28 @@ export async function runMarketHistoricalBacktest(
       pendingOrders = [];
     }
 
-    // 2. Daily financing carry (5.5% APR) & intraday low/high conservative stop/liq check
+    // 2. Daily financing / 8H crypto funding carry & intraday low/high conservative stop/liq check
+    const stoppedPairGroups = new Set<string>();
     for (let pi = positions.length - 1; pi >= 0; pi--) {
       const pos = positions[pi];
       const ent = specEntries.find((e) => e.spec.symbol === pos.symbol);
       const dayBar = ent?.dayMap.get(d);
       if (!ent || !dayBar) continue;
 
-      if (market !== 'FUT' && (pos.side === 'SHORT' || pos.leverage > 1.05)) {
+      if (market === 'CRYPTO') {
+        const pastCloses = ent.bars.filter((b) => b.date <= d).slice(-20).map((b) => b.close);
+        const fr8hPct = calcCausalCrypto8hFundingRatePct(pastCloses);
+        const dirSign = pos.side === 'SHORT' ? 1 : -1;
+        const dailyFundingRmb = pos.notionalRmb * (fr8hPct / 100) * 3 * dirSign;
+        if (dailyFundingRmb >= 0) {
+          cashRmb += dailyFundingRmb;
+          totalCarry += dailyFundingRmb;
+        } else {
+          const applied = Math.min(cashRmb, -dailyFundingRmb);
+          cashRmb -= applied;
+          totalCarry -= applied;
+        }
+      } else if (market !== 'FUT' && (pos.side === 'SHORT' || pos.leverage > 1.05)) {
         const borrowed =
           pos.side === 'SHORT' ? pos.notionalRmb : Math.max(0, pos.notionalRmb - pos.marginRmb);
         const dailyCarry = borrowed * (0.055 / 365);
@@ -1026,14 +1415,16 @@ export async function runMarketHistoricalBacktest(
               ? Math.max(stopPx, pos.liquidationPrice)
               : Math.min(stopPx, pos.liquidationPrice)
             : stopPx;
+        const stopBase = pos.side === 'LONG' ? Math.min(dayBar.open, effTarget) : Math.max(dayBar.open, effTarget);
+        const impactBps = calcMarketImpactBps(pos.notionalRmb, pos.avgTurnover20Rmb, 5);
         const fillPx =
           pos.side === 'LONG'
-            ? Math.min(dayBar.open, effTarget) * 0.9995
-            : Math.max(dayBar.open, effTarget) * 1.0005;
+            ? stopBase * (1 - impactBps / 10_000)
+            : stopBase * (1 + impactBps / 10_000);
         const unitPnl = pos.side === 'LONG' ? fillPx - pos.avgEntry : pos.avgEntry - fillPx;
         const exitNotional = pos.qty * fillPx * ent.fxCny;
-        const exitFee = exitNotional * 0.0005;
-        const openFee = pos.notionalRmb * 0.0005;
+        const exitFee = exitNotional * meta.feeRate;
+        const openFee = pos.notionalRmb * meta.feeRate;
         const netRealized = unitPnl * pos.qty * ent.fxCny - exitFee;
         cashRmb += Math.max(0, pos.marginRmb + netRealized);
         totalFees += exitFee;
@@ -1041,6 +1432,7 @@ export async function runMarketHistoricalBacktest(
         closedPnls.push(fullCyclePnl);
         consecutiveLosses++;
         kellyMult = Math.max(0.55, 1 - consecutiveLosses * 0.14);
+        if (pos.pairGroupId) stoppedPairGroups.add(pos.pairGroupId);
         trades.push({
           id: `bt-${market}-${d}-${pos.symbol}-S`,
           date: d,
@@ -1060,6 +1452,44 @@ export async function runMarketHistoricalBacktest(
 
       pos.peakPrice = Math.max(pos.peakPrice, dayBar.high);
       pos.troughPrice = Math.min(pos.troughPrice, dayBar.low);
+    }
+
+    // Synchronously close partner leg if one leg of a StatArb pair stopped out intraday
+    if (stoppedPairGroups.size > 0) {
+      for (let pi = positions.length - 1; pi >= 0; pi--) {
+        const pos = positions[pi];
+        if (!pos.pairGroupId || !stoppedPairGroups.has(pos.pairGroupId)) continue;
+        const ent = specEntries.find((e) => e.spec.symbol === pos.symbol);
+        const dayBar = ent?.dayMap.get(d);
+        if (!ent || !dayBar) continue;
+        const impactBps = calcMarketImpactBps(pos.notionalRmb, pos.avgTurnover20Rmb, 5);
+        const fillPx =
+          pos.side === 'LONG'
+            ? dayBar.close * (1 - impactBps / 10_000)
+            : dayBar.close * (1 + impactBps / 10_000);
+        const unitPnl = pos.side === 'LONG' ? fillPx - pos.avgEntry : pos.avgEntry - fillPx;
+        const exitNotional = pos.qty * fillPx * ent.fxCny;
+        const exitFee = exitNotional * meta.feeRate;
+        const openFee = pos.notionalRmb * meta.feeRate;
+        const fullCyclePnl = unitPnl * pos.qty * ent.fxCny - openFee - exitFee;
+        cashRmb += Math.max(0, pos.marginRmb + unitPnl * pos.qty * ent.fxCny - exitFee);
+        totalFees += exitFee;
+        closedPnls.push(fullCyclePnl);
+        trades.push({
+          id: `bt-${market}-${d}-${pos.symbol}-PS`,
+          date: d,
+          symbol: pos.symbol,
+          name: pos.name,
+          side: pos.side,
+          action: 'CLOSE',
+          price: Number(fillPx.toFixed(ent.spec.decimals)),
+          leverage: pos.leverage,
+          marginRmb: Number(pos.marginRmb.toFixed(0)),
+          pnlRmb: Number(fullCyclePnl.toFixed(2)),
+          reason: '[StatArb联动平仓] 对冲伙伴腿已止损，同步平仓不留单边裸腿',
+        });
+        positions.splice(pi, 1);
+      }
     }
 
     // 3. Mark-to-market EoD equity & margin utilization
@@ -1113,6 +1543,53 @@ export async function runMarketHistoricalBacktest(
       );
     }
 
+    // Strict zero-lookahead causal baseline: NEVER load getActiveTrainedModel(market) trained on future bars
+    const feeBpsBt = Math.round(meta.feeRate * 20_000);
+    const alphaBtMap = evaluateCrossSectionalAlpha({
+      items: factors
+        .filter((a) => a.dataHealthy && (a.recentCloses?.length ?? 0) >= 12)
+        .map((a) => ({
+          symbol: a.symbol,
+          closes: a.recentCloses ?? [],
+          changePct: a.changePct,
+          atr14Pct: a.atr14Pct,
+          flowSignal: a.changePct * 0.4,
+          sector: a.category,
+          feeBps: feeBpsBt,
+          carryBps: market === 'CRYPTO' ? 4 : market === 'FUT' ? 1 : 3,
+        })),
+      learnedWeights: undefined,
+    });
+    for (const a of factors) {
+      const rep = alphaBtMap.get(a.symbol);
+      if (!rep) continue;
+      a.alphaReport = rep;
+      const zAdj = Math.max(-14, Math.min(14, Math.round(rep.compositeZ * 7.0)));
+      a.longScore = Math.max(0, Math.min(100, a.longScore + zAdj));
+      a.shortScore = Math.max(0, Math.min(100, a.shortScore - zAdj));
+      a.mlWinProbability = predictMetaWinProbability(undefined, {
+        absSignalZ: Math.abs(rep.compositeZ),
+        atrPct: a.atr14Pct ?? 2.3,
+        regimeVol: a.atr14Pct ?? 2.3,
+        directionSign: rep.compositeZ >= 0 ? 1 : -1,
+        flowStrength: a.changePct * 2,
+      });
+      if ((!rep.passesTCA && Math.max(a.longScore, a.shortScore) < 82) || a.mlWinProbability < 0.44) {
+        a.recommendedAction = 'FLAT';
+      }
+    }
+
+    const avgTurnoverMap = new Map<string, number>();
+    for (const ent of specEntries) {
+      const past20 = ent.bars.filter((b) => b.date <= d).slice(-20);
+      const turns = past20
+        .map((b) => (b.volume ?? 0) * b.close * ent.fxCny)
+        .filter((v) => Number.isFinite(v) && v > 0);
+      if (turns.length > 0) {
+        avgTurnoverMap.set(ent.spec.symbol, turns.reduce((s, v) => s + v, 0) / turns.length);
+      }
+    }
+
     const healthy = factors.filter((a) => a.dataHealthy);
     const factorMap = new Map(healthy.map((f) => [f.symbol, f]));
 
@@ -1147,24 +1624,33 @@ export async function runMarketHistoricalBacktest(
         ownScore < 45 ||
         (peakRet >= armSpot && trailDraw >= trailCap)
       ) {
-        pendingOrders.push({
-          kind: 'CLOSE',
-          symbol: pos.symbol,
-          name: pos.name,
-          category: pos.category,
-          side: pos.side,
-          action: peakRet >= armSpot && trailDraw >= trailCap ? 'TRAIL' : 'FLIP',
-          leverage: pos.leverage,
-          marginBudgetRmb: 0,
-          stopLossPct: pos.stopLossPct,
-          trailingDropPct: pos.trailingDropPct,
-          mmr: pos.mmr,
-          atrPct: pos.atrPct,
-          reason:
-            peakRet >= armSpot && trailDraw >= trailCap
-              ? `移动止盈锁定战果（峰值+${peakRet.toFixed(1)}%）`
-              : `动量失效/均线破位(${ownScore}分)主动离场`,
-        });
+        const closeReason =
+          peakRet >= armSpot && trailDraw >= trailCap
+            ? `移动止盈锁定战果（峰值+${peakRet.toFixed(1)}%）`
+            : `动量失效/均线破位(${ownScore}分)主动离场`;
+        const closeTargets = pos.pairGroupId
+          ? positions.filter((p) => p.pairGroupId === pos.pairGroupId)
+          : [pos];
+        for (const tgt of closeTargets) {
+          if (pendingOrders.some((o) => o.kind === 'CLOSE' && o.symbol === tgt.symbol)) continue;
+          pendingOrders.push({
+            kind: 'CLOSE',
+            symbol: tgt.symbol,
+            name: tgt.name,
+            category: tgt.category,
+            side: tgt.side,
+            action: peakRet >= armSpot && trailDraw >= trailCap ? 'TRAIL' : 'FLIP',
+            leverage: tgt.leverage,
+            marginBudgetRmb: 0,
+            stopLossPct: tgt.stopLossPct,
+            trailingDropPct: tgt.trailingDropPct,
+            mmr: tgt.mmr,
+            atrPct: tgt.atrPct,
+            avgTurnover20Rmb: tgt.avgTurnover20Rmb,
+            pairGroupId: tgt.pairGroupId,
+            reason: tgt.symbol === pos.symbol ? closeReason : `[StatArb联动平仓] ${closeReason}`,
+          });
+        }
       }
     }
 
@@ -1178,7 +1664,42 @@ export async function runMarketHistoricalBacktest(
       healthy.length < 3 ||
       (breadthRatio < 0.35 && highConvCount < 2) ||
       (kellyMult <= 0.62 && drawdownPct <= -10);
-    if (chopVeto) continue;
+    if (chopVeto) {
+      if (
+        !(kellyMult <= 0.62 && drawdownPct <= -10) &&
+        marginUtilPct < 24 &&
+        positions.length + 2 <= 4 &&
+        cashRmb > 40_000
+      ) {
+        const pairPick = evaluateStatArbPairsSignals(market, healthy)[0];
+        if (
+          pairPick &&
+          !positions.some((p) => p.symbol === pairPick.longSymbol || p.symbol === pairPick.shortSymbol) &&
+          !pendingOrders.some((o) => o.symbol === pairPick.longSymbol || o.symbol === pairPick.shortSymbol)
+        ) {
+          const specL = specs.find((s) => s.symbol === pairPick.longSymbol);
+          const specS = specs.find((s) => s.symbol === pairPick.shortSymbol);
+          const fL = factorMap.get(pairPick.longSymbol);
+          const fS = factorMap.get(pairPick.shortSymbol);
+          if (specL && specS && fL && fS) {
+            const pairOrders = buildStatArbBacktestPairOrders({
+              pairPick,
+              specL,
+              specS,
+              atrL: fL.atr14Pct ?? 2.2,
+              atrS: fS.atr14Pct ?? 2.2,
+              avgTurnL: avgTurnoverMap.get(specL.symbol),
+              avgTurnS: avgTurnoverMap.get(specS.symbol),
+              equity,
+              cashRmb,
+              pairGroupId: `bt-pair-${market}-${d}-${specL.symbol}-${specS.symbol}`,
+            });
+            pendingOrders.push(...pairOrders);
+          }
+        }
+      }
+      continue;
+    }
 
     const cautionMode = kellyMult < 0.78 || highConvCount <= 1 || breadthRatio < 0.5;
     const attackMode = !cautionMode && kellyMult >= 0.95 && highConvCount >= 3 && breadthRatio >= 0.62;
@@ -1201,6 +1722,20 @@ export async function runMarketHistoricalBacktest(
       const dirPenalty = side === 'LONG' ? evoG.longPenalty : evoG.shortPenalty;
       const effMinBar = Math.min(82, (cautionMode ? 72 : 66) + evoG.minScoreDelta + dirPenalty);
       if (convScore < effMinBar) continue;
+      if (
+        typeof screeningRules?.maxAtrPct === 'number' &&
+        (pick.atr14Pct ?? 2.2) > screeningRules.maxAtrPct
+      ) {
+        continue;
+      }
+      if (
+        typeof screeningRules?.minMom20dPct === 'number' &&
+        (pick.recentCloses?.length ?? 0) >= 21
+      ) {
+        const rc = pick.recentCloses!;
+        const m20 = ((rc[rc.length - 1] - rc[rc.length - 21]) / rc[rc.length - 21]) * 100;
+        if (m20 < screeningRules.minMom20dPct) continue;
+      }
       if (side === 'LONG' && pick.rsi14 !== null && pick.rsi14 > evoG.maxLongRsi) continue;
       if (side === 'SHORT' && pick.rsi14 !== null && pick.rsi14 < evoG.minShortRsi) continue;
 
@@ -1272,10 +1807,17 @@ export async function runMarketHistoricalBacktest(
         action: 'OPEN',
         leverage: lev,
         marginBudgetRmb: budgetRmb,
-        stopLossPct: Math.max(1.2, Math.min(spec.defaultStopPct, Math.max(1.6, vol * 1.55)) + (exitCalG?.stopLossAdjustPct ?? 0)),
-        trailingDropPct: Math.max(0.9, spec.defaultTrailingPct + (exitCalG?.trailingDropAdjustPct ?? 0)),
+        stopLossPct:
+          typeof screeningRules?.customStopLossPct === 'number' && screeningRules.customStopLossPct > 0
+            ? Math.max(1.5, Math.min(18, screeningRules.customStopLossPct))
+            : Math.max(1.2, Math.min(spec.defaultStopPct, Math.max(1.6, vol * 1.55)) + (exitCalG?.stopLossAdjustPct ?? 0)),
+        trailingDropPct:
+          typeof screeningRules?.customTrailingDropPct === 'number' && screeningRules.customTrailingDropPct > 0
+            ? Math.max(1, Math.min(12, screeningRules.customTrailingDropPct))
+            : Math.max(0.9, spec.defaultTrailingPct + (exitCalG?.trailingDropAdjustPct ?? 0)),
         mmr: spec.maintenanceMarginRate,
         atrPct: vol,
+        avgTurnover20Rmb: avgTurnoverMap.get(pick.symbol),
         reason: `${convScore}分(${lev}x) · R:R ${(estReward / estRisk).toFixed(1)}:1 · ${pick.trendRegime}`,
       });
       break; // discipline: <= 1 new slot queued per day per market in daily replay
@@ -1296,6 +1838,8 @@ export async function runMarketHistoricalBacktest(
     totalFeesRmb: totalFees,
     totalCarryRmb: totalCarry,
     methodologyNote:
-      '基于 Yahoo/OKX/新浪 真实历史日K OHLC 逐日无未来函数推演（第t日收盘按同套华尔街多因子+R:R算信号，第t+1日开盘含5bps滑点/手续费/5.5%年化利息成交，日内高低点保守触发止损强平；不含L2盘口冲击数据）。',
+      market === 'CRYPTO'
+        ? '基于 OKX 真实历史日K OHLC 逐日零未来函数推演（仅使用正交因果多因子，禁止读取未来训练模型；第t+1日开盘含基于avgVol20平方根市场冲击滑点/手续费与8H资金费率Carry结算，日内高低点保守触发止损强平）。'
+        : '基于 Yahoo/新浪 真实历史日K OHLC 逐日零未来函数推演（仅使用正交因果多因子，禁止读取未来训练模型；第t+1日开盘含基于avgVol20平方根市场冲击滑点/手续费/融资融券Carry，日内高低点保守触发止损强平）。',
   });
 }

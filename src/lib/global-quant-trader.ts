@@ -29,6 +29,14 @@ import {
   scanMacroNewsTape,
   type NewsHeadlineInput,
 } from './news-catalyst';
+import {
+  computeMarketRegimePosterior,
+  optimizePortfolioWeights,
+} from './portfolio-optimizer';
+import {
+  evaluateCarryBasisSignals,
+  evaluateStatArbPairsSignals,
+} from './stat-arb-engine';
 import type {
   GlobalMarketAssetFactor,
   GlobalMarketDriverSummary,
@@ -225,6 +233,165 @@ function classifyGlobalSleeve(
   return 'trend_cta';
 }
 
+export function openAtomicStatArbPair(
+  account: GlobalSubAccountState,
+  params: {
+    longAsset: GlobalMarketAssetFactor;
+    shortAsset: GlobalMarketAssetFactor;
+    longMarginRmb: number;
+    shortMarginRmb: number;
+    leverage?: number;
+    reason: string;
+    actor?: 'AI' | 'MANUAL';
+  }
+): { ok: boolean; executedCount: number; pairGroupId?: string; message: string } {
+  const {
+    longAsset,
+    shortAsset,
+    longMarginRmb,
+    shortMarginRmb,
+    leverage = 2,
+    reason,
+    actor = 'AI',
+  } = params;
+
+  if (longAsset.symbol === shortAsset.symbol) {
+    return { ok: false, executedCount: 0, message: '配对双腿标的不能相同' };
+  }
+  if (
+    account.positions.some(
+      (p) => p.symbol === longAsset.symbol || p.symbol === shortAsset.symbol
+    )
+  ) {
+    return { ok: false, executedCount: 0, message: '配对标的已存在持仓，跳过重复开仓' };
+  }
+
+  // Scale budgets proportionally if combined margin + fee exceeds available cash
+  const feeRate = GLOBAL_MARKET_META[longAsset.market].feeRate;
+  const maxSafeBudget = account.cashRmb * 0.92;
+  const combinedNeed = (longMarginRmb + shortMarginRmb) * (1 + leverage * feeRate);
+  const scale = combinedNeed > maxSafeBudget && combinedNeed > 0 ? maxSafeBudget / combinedNeed : 1;
+  const adjLongMargin = Number((longMarginRmb * scale).toFixed(2));
+  const adjShortMargin = Number((shortMarginRmb * scale).toFixed(2));
+  if (adjLongMargin < 15_000 || adjShortMargin < 15_000) {
+    return { ok: false, executedCount: 0, message: '配对双腿可用保证金不足 ¥1.5万' };
+  }
+
+  // Snapshot state for atomic rollback if either leg fails Pre-Trade Gate or microstructure check
+  const snapCash = account.cashRmb;
+  const snapPositions = account.positions.map((p) => ({ ...p }));
+  const snapTrades = [...account.trades];
+  const snapArchivedPnl = account.archivedRealizedPnlRmb;
+  const snapArchivedWins = account.archivedWinTrades;
+  const snapArchivedClosed = account.archivedClosedTrades;
+  const snapPostMortems = account.postMortems ? [...account.postMortems] : undefined;
+  const snapLogs = [...account.decisionLogs];
+
+  const pairGroupId = `pair-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const rL = openGlobalMarginPosition(account, {
+    asset: longAsset,
+    side: 'LONG',
+    leverage,
+    marginBudgetRmb: adjLongMargin,
+    reason,
+    actor,
+    strategyId: 'stat_arb_pairs',
+    pairGroupId,
+    pairPartnerSymbol: shortAsset.symbol,
+  });
+  const rS = rL.ok
+    ? openGlobalMarginPosition(account, {
+        asset: shortAsset,
+        side: 'SHORT',
+        leverage,
+        marginBudgetRmb: adjShortMargin,
+        reason,
+        actor,
+        strategyId: 'stat_arb_pairs',
+        pairGroupId,
+        pairPartnerSymbol: longAsset.symbol,
+      })
+    : { ok: false, message: rL.message };
+
+  if (!rL.ok || !rS.ok) {
+    account.cashRmb = snapCash;
+    account.positions = snapPositions;
+    account.trades = snapTrades;
+    account.archivedRealizedPnlRmb = snapArchivedPnl;
+    account.archivedWinTrades = snapArchivedWins;
+    account.archivedClosedTrades = snapArchivedClosed;
+    account.postMortems = snapPostMortems;
+    account.decisionLogs = snapLogs;
+    return {
+      ok: false,
+      executedCount: 0,
+      message: `StatArb 双腿原子校验未通过已回滚: ${!rL.ok ? rL.message : rS.message}`,
+    };
+  }
+
+  return {
+    ok: true,
+    executedCount: 2,
+    pairGroupId,
+    message: `StatArb 配对双腿原子建仓成功 (${longAsset.symbol} / ${shortAsset.symbol})`,
+  };
+}
+
+export function closeStatArbPairWithPartner(
+  account: GlobalSubAccountState,
+  params: {
+    pos: GlobalSubAccountState['positions'][number];
+    assetMap: Map<string, GlobalMarketAssetFactor>;
+    fraction: number;
+    reason: string;
+    closedSet?: Set<string>;
+    trimmedSet?: Set<string>;
+  }
+): number {
+  const { pos, assetMap, fraction, reason, closedSet, trimmedSet } = params;
+  const live = assetMap.get(pos.symbol);
+  const price = live && live.price > 0 ? live.price : pos.lastPrice;
+  const fxToCny = live && live.fxToCny > 0 ? live.fxToCny : pos.fxToCny;
+  let count = 0;
+
+  const res = closeGlobalMarginPosition(account, {
+    symbol: pos.symbol,
+    price,
+    fxToCny,
+    fraction,
+    reason,
+  });
+  if (res.ok) {
+    count += 1;
+    if (fraction >= 0.99) closedSet?.add(pos.symbol);
+    else trimmedSet?.add(pos.symbol);
+  }
+
+  if (pos.pairGroupId) {
+    const partner = account.positions.find(
+      (p) => p.pairGroupId === pos.pairGroupId && p.symbol !== pos.symbol
+    );
+    if (partner) {
+      const pLive = assetMap.get(partner.symbol);
+      const pPrice = pLive && pLive.price > 0 ? pLive.price : partner.lastPrice;
+      const pFx = pLive && pLive.fxToCny > 0 ? pLive.fxToCny : partner.fxToCny;
+      const pRes = closeGlobalMarginPosition(account, {
+        symbol: partner.symbol,
+        price: pPrice,
+        fxToCny: pFx,
+        fraction,
+        reason: `[StatArb双腿联动] ${reason}`,
+      });
+      if (pRes.ok) {
+        count += 1;
+        if (fraction >= 0.99) closedSet?.add(partner.symbol);
+        else trimmedSet?.add(partner.symbol);
+      }
+    }
+  }
+  return count;
+}
+
 export function runGlobalMarketQuantCycle(
   account: GlobalSubAccountState,
   market: GlobalMarketId,
@@ -236,16 +403,6 @@ export function runGlobalMarketQuantCycle(
   const assets: GlobalMarketAssetFactor[] = feedBundle.assets[market] ?? [];
   const assetMap = new Map(assets.map((a) => [a.symbol, a]));
 
-  if (!options.force && !account.autoPilotEnabled) {
-    return {
-      market,
-      executedCount: 0,
-      skipped: true,
-      skipReason: 'AUTO_PAUSED',
-      summary: repriceGlobalSubAccount(account, assetMap, feedBundle.fx),
-    };
-  }
-
   if (!options.force && !driver.sessionOpen) {
     return {
       market,
@@ -256,40 +413,13 @@ export function runGlobalMarketQuantCycle(
     };
   }
 
-  // Cooldown 25s on 30s background polling ticks
-  if (!options.force && account.lastAutopilotAt) {
-    const elapsed = Date.now() - new Date(account.lastAutopilotAt).getTime();
-    if (elapsed < 25_000) {
-      return {
-        market,
-        executedCount: 0,
-        skipped: true,
-        skipReason: 'COOLDOWN',
-        summary: repriceGlobalSubAccount(account, assetMap, feedBundle.fx),
-      };
-    }
-  }
-
-  account.lastAutopilotAt = new Date().toISOString();
-  let executedCount = matchPendingGlobalOrders(account, assetMap, feedBundle.fx);
-  const sleeves = account.strategySleeves ?? createDefaultStrategySleeves();
-
-  // Sync self-evolving policy parameters learned from realized fills & loss attribution
-  const evoBefore = syncGlobalMarketEvolution(market, account);
-  const pbActive = getStrategyPlaybook().active;
-  const exitCal = pbActive.exitCalibrations[market];
-  const evoLatestMutId = evoBefore.evolutionHistory[0]?.id ?? null;
-
-  // 0. Reprice live positions + FX first, then settle 8h Funding / Margin Carry, then mark-to-market
+  // Always maintain live repricing, Carry/Funding, OMS matching (LIMIT / TWAP / manual SL-TP-Trailing),
+  // and hard forced-liquidation checks during open sessions, even when AI Autopilot is paused.
   const preCarrySnap = repriceGlobalSubAccount(account, assetMap, feedBundle.fx);
   account.positions = preCarrySnap.positions;
   settleCarryAndFunding(account, assetMap);
 
-  // Check real-time news headlines for black-swan alerts or strong macro catalysts
-  const newsHeadlines = options.newsHeadlines ?? [];
-  const macroNews = scanMacroNewsTape(newsHeadlines);
-
-  // 1. Reprice & check forced liquidation threshold
+  let executedCount = matchPendingGlobalOrders(account, assetMap, feedBundle.fx);
   let snap = repriceGlobalSubAccount(account, assetMap, feedBundle.fx);
 
   for (const pos of [...account.positions]) {
@@ -321,6 +451,43 @@ export function runGlobalMarketQuantCycle(
   }
 
   snap = repriceGlobalSubAccount(account, assetMap, feedBundle.fx);
+
+  if (!options.force && !account.autoPilotEnabled) {
+    return {
+      market,
+      executedCount,
+      skipped: true,
+      skipReason: 'AUTO_PAUSED',
+      summary: snap,
+    };
+  }
+
+  // Cooldown 25s on 30s background AI rebalancing ticks (OMS & liquidation above already ran)
+  if (!options.force && account.lastAutopilotAt) {
+    const elapsed = Date.now() - new Date(account.lastAutopilotAt).getTime();
+    if (elapsed < 25_000) {
+      return {
+        market,
+        executedCount,
+        skipped: true,
+        skipReason: 'COOLDOWN',
+        summary: snap,
+      };
+    }
+  }
+
+  account.lastAutopilotAt = new Date().toISOString();
+  const sleeves = account.strategySleeves ?? createDefaultStrategySleeves();
+
+  // Sync self-evolving policy parameters learned from realized fills & loss attribution
+  const evoBefore = syncGlobalMarketEvolution(market, account);
+  const pbActive = getStrategyPlaybook().active;
+  const exitCal = pbActive.exitCalibrations[market];
+  const evoLatestMutId = evoBefore.evolutionHistory[0]?.id ?? null;
+
+  // Check real-time news headlines for black-swan alerts or strong macro catalysts
+  const newsHeadlines = options.newsHeadlines ?? [];
+  const macroNews = scanMacroNewsTape(newsHeadlines);
 
   // 2. Soft Adaptive Deleveraging if equity drops sharply (never permanently locks account)
   const drawdownPct =
@@ -375,8 +542,58 @@ export function runGlobalMarketQuantCycle(
   for (const pos of [...snap.positions]) {
     // Manual positions are strictly protected from AI exits/trims (hard liquidation & user's own Bracket SL/TP still run separately)
     if (isManualOwnedPosition(pos)) continue;
+    if (closedThisCycleSymbols.has(pos.symbol)) continue;
     const live = assetMap.get(pos.symbol);
     if (!live || !live.dataHealthy || live.price <= 0) continue;
+
+    // Pair-hedged StatArb positions are managed symmetrically as a spread unit rather than directional trend exits
+    if (pos.pairGroupId) {
+      const partner = account.positions.find(
+        (p) => p.pairGroupId === pos.pairGroupId && p.symbol !== pos.symbol
+      );
+      const partnerLive = partner ? assetMap.get(partner.symbol) : undefined;
+      const combinedPnl =
+        pos.unrealizedPnlRmb + (partner?.unrealizedPnlRmb ?? 0);
+      const combinedMargin =
+        pos.marginUsedRmb + (partner?.marginUsedRmb ?? 0);
+      const combinedRoePct =
+        combinedMargin > 0 ? (combinedPnl / combinedMargin) * 100 : 0;
+      const openedMsPair = new Date(pos.openedAt).getTime();
+      const pairAgeMins = Number.isFinite(openedMsPair)
+        ? Math.max(0, (Date.now() - openedMsPair) / 60_000)
+        : 0;
+      const pairMissingPartner = !partner;
+      const pairHardStop = combinedRoePct <= -14 || pos.unrealizedPctOnMargin <= -18;
+      const pairTakeProfit = pairAgeMins >= 15 && combinedRoePct >= 6.5;
+      const pairStaleExit = pairAgeMins >= 24 * 60 && combinedRoePct <= 0.5;
+      if (pairMissingPartner || pairHardStop || pairTakeProfit || pairStaleExit) {
+        const pairReason = pairMissingPartner
+          ? '[StatArb对冲孤腿保护] 另一腿已离场，同步平掉剩余单边敞口'
+          : pairHardStop
+            ? `[StatArb组合止损] 双腿合并保证金亏 ${combinedRoePct.toFixed(1)}%，同步平仓控制基差发散风险`
+            : pairTakeProfit
+              ? `[StatArb均值回归兑现] 双腿合并收益 +${combinedRoePct.toFixed(1)}%，同步落袋`
+              : '[StatArb超时清理] 价差超24H未收敛，平仓释放保证金';
+        const closedPairCnt = closeStatArbPairWithPartner(account, {
+          pos,
+          assetMap,
+          fraction: 1,
+          reason: pairReason,
+          closedSet: closedThisCycleSymbols,
+          trimmedSet: trimmedThisCycleSymbols,
+        });
+        if (closedPairCnt > 0) {
+          executedCount += closedPairCnt;
+          appendGlobalLog(account, {
+            tag: pairHardStop || pairMissingPartner ? 'RISK' : 'ORDER',
+            title: `[StatArb配对平仓] ${pos.symbol}${partnerLive ? ` / ${partnerLive.symbol}` : ''}`,
+            detail: pairReason,
+            tone: combinedPnl >= 0 ? 'rose' : 'amber',
+          });
+        }
+      }
+      continue;
+    }
 
     const assess = assessPositionThesis(pos, live);
     const {
@@ -609,6 +826,16 @@ export function runGlobalMarketQuantCycle(
     (a) => a.trendRegime !== 'CHOP' && Math.max(a.longScore, a.shortScore) >= 74
   ).length;
   const trendBreadthRatio = trendingCount / Math.max(1, healthyAssets.length);
+  const avgHealthyAtr =
+    healthyAssets.length > 0
+      ? healthyAssets.reduce((s, a) => s + (a.atr14Pct ?? 2.4), 0) / healthyAssets.length
+      : 2.4;
+  const regimePosterior = computeMarketRegimePosterior({
+    avgAtrPct: avgHealthyAtr,
+    trendSharePct: trendBreadthRatio * 100,
+    vixPrice: driver.vixPrice,
+    macroRiskOff: macroNews.macroRiskOff,
+  });
   const kellyMult = Math.max(0.55, Math.min(1.15, account.kellyMultiplier ?? 1.0));
   const panicChaosVeto =
     market === 'US' &&
@@ -627,6 +854,7 @@ export function runGlobalMarketQuantCycle(
     (kellyMult < 0.78 ||
       highConvCount <= 1 ||
       trendBreadthRatio < 0.5 ||
+      regimePosterior.crisisProb >= 0.45 ||
       (macroNews.macroRiskOff && !macroNews.macroRiskOn));
 
   const regimeAttackMode =
@@ -635,6 +863,7 @@ export function runGlobalMarketQuantCycle(
     kellyMult >= 0.95 &&
     highConvCount >= 3 &&
     trendBreadthRatio >= 0.62 &&
+    regimePosterior.trendProb >= 0.48 &&
     driver.macroBias !== 'RISK_OFF' &&
     !macroNews.macroRiskOff;
 
@@ -649,9 +878,16 @@ export function runGlobalMarketQuantCycle(
   }).length;
   const sniperFocusMode = !regimeCautionMode && (sniperSignalsCount >= 1 || heavyCoreHeldCount >= 1);
 
-  // Sniper Heavy-Bet / Diversified Ceiling: 0% Empty | 42% Caution | 78% Normal | 86%~88% Attack
+  const nonDirNeutralEnabled =
+    !severeLossDefenseVeto &&
+    !panicChaosVeto &&
+    Boolean(sleeves.carry_basis?.enabled || sleeves.stat_arb_pairs?.enabled);
+
+  // Sniper Heavy-Bet / Diversified Ceiling: 0% Empty (or 28% Carry/StatArb neutral in CHOP) | 42% Caution | 78% Normal | 86%~88% Attack
   const activeMaxMarginPct = regimeChopVeto
-    ? 0
+    ? nonDirNeutralEnabled
+      ? 28
+      : 0
     : regimeCautionMode
       ? 42
       : regimeAttackMode
@@ -675,21 +911,21 @@ export function runGlobalMarketQuantCycle(
 
     for (const item of rankedExcess) {
       if (isManualOwnedPosition(item.pos)) continue;
+      if (closedThisCycleSymbols.has(item.pos.symbol)) continue;
       if (snap.marginUtilizationPct <= activeMaxMarginPct + 2) break;
       if (!item.live || item.live.price <= 0) continue;
       if (activeMaxMarginPct > 0 && item.health >= 76 && item.pos.unrealizedPctOnMargin >= 5) continue;
       const frac = activeMaxMarginPct === 0 || item.health < 56 ? 1 : 0.5;
-      const trimRes = closeGlobalMarginPosition(account, {
-        symbol: item.pos.symbol,
-        price: item.live.price,
-        fxToCny: item.live.fxToCny,
+      const cnt = closeStatArbPairWithPartner(account, {
+        pos: item.pos,
+        assetMap,
         fraction: frac,
         reason: `[严控体制降压] 组合保证金 ${snap.marginUtilizationPct.toFixed(0)}% 超出当前体制安全上限(${activeMaxMarginPct}%)，平滑减仓守住现金`,
+        closedSet: closedThisCycleSymbols,
+        trimmedSet: trimmedThisCycleSymbols,
       });
-      if (trimRes.ok && trimRes.fill) {
-        executedCount++;
-        if (frac >= 1) closedThisCycleSymbols.add(item.pos.symbol);
-        else trimmedThisCycleSymbols.add(item.pos.symbol);
+      if (cnt > 0) {
+        executedCount += cnt;
         appendGlobalLog(account, {
           tag: 'RISK',
           title: `[体制降仓] ${item.pos.symbol} ${frac >= 1 ? '清仓' : '减半'}至安全水位`,
@@ -728,6 +964,7 @@ export function runGlobalMarketQuantCycle(
     // First evict low-conviction AI ant positions (<1.5% weight and not top conviction)
     for (const item of scoredHeld) {
       if (isManualOwnedPosition(item.pos)) continue;
+      if (item.pos.pairGroupId) continue; // never break one leg of a StatArb pair
       if (closedThisCycleSymbols.has(item.pos.symbol)) continue;
       if (!item.live || item.live.price <= 0) continue;
       if (item.weight < 0.015 && (!item.sameDir || item.ownScore < 74)) {
@@ -769,6 +1006,7 @@ export function runGlobalMarketQuantCycle(
 
       for (const item of remaining) {
         if (isManualOwnedPosition(item.pos)) continue;
+        if (item.pos.pairGroupId) continue;
         if (snap.positions.length <= maxPositions) break;
         if (!item.live || item.live.price <= 0) continue;
         const res = closeGlobalMarginPosition(account, {
@@ -817,14 +1055,92 @@ export function runGlobalMarketQuantCycle(
     );
 
   if (regimeChopVeto || actionable.length === 0) {
-    appendGlobalLog(account, {
-      tag: 'HOLD',
-      title: severeLossDefenseVeto
-        ? `${meta.label}触发连亏冷静防御 · 严守现金（0%新开仓）`
-        : `${meta.label}环境欠佳 · 宁缺毋滥空仓保本（0%新开仓）`,
-      detail: `${driver.macroLine}；有效趋势占比仅 ${(trendBreadthRatio * 100).toFixed(0)}%（强信念 ${highConvCount} 只 · 凯利 ${kellyMult.toFixed(2)}x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥${Math.round(snap.cashRmb).toLocaleString('zh-CN')}。`,
-      tone: 'slate',
-    });
+    // Market-Neutral & Carry Sleeve Rescue in CHOP / Sideways Regime (StatArb Pairs + Funding/Basis Carry)
+    const killPre = evaluateGlobalKillSwitch(account, snap);
+    if (!killPre.triggered && nonDirNeutralEnabled && snap.marginUtilizationPct < 24 && account.cashRmb >= 30_000) {
+      if (sleeves.stat_arb_pairs?.enabled && snap.positions.length + 2 <= maxPositions + 2) {
+        const pairPick = evaluateStatArbPairsSignals(market, healthyAssets)[0];
+        if (pairPick) {
+          const legLong = assetMap.get(pairPick.longSymbol);
+          const legShort = assetMap.get(pairPick.shortSymbol);
+          if (
+            legLong &&
+            legShort &&
+            !snap.positions.some((p) => p.symbol === legLong.symbol || p.symbol === legShort.symbol) &&
+            !evoBefore.blockedSymbols[legLong.symbol] &&
+            !evoBefore.blockedSymbols[legShort.symbol]
+          ) {
+            const pairSliceRmb = Math.min(snap.totalEquityRmb * 0.08, account.cashRmb * 0.35);
+            const shortRatio = pairPick.shortHedgeRatio ?? Math.max(0.4, Math.min(2.5, pairPick.hedgeBeta));
+            if (pairSliceRmb >= 16_000) {
+              const pairRes = openAtomicStatArbPair(account, {
+                longAsset: legLong,
+                shortAsset: legShort,
+                longMarginRmb: pairSliceRmb,
+                shortMarginRmb: Number((pairSliceRmb * shortRatio).toFixed(2)),
+                leverage: 2,
+                reason: pairPick.reason,
+                actor: 'AI',
+              });
+              if (pairRes.ok) {
+                executedCount += pairRes.executedCount;
+                appendGlobalLog(account, {
+                  tag: 'ORDER',
+                  title: `[协整配对对冲] 多 ${pairPick.longSymbol} / 空 ${pairPick.shortSymbol} (1:${shortRatio})`,
+                  detail: `${pairPick.reason} · 体制 [${regimePosterior.label}]`,
+                  tone: 'indigo',
+                });
+                snap = repriceGlobalSubAccount(account, assetMap, feedBundle.fx);
+              }
+            }
+          }
+        }
+      }
+
+      if (sleeves.carry_basis?.enabled && snap.marginUtilizationPct < 24 && snap.positions.length < maxPositions) {
+        const carryPick = evaluateCarryBasisSignals(healthyAssets).find(
+          (c) =>
+            !snap.positions.some((p) => p.symbol === c.symbol) &&
+            !evoBefore.blockedSymbols[c.symbol]
+        );
+        const carryAsset = carryPick ? assetMap.get(carryPick.symbol) : undefined;
+        if (carryPick && carryAsset) {
+          const carryBudget = Math.min(snap.totalEquityRmb * 0.09, account.cashRmb * 0.4);
+          if (carryBudget >= 16_000) {
+            const rC = openGlobalMarginPosition(account, {
+              asset: carryAsset,
+              side: carryPick.side,
+              leverage: 2,
+              marginBudgetRmb: carryBudget,
+              reason: carryPick.reason,
+              actor: 'AI',
+              strategyId: 'carry_basis',
+            });
+            if (rC.ok) {
+              executedCount += 1;
+              appendGlobalLog(account, {
+                tag: 'ORDER',
+                title: `[Carry费率收租] ${carryPick.side === 'LONG' ? '做多' : '做空'} ${carryPick.symbol} (年化 ${carryPick.annualizedYieldPct}%)`,
+                detail: `${carryPick.reason} · 体制 [${regimePosterior.label}]`,
+                tone: 'indigo',
+              });
+              snap = repriceGlobalSubAccount(account, assetMap, feedBundle.fx);
+            }
+          }
+        }
+      }
+    }
+
+    if (executedCount === 0) {
+      appendGlobalLog(account, {
+        tag: 'HOLD',
+        title: severeLossDefenseVeto
+          ? `${meta.label}触发连亏冷静防御 · 严守现金（0%新开仓）`
+          : `${meta.label}震荡观望 · 体制[${regimePosterior.label}]（0%趋势新仓）`,
+        detail: `${driver.macroLine}；有效趋势占比仅 ${(trendBreadthRatio * 100).toFixed(0)}%（强信念 ${highConvCount} 只 · 凯利 ${kellyMult.toFixed(2)}x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥${Math.round(snap.cashRmb).toLocaleString('zh-CN')}。`,
+        tone: 'slate',
+      });
+    }
     return {
       market,
       executedCount,
@@ -902,6 +1218,7 @@ export function runGlobalMarketQuantCycle(
       .filter(
         (item) =>
           !isManualOwnedPosition(item.pos) &&
+          !item.pos.pairGroupId &&
           item.ageMins >= evoBefore.minHoldMinutes &&
           item.ownScore <= 62 &&
           item.healthScore <= bestUpgradeTarget.score - 16
@@ -1062,7 +1379,7 @@ export function runGlobalMarketQuantCycle(
           const safeLev = resolveSafeLeverage(
             market,
             live,
-            meta.maxLeverage,
+            live.exchangeMaxLeverage ?? meta.maxLeverage,
             kellyMult,
             evoBefore.leverageScale,
             evoBefore.atrHardCapPct
@@ -1128,6 +1445,47 @@ export function runGlobalMarketQuantCycle(
       account.riskControls.killSwitchReason = killCheck.reason;
     }
   }
+
+  // Joint Ledoit-Wolf MVO across BOTH held positions + top new candidates (prevents hidden leverage clustering)
+  const toDailyLogRets = (closes: number[] | undefined): number[] => {
+    const arr = (closes ?? []).filter((c) => c > 0);
+    const out: number[] = [];
+    for (let i = 1; i < arr.length; i++) out.push(Math.log(arr[i] / arr[i - 1]));
+    return out;
+  };
+  const mvoInputs = [
+    ...snap.positions.slice(0, 6).map((p) => {
+      const live = assetMap.get(p.symbol);
+      const signedW = (p.side === 'LONG' ? 1 : -1) * (p.marginUsedRmb / Math.max(1, snap.totalEquityRmb));
+      const winProb = live?.mlWinProbability ?? 0.54;
+      const alphaEdge = Math.max(5, (live?.alphaReport?.netAlphaBps ?? 15) * (0.5 + winProb));
+      return {
+        symbol: p.symbol,
+        expectedAlphaBps: alphaEdge,
+        currentWeight: signedW,
+        maxAbsWeight: Math.min(0.45, (account.riskControls?.maxSingleWeightPct ?? 35) / 100),
+        side: p.side,
+        dailyReturns: toDailyLogRets(live?.recentCloses),
+      };
+    }),
+    ...candidates.slice(0, 8).map((c) => {
+      const s: 'LONG' | 'SHORT' = c.recommendedAction === 'SHORT' ? 'SHORT' : 'LONG';
+      const winProb = c.mlWinProbability ?? 0.55;
+      const alphaEdge = Math.max(0, (c.alphaReport?.netAlphaBps ?? 15) * (0.5 + winProb));
+      return {
+        symbol: c.symbol,
+        expectedAlphaBps: alphaEdge,
+        currentWeight: 0,
+        maxAbsWeight: Math.min(0.45, (account.riskControls?.maxSingleWeightPct ?? 35) / 100),
+        side: s,
+        dailyReturns: toDailyLogRets(c.recentCloses),
+      };
+    }),
+  ];
+  const optWeights = optimizePortfolioWeights({
+    assets: mvoInputs,
+    grossBudgetLimit: Math.max(0.15, coreEntryMaxUtilPct / 100),
+  });
 
   if (
     !killCheck.triggered &&
@@ -1215,7 +1573,7 @@ export function runGlobalMarketQuantCycle(
       }
 
       // Guard A3: Single-sector concentration cap (<= 35% of equity) for global equity markets
-      if (market === 'US' || market === 'JP' || market === 'KR' || market === 'TW') {
+      if (market === 'HK' || market === 'US' || market === 'JP' || market === 'KR' || market === 'TW') {
         const secCap = checkSectorExposureCap({
           candidateSector: pick.category,
           candidateBudget: snap.totalEquityRmb * 0.18,
@@ -1312,19 +1670,26 @@ export function runGlobalMarketQuantCycle(
 
       const volDiscount = vol >= evoBefore.atrHardCapPct ? 0.55 : 1.0;
       const sleeveScale = sleeveCfg ? Math.max(0.5, Math.min(1.5, sleeveCfg.weightPct / 25)) : 1;
-      const riskParityScale = pick.alphaReport?.riskParityScale ?? 1.0;
-      const volTargetFactor = Math.max(
-        0.65,
-        Math.min(1.25, (account.riskControls?.volTargetPct ?? 18) / Math.max(6, vol * 6))
+      const metaWinProb = pick.mlWinProbability ?? 0.56;
+      const metaProbScale = Math.max(0.45, Math.min(1.25, 0.55 + (metaWinProb - 0.5) * 2.2));
+      const optW = optWeights.get(pick.symbol);
+      const effectiveSlicePct =
+        typeof optW === 'number' && optW > 0
+          ? Number(((adjSlicePct * 0.5 + optW * 0.5) * metaProbScale).toFixed(4))
+          : Number((adjSlicePct * metaProbScale).toFixed(4));
+      // Single unified ex-ante annualized volatility target (removes double volTargetFactor * riskParityScale penalty)
+      const annAssetVolPct = Math.max(8, vol * Math.sqrt(252) * 0.65);
+      const singleVolScale = Math.max(
+        0.55,
+        Math.min(1.3, (account.riskControls?.volTargetPct ?? 18) / annAssetVolPct)
       );
       const desiredMarginRmb = Math.min(
         snap.totalEquityRmb *
-          adjSlicePct *
+          effectiveSlicePct *
           evoBefore.leverageScale *
           volDiscount *
           sleeveScale *
-          volTargetFactor *
-          riskParityScale,
+          singleVolScale,
         remainingMarginCapacity,
         account.cashRmb * 0.9
       );
@@ -1334,7 +1699,7 @@ export function runGlobalMarketQuantCycle(
       const lev = resolveSafeLeverage(
         market,
         pick,
-        meta.maxLeverage,
+        pick.exchangeMaxLeverage ?? meta.maxLeverage,
         kellyMult,
         evoBefore.leverageScale,
         evoBefore.atrHardCapPct

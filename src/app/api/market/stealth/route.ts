@@ -1,7 +1,9 @@
 import { connection, NextResponse } from 'next/server';
 import { isAShareTradingSession } from '@/lib/ashare-time';
+import { httpGetJsonWithRetry } from '@/lib/eastmoney-etf';
 import { fetchDailyTrendCheck } from '@/lib/live-quotes';
 import { registerServerCacheClearer } from '@/lib/server-cache-registry';
+import { readIndustryMapCache } from '@/lib/storage';
 
 export interface StealthSleeperItem {
   tsCode: string;
@@ -31,7 +33,23 @@ export interface StealthSleeperPayload {
   items: StealthSleeperItem[];
   scannedPoolSize: number;
   updatedAt: string;
+  source?: 'eastmoney' | 'sina-tencent';
+  degraded?: boolean;
+  stale?: boolean;
+  error?: string;
 }
+
+type PreCandidate = Omit<
+  StealthSleeperItem,
+  | 'stealthScore'
+  | 'ma20'
+  | 'ret5dPct'
+  | 'trendOk'
+  | 'hasExplosiveGene60d'
+  | 'maxSingleDayPct60d'
+  | 'range10dPct'
+  | 'baseNote'
+>;
 
 interface EmClistRow {
   f12?: string;
@@ -49,6 +67,18 @@ interface EmClistRow {
   f184?: number | string;
 }
 
+interface SinaMoneyFlowRow {
+  symbol?: string;
+  name?: string;
+  trade?: number | string;
+  changeratio?: number | string;
+  turnover?: number | string;
+  amount?: number | string;
+  netamount?: number | string;
+  ratioamount?: number | string;
+  r0_net?: number | string;
+}
+
 const stealthCacheKey = '__stealthSleeperCache__' as const;
 
 registerServerCacheClearer('api-market-stealth', () => {
@@ -59,6 +89,262 @@ registerServerCacheClearer('api-market-stealth', () => {
 function num(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+function isStealthCandidateValid(c: {
+  code: string;
+  name: string;
+  price: number;
+  changePct: number;
+  circMvYi: number;
+  volumeRatio: number;
+  mainNetRatioPct: number;
+  amountYi: number;
+  mainNetYi: number;
+}): boolean {
+  if (!/^\d{6}$/.test(c.code) || !c.name) return false;
+  if (c.name.includes('ST') || c.name.includes('退') || c.code.startsWith('92')) {
+    return false;
+  }
+  if (c.price <= 1.5) return false;
+  // Quiet price suppression zone: -2.5% to +3.8% (ignored by momentum chasers)
+  if (c.changePct < -2.5 || c.changePct > 3.8) return false;
+  // Explosive mid/small-cap elasticity: 15亿 ~ 220亿 circ market cap
+  if (c.circMvYi < 15 || c.circMvYi > 220) return false;
+  // Stealth volume amplification without overheating: 1.25x ~ 4.5x
+  if (c.volumeRatio < 1.25 || c.volumeRatio > 4.5) return false;
+  // Meaningful dark-pool main-force absorption: >= 5% net ratio & >= 0.4亿 turnover
+  if (c.mainNetRatioPct < 5 || c.amountYi < 0.4 || c.mainNetYi <= 0.05) return false;
+  return true;
+}
+
+async function fetchEastmoneyStealthCandidates(): Promise<{
+  scannedPoolSize: number;
+  candidates: PreCandidate[];
+} | null> {
+  const url =
+    'http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=180&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f184&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f12,f13,f14,f2,f3,f6,f8,f10,f21,f62,f66,f100,f184';
+  const json = await httpGetJsonWithRetry<{ data?: { diff?: EmClistRow[] } }>(url, 0);
+  const rawList = json?.data?.diff ?? [];
+  if (rawList.length === 0) return null;
+
+  const candidates: PreCandidate[] = [];
+  for (const row of rawList) {
+    const code = String(row.f12 ?? '').trim();
+    const name = String(row.f14 ?? '').trim();
+    const price = num(row.f2);
+    const changePct = num(row.f3);
+    const amountYi = Number((num(row.f6) / 1e8).toFixed(2));
+    const turnoverRate = num(row.f8);
+    const volumeRatio = num(row.f10);
+    const circMvYi = Number((num(row.f21) / 1e8).toFixed(1));
+    const mainNetYi = Number((num(row.f62) / 1e8).toFixed(2));
+    const superLargeYi = Number((num(row.f66) / 1e8).toFixed(2));
+    const mainNetRatioPct = Number(num(row.f184).toFixed(2));
+    const sector = String(row.f100 ?? '综合潜伏').trim() || '综合潜伏';
+
+    if (
+      !isStealthCandidateValid({
+        code,
+        name,
+        price,
+        changePct,
+        circMvYi,
+        volumeRatio,
+        mainNetRatioPct,
+        amountYi,
+        mainNetYi,
+      })
+    ) {
+      continue;
+    }
+
+    const suffix =
+      row.f13 === 1
+        ? 'SH'
+        : code.startsWith('8') || code.startsWith('4')
+          ? 'BJ'
+          : 'SZ';
+    candidates.push({
+      tsCode: `${code}.${suffix}`,
+      code,
+      name,
+      sector,
+      price,
+      changePct,
+      volumeRatio: Number(volumeRatio.toFixed(2)),
+      turnoverRate: Number(turnoverRate.toFixed(2)),
+      circMvYi,
+      amountYi,
+      mainNetYi,
+      superLargeYi,
+      mainNetRatioPct,
+    });
+  }
+
+  return { scannedPoolSize: rawList.length, candidates };
+}
+
+async function fetchSinaTencentStealthCandidates(): Promise<{
+  scannedPoolSize: number;
+  candidates: PreCandidate[];
+} | null> {
+  const pages = await Promise.all(
+    [1, 2, 3].map(async (page) => {
+      try {
+        const res = await fetch(
+          `http://money.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_bkzj_ssggzj?page=${page}&num=100&sort=ratioamount&asc=0`,
+          {
+            cache: 'no-store',
+            headers: {
+              'User-Agent': 'Mozilla/5.0',
+              Referer: 'https://finance.sina.com.cn/',
+            },
+            signal: AbortSignal.timeout(5000),
+          }
+        );
+        if (!res.ok) return [] as SinaMoneyFlowRow[];
+        const parsed = (await res.json()) as unknown;
+        return Array.isArray(parsed) ? (parsed as SinaMoneyFlowRow[]) : [];
+      } catch {
+        return [] as SinaMoneyFlowRow[];
+      }
+    })
+  );
+
+  const rawRows = pages.flat();
+  if (rawRows.length === 0) return null;
+
+  const preFiltered: {
+    sym: string;
+    tsCode: string;
+    code: string;
+    name: string;
+    price: number;
+    changePct: number;
+    amountYi: number;
+    mainNetYi: number;
+    superLargeYi: number;
+    mainNetRatioPct: number;
+    turnoverRateHint: number;
+  }[] = [];
+  const seen = new Set<string>();
+
+  for (const row of rawRows) {
+    const sym = String(row.symbol ?? '').trim().toLowerCase();
+    const symMatch = sym.match(/^(sh|sz)(\d{6})$/);
+    if (!symMatch) continue;
+    const [, mktPrefix, code] = symMatch;
+    if (!/^(sh60|sh68|sz00|sz30)/.test(sym) || seen.has(code)) continue;
+    seen.add(code);
+
+    const name = String(row.name ?? '').trim();
+    if (!name || name.includes('ST') || name.includes('退') || code.startsWith('92')) {
+      continue;
+    }
+
+    const price = num(row.trade);
+    const changePct = Number((num(row.changeratio) * 100).toFixed(2));
+    const amountYi = Number((num(row.amount) / 1e8).toFixed(2));
+    const mainNetYi = Number((num(row.netamount) / 1e8).toFixed(2));
+    const superLargeYi = Number((num(row.r0_net) / 1e8).toFixed(2));
+    const mainNetRatioPct = Number((num(row.ratioamount) * 100).toFixed(2));
+
+    if (price <= 1.5 || changePct < -2.5 || changePct > 3.8) continue;
+    if (mainNetRatioPct < 5 || amountYi < 0.4 || mainNetYi <= 0.05) continue;
+
+    preFiltered.push({
+      sym,
+      tsCode: `${code}.${mktPrefix.toUpperCase()}`,
+      code,
+      name,
+      price,
+      changePct,
+      amountYi,
+      mainNetYi,
+      superLargeYi,
+      mainNetRatioPct,
+      turnoverRateHint: Number((num(row.turnover) / 100).toFixed(2)),
+    });
+  }
+
+  if (preFiltered.length === 0) {
+    return { scannedPoolSize: rawRows.length, candidates: [] };
+  }
+
+  // Hydrate real circMvYi, turnoverRate, and volumeRatio from Tencent batch quotes
+  const tencentStats = new Map<
+    string,
+    { circMvYi: number; turnoverRate: number; volumeRatio: number }
+  >();
+  for (let i = 0; i < preFiltered.length; i += 45) {
+    const chunk = preFiltered.slice(i, i + 45);
+    try {
+      const res = await fetch(
+        `https://qt.gtimg.cn/q=${chunk.map((c) => c.sym).join(',')}`,
+        {
+          cache: 'no-store',
+          headers: { Referer: 'https://gu.qq.com/' },
+          signal: AbortSignal.timeout(5000),
+        }
+      );
+      if (!res.ok) continue;
+      const text = new TextDecoder('gbk').decode(await res.arrayBuffer());
+      for (const line of text.split('\n')) {
+        const prefixMatch = line.match(/^v_((?:sh|sz)\d{6})="([^"]*)"/);
+        if (!prefixMatch) continue;
+        const fields = prefixMatch[2].split('~');
+        if (fields.length < 50) continue;
+        tencentStats.set(prefixMatch[1], {
+          turnoverRate: Number(num(fields[38]).toFixed(2)),
+          circMvYi: Number(num(fields[44]).toFixed(1)),
+          volumeRatio: Number(num(fields[49]).toFixed(2)),
+        });
+      }
+    } catch {
+      // ignore transient chunk error
+    }
+  }
+
+  const industryMap = readIndustryMapCache() ?? {};
+  const candidates: PreCandidate[] = [];
+  for (const item of preFiltered) {
+    const tq = tencentStats.get(item.sym);
+    if (!tq) continue;
+    if (
+      !isStealthCandidateValid({
+        code: item.code,
+        name: item.name,
+        price: item.price,
+        changePct: item.changePct,
+        circMvYi: tq.circMvYi,
+        volumeRatio: tq.volumeRatio,
+        mainNetRatioPct: item.mainNetRatioPct,
+        amountYi: item.amountYi,
+        mainNetYi: item.mainNetYi,
+      })
+    ) {
+      continue;
+    }
+
+    candidates.push({
+      tsCode: item.tsCode,
+      code: item.code,
+      name: item.name,
+      sector: industryMap[item.tsCode] || '综合潜伏',
+      price: item.price,
+      changePct: item.changePct,
+      volumeRatio: tq.volumeRatio,
+      turnoverRate: tq.turnoverRate || item.turnoverRateHint,
+      circMvYi: tq.circMvYi,
+      amountYi: item.amountYi,
+      mainNetYi: item.mainNetYi,
+      superLargeYi: item.superLargeYi,
+      mainNetRatioPct: item.mainNetRatioPct,
+    });
+  }
+
+  return { scannedPoolSize: rawRows.length, candidates };
 }
 
 export async function GET() {
@@ -73,85 +359,27 @@ export async function GET() {
   }
 
   try {
-    // Query top 180 A-shares sorted by Main-Force Net Ratio % (f184) descending
-    const url =
-      'http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=180&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f184&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f12,f13,f14,f2,f3,f6,f8,f10,f21,f62,f66,f100,f184';
-    const res = await fetch(url, {
-      cache: 'no-store',
-      headers: {
-        Referer: 'http://quote.eastmoney.com/',
-        'User-Agent': 'Mozilla/5.0',
-      },
-      signal: AbortSignal.timeout(5000),
-    });
+    let source: 'eastmoney' | 'sina-tencent' = 'eastmoney';
+    let scanResult = await fetchEastmoneyStealthCandidates();
+    if (!scanResult) {
+      source = 'sina-tencent';
+      scanResult = await fetchSinaTencentStealthCandidates();
+    }
 
-    const json = res.ok
-      ? ((await res.json()) as { data?: { diff?: EmClistRow[] } })
-      : null;
-    const rawList = json?.data?.diff ?? [];
-
-    // Stage 1: Filter silent accumulation fingerprints (flat/low intraday price move + quiet stealth volume + high main-force absorption + agile mid/small cap)
-    const preCandidates: Omit<
-      StealthSleeperItem,
-      | 'stealthScore'
-      | 'ma20'
-      | 'ret5dPct'
-      | 'trendOk'
-      | 'hasExplosiveGene60d'
-      | 'maxSingleDayPct60d'
-      | 'range10dPct'
-      | 'baseNote'
-    >[] = [];
-
-    for (const row of rawList) {
-      const code = String(row.f12 ?? '').trim();
-      const name = String(row.f14 ?? '').trim();
-      if (!/^\d{6}$/.test(code) || !name) continue;
-      if (name.includes('ST') || name.includes('退') || code.startsWith('92')) continue;
-
-      const price = num(row.f2);
-      const changePct = num(row.f3);
-      const amountYi = Number((num(row.f6) / 1e8).toFixed(2));
-      const turnoverRate = num(row.f8);
-      const volumeRatio = num(row.f10);
-      const circMvYi = Number((num(row.f21) / 1e8).toFixed(1));
-      const mainNetYi = Number((num(row.f62) / 1e8).toFixed(2));
-      const superLargeYi = Number((num(row.f66) / 1e8).toFixed(2));
-      const mainNetRatioPct = Number(num(row.f184).toFixed(2));
-      const sector = String(row.f100 ?? '综合潜伏').trim() || '综合潜伏';
-
-      if (price <= 1.5) continue;
-      // Quiet price suppression zone: -2.5% to +3.8% (ignored by momentum chasers)
-      if (changePct < -2.5 || changePct > 3.8) continue;
-      // Explosive mid/small-cap elasticity: 15亿 ~ 220亿 circ market cap
-      if (circMvYi < 15 || circMvYi > 220) continue;
-      // Stealth volume amplification without overheating: 1.25x ~ 4.5x
-      if (volumeRatio < 1.25 || volumeRatio > 4.5) continue;
-      // Meaningful dark-pool main-force absorption: >= 5% net ratio & >= 0.4亿 turnover
-      if (mainNetRatioPct < 5 || amountYi < 0.4 || mainNetYi <= 0.05) continue;
-
-      const suffix =
-        row.f13 === 1
-          ? 'SH'
-          : code.startsWith('8') || code.startsWith('4')
-            ? 'BJ'
-            : 'SZ';
-      preCandidates.push({
-        tsCode: `${code}.${suffix}`,
-        code,
-        name,
-        sector,
-        price,
-        changePct,
-        volumeRatio: Number(volumeRatio.toFixed(2)),
-        turnoverRate: Number(turnoverRate.toFixed(2)),
-        circMvYi,
-        amountYi,
-        mainNetYi,
-        superLargeYi,
-        mainNetRatioPct,
+    if (!scanResult) {
+      if (cached?.payload) {
+        return NextResponse.json({ ...cached.payload, stale: true });
+      }
+      return NextResponse.json({
+        items: [],
+        scannedPoolSize: 0,
+        updatedAt: new Date().toISOString(),
+        degraded: true,
+        error: '主力潜伏上游行情源暂不可达',
       });
     }
+
+    const preCandidates = scanResult.candidates;
 
     // Stage 2: Verify 25-day K-line base position in parallel on top 18 candidates
     const topSlice = preCandidates.slice(0, 18);
@@ -218,11 +446,12 @@ export async function GET() {
 
     const payload: StealthSleeperPayload = {
       items: items.slice(0, 15),
-      scannedPoolSize: rawList.length,
+      scannedPoolSize: scanResult.scannedPoolSize,
       updatedAt: new Date().toISOString(),
+      source,
     };
 
-    if (res.ok && rawList.length > 0) {
+    if (scanResult.scannedPoolSize > 0) {
       g[stealthCacheKey] = {
         expiresAt: Date.now() + (isAShareTradingSession() ? 60_000 : 600_000),
         payload,
@@ -231,14 +460,19 @@ export async function GET() {
 
     return NextResponse.json(payload);
   } catch (err) {
-    return NextResponse.json(
-      {
-        items: cached?.payload.items ?? [],
-        scannedPoolSize: 0,
-        updatedAt: new Date().toISOString(),
+    if (cached?.payload) {
+      return NextResponse.json({
+        ...cached.payload,
+        stale: true,
         error: err instanceof Error ? err.message : '潜伏扫描失败',
-      },
-      { status: cached ? 200 : 500 }
-    );
+      });
+    }
+    return NextResponse.json({
+      items: [],
+      scannedPoolSize: 0,
+      updatedAt: new Date().toISOString(),
+      degraded: true,
+      error: err instanceof Error ? err.message : '潜伏扫描失败',
+    });
   }
 }

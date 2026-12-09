@@ -2,6 +2,7 @@ import type { GlobalMarketId, InstrumentCurrency } from './global-markets';
 import type { InstitutionalAlphaReport } from './quant-alpha-engine';
 import type {
   AccountabilityPostMortem,
+  IntradayEquityPoint,
   OmsOrder,
   OmsOrderType,
   PaperDecisionLog,
@@ -22,11 +23,14 @@ export type GlobalTradeSide =
 
 export interface GlobalFxRates {
   USD_CNY: number;
+  HKD_CNY: number;
   JPY_CNY: number;
   KRW_CNY: number;
   TWD_CNY: number;
   USDT_CNY: number;
   usdcnhChgPct: number | null;
+  usdhkd: number | null;
+  usdhkdChgPct: number | null;
   usdjpy: number | null;
   usdjpyChgPct: number | null;
   usdkrw: number | null;
@@ -61,6 +65,24 @@ export interface GlobalMarketAssetFactor {
   shortScore: number;
   recommendedAction: 'LONG' | 'SHORT' | 'FLAT';
   recommendedLeverage: number;
+  /** Real exchange / broker maximum leverage for this specific instrument (e.g. 100x BTC-USDT, 50x DOGE-USDT, 20x ES=F) */
+  exchangeMaxLeverage?: number;
+  /** Live L2 order book imbalance (-1..+1) when available */
+  orderbookImbalance?: number | null;
+  /** Live top-of-book bid/ask spread in bps */
+  spreadBps?: number | null;
+  /** Perpetual vs Spot index basis % */
+  basisPct?: number | null;
+  /** Exchange Open Interest in USD (crypto swaps) */
+  oiUsd?: number | null;
+  /** Rolling Open Interest delta % */
+  oiDeltaPct?: number | null;
+  /** Time-decayed bilingual news sentiment score [-10, +10] */
+  newsSentimentScore?: number | null;
+  /** Walk-forward Ridge model predicted forward return (bps) */
+  mlPredictedReturnBps?: number | null;
+  /** Meta-Labeler calibrated win probability [0, 1] */
+  mlWinProbability?: number | null;
   signalNote: string;
   klineBars: number;
   recentCloses?: number[];
@@ -133,6 +155,8 @@ export interface GlobalPaperPosition {
   maePct?: number;
   owner?: 'AI' | 'MANUAL';
   strategyId?: StrategySleeveId;
+  pairGroupId?: string;
+  pairPartnerSymbol?: string;
   entryReason: string;
   entrySnapshot?: TradeFactorSnapshot;
   openedAt: string;
@@ -182,6 +206,7 @@ export interface GlobalSubAccountState {
   trades: GlobalPaperTradeFill[];
   decisionLogs: PaperDecisionLog[];
   equityCurve: PaperEquityPoint[];
+  intradayEquityTrail?: IntradayEquityPoint[];
   strategySleeves?: Record<StrategySleeveId, StrategySleeveConfig>;
   riskControls?: PortfolioRiskControls;
   accountabilityScore?: number;
@@ -226,6 +251,8 @@ export type GlobalPaperStoreSummary = Record<GlobalMarketId, GlobalSubAccountSum
 
 export function getFxToCny(currency: InstrumentCurrency, fx: GlobalFxRates): number {
   switch (currency) {
+    case 'HKD':
+      return fx.HKD_CNY;
     case 'JPY':
       return fx.JPY_CNY;
     case 'KRW':

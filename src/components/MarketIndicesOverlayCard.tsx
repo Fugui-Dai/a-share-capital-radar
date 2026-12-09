@@ -13,23 +13,6 @@ interface HeaderIndicesStripProps {
   newsItems?: MarketNewsItem[];
 }
 
-const GLOBAL_TICKER_SYMBOLS = new Set([
-  'CHA50',
-  'NQ',
-  'IXIC',
-  'HSI',
-  'N225',
-  'KOSPI',
-  'BTC',
-  'XAU',
-  'XAG',
-  'CL',
-  'DXY',
-  'USDCNH',
-  'USDJPY',
-  'EURUSD',
-]);
-
 const GLOBAL_WINDVANE_ORDER = [
   'CHA50',
   'NQ',
@@ -141,7 +124,6 @@ function useCrossMarketEvaluation(
  */
 export function HeaderIndicesStrip({
   marketFlow,
-  newsItems,
 }: HeaderIndicesStripProps) {
   const [hoverInfo, setHoverInfo] = useState<{
     symbol: string;
@@ -149,14 +131,6 @@ export function HeaderIndicesStrip({
   } | null>(null);
 
   const indices = marketFlow?.indices ?? [];
-  const { sortedWindvanes, crossMarket } = useCrossMarketEvaluation(
-    marketFlow,
-    newsItems
-  );
-  const tickerItems = useMemo(
-    () => sortedWindvanes.filter((item) => GLOBAL_TICKER_SYMBOLS.has(item.symbol)),
-    [sortedWindvanes]
-  );
   const sentiment = marketFlow?.sentimentPool;
   const seriesMap = useMemo(
     () => new Map((marketFlow?.indexSeries ?? []).map((s) => [s.symbol, s])),
@@ -173,25 +147,25 @@ export function HeaderIndicesStrip({
               className="bd-card flex h-[86px] flex-col justify-between rounded-xl border border-white/[0.07] bg-[#101520] px-2.5 py-1.5"
             >
               <div className="flex items-center justify-between">
-                <div className="h-3.5 w-14 animate-pulse rounded bg-slate-800" />
-                <div className="h-4 w-12 animate-pulse rounded bg-slate-800" />
+                <div className="v6-skeleton h-3.5 w-14 rounded" />
+                <div className="v6-skeleton h-4 w-12 rounded" />
               </div>
-              <div className="h-[38px] w-full animate-pulse rounded bg-slate-900/80" />
+              <div className="v6-skeleton h-[38px] w-full rounded" />
               <div className="flex justify-between">
-                <div className="h-2.5 w-8 animate-pulse rounded bg-slate-800/80" />
-                <div className="h-2.5 w-10 animate-pulse rounded bg-slate-800/80" />
+                <div className="v6-skeleton h-2.5 w-8 rounded" />
+                <div className="v6-skeleton h-2.5 w-10 rounded" />
               </div>
             </div>
           ))}
         </div>
         <div className="bd-card flex h-[34px] items-center justify-between rounded-xl border border-white/[0.07] px-3">
-          <div className="h-3 w-48 animate-pulse rounded bg-slate-800" />
-          <div className="h-3 w-36 animate-pulse rounded bg-slate-800" />
+          <div className="v6-skeleton h-3 w-48 rounded" />
+          <div className="v6-skeleton h-3 w-36 rounded" />
         </div>
         <div className="bd-card flex h-9 items-center justify-between rounded-xl border border-white/[0.07] px-3">
-          <div className="h-3 w-24 animate-pulse rounded bg-slate-800" />
-          <div className="h-3 flex-1 mx-4 animate-pulse rounded bg-slate-800/70" />
-          <div className="h-4 w-20 animate-pulse rounded bg-slate-800" />
+          <div className="v6-skeleton h-3 w-24 rounded" />
+          <div className="v6-skeleton mx-4 h-3 flex-1 rounded" />
+          <div className="v6-skeleton h-4 w-20 rounded" />
         </div>
       </section>
     );
@@ -277,11 +251,11 @@ export function HeaderIndicesStrip({
           return (
             <div
               key={idx.symbol}
-              className={`bd-card flex flex-col justify-between rounded-xl border px-2.5 py-1.5 text-left tabular-nums transition ${
+              className={`nb-market-tile flex flex-col justify-between rounded-xl border px-2.5 py-2 text-left tabular-nums transition ${
                 up
-                  ? `${Math.abs(idx.changePct) >= 0.8 ? 'vfx-profit-aura ' : ''}border-red-500/30 bg-gradient-to-b from-red-500/[0.07] to-transparent`
+                  ? `${Math.abs(idx.changePct) >= 0.8 ? 'vfx-profit-aura ' : ''}border-red-500/30`
                   : down
-                    ? `${Math.abs(idx.changePct) >= 0.8 ? 'vfx-loss-aura ' : ''}border-emerald-500/30 bg-gradient-to-b from-emerald-500/[0.07] to-transparent`
+                    ? `${Math.abs(idx.changePct) >= 0.8 ? 'vfx-loss-aura ' : ''}border-emerald-500/30`
                     : ''
               }`}
             >
@@ -313,7 +287,7 @@ export function HeaderIndicesStrip({
                         : 'bg-slate-800 text-slate-300'
                   }`}
                 >
-                  {displayUp ? '↑' : displayDown ? '↓' : ''}
+                  {displayUp ? '▲ ' : displayDown ? '▼ ' : ''}
                   {Math.abs(displayPct).toFixed(2)}%
                 </span>
               </div>
@@ -444,15 +418,45 @@ export function HeaderIndicesStrip({
         })}
       </div>
 
-      {/* All-A Real Market Breadth + Limit-Up/Down Mood */}
-      <div className="bd-card flex min-h-[34px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border px-3 py-1.5 text-xs tabular-nums lg:h-[34px] lg:flex-nowrap lg:overflow-x-auto lg:py-0 lg:whitespace-nowrap no-scrollbar">
+      {/* All-A Real Market Breadth + Mini Sentiment Gauge + Limit-Up/Down Mood */}
+      <div className="nb-vault-panel flex min-h-[38px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl px-3 py-1.5 text-xs tabular-nums lg:h-[38px] lg:flex-nowrap lg:overflow-x-auto lg:py-0 lg:whitespace-nowrap no-scrollbar">
         {allTotal > 0 || breadth?.yesterdayTurnoverYi || sentiment ? (
           <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:shrink-0 lg:flex-nowrap lg:whitespace-nowrap">
             {allTotal > 0 && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:shrink-0 lg:flex-nowrap lg:whitespace-nowrap">
-                <span className="shrink-0 font-medium text-slate-300">
-                  全A涨跌 ({allTotal.toLocaleString('zh-CN')}只)
+                <span className="inline-flex shrink-0 items-center gap-2 font-semibold text-slate-200">
+                  <svg viewBox="0 0 36 22" className="h-4 w-7 shrink-0 overflow-visible" aria-hidden="true">
+                    <path
+                      d="M 4 19 A 14 14 0 0 1 32 19"
+                      fill="none"
+                      stroke="rgba(148,163,184,0.22)"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 4 19 A 14 14 0 0 1 32 19"
+                      fill="none"
+                      stroke={upPct >= 55 ? '#f87171' : upPct <= 40 ? '#34d399' : '#fbbf24'}
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray={43.98}
+                      strokeDashoffset={43.98 * (1 - Math.max(0, Math.min(100, upPct)) / 100)}
+                    />
+                  </svg>
+                  <span>
+                    情绪温度{' '}
+                    <strong
+                      className={`font-mono ${
+                        upPct >= 55 ? 'text-red-400' : upPct <= 40 ? 'text-emerald-400' : 'text-amber-300'
+                      }`}
+                    >
+                      {upPct.toFixed(0)}分
+                    </strong>
+                    <span className="ml-1 text-[11px] text-slate-400">
+                      ({upPct >= 62 ? '偏强' : upPct <= 38 ? '偏弱' : '平衡'} · {allTotal.toLocaleString('zh-CN')}只)
+                    </span>
+                  </span>
                 </span>
                 <span className="shrink-0 font-mono text-[13px] font-extrabold text-red-400">
                   涨 {allUp}
@@ -579,56 +583,6 @@ export function HeaderIndicesStrip({
           </>
         ) : (
           <span className="text-slate-400">正在同步两市涨跌宽度与成交额对比...</span>
-        )}
-      </div>
-
-      {/* Ultra-Slim Single-Line Global, FX & Commodities Ticker Bar (locked h-9 row) */}
-      <div className="bd-card flex h-9 flex-nowrap items-center justify-between gap-2 rounded-xl border px-3 text-xs tabular-nums whitespace-nowrap">
-        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-          <Globe className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
-          <span className="text-turbopack font-bold">全球外盘·外汇</span>
-        </div>
-
-        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
-          {tickerItems.length > 0 ? (
-            tickerItems.map((g) => {
-              const isPos = g.changePct > 0;
-              const isNeg = g.changePct < 0;
-              const toneCls = isPos
-                ? 'text-red-400'
-                : isNeg
-                  ? 'text-emerald-400'
-                  : 'text-slate-300';
-              return (
-                <span
-                  key={`tick-${g.symbol}`}
-                  title={`${g.name} 现价 ${g.price}`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.06] bg-[#101520] px-1.5 py-0.5 font-mono text-xs whitespace-nowrap"
-                >
-                  <span className="font-sans text-slate-300">{g.name}</span>
-                  <strong className={toneCls}>{formatArrowPct(g.changePct, 2)}</strong>
-                </span>
-              );
-            })
-          ) : (
-            <span className="text-slate-400">正在同步外盘股指、外汇与加密脉冲...</span>
-          )}
-        </div>
-
-        {crossMarket.ready && (
-          <span
-            className={`hidden shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 font-semibold sm:inline-flex ${
-              crossMarket.overallTone === 'rose'
-                ? 'border-red-500/45 bg-red-500/15 text-red-200'
-                : crossMarket.overallTone === 'emerald'
-                  ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-200'
-                  : crossMarket.overallTone === 'amber'
-                    ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                    : 'border-sky-500/45 bg-sky-500/15 text-sky-200'
-            }`}
-          >
-            {crossMarket.overallBadge}
-          </span>
         )}
       </div>
     </section>

@@ -225,6 +225,7 @@ export interface PreTradeGateInput {
   orderNotionalRmb: number;
   totalEquityRmb: number;
   todayRealizedPnlRmb: number;
+  todayUnrealizedPnlRmb?: number;
   stopLossPct?: number;
   stopLossPrice?: number;
   side?: 'LONG' | 'SHORT' | 'BUY' | 'SELL';
@@ -351,35 +352,56 @@ export function evaluatePreTradeGate(input: PreTradeGateInput): PreTradeGateResu
     });
   }
 
-  // 3. Daily Loss Limit
-  const dailyLossPct = Number(((input.todayRealizedPnlRmb / equity) * 100).toFixed(2));
-  if (dailyLossPct <= -dailyLossLimitPct) {
+  // 3. Daily Loss Limit (includes both realized PnL and intraday unrealized drawdown)
+  const dailyTotalPnlRmb =
+    input.todayRealizedPnlRmb +
+    (typeof input.todayUnrealizedPnlRmb === 'number' && Number.isFinite(input.todayUnrealizedPnlRmb)
+      ? input.todayUnrealizedPnlRmb
+      : 0);
+  const dailyLossPct = Number(((dailyTotalPnlRmb / equity) * 100).toFixed(2));
+  if (dailyLossLimitPct >= 100) {
+    checks.push({
+      id: 'daily_loss_limit',
+      label: '日内亏损熔断',
+      status: 'PASS',
+      detail: `已设为不限制（当日综合 ${dailyLossPct >= 0 ? '+' : ''}${dailyLossPct}%）`,
+    });
+  } else if (dailyLossPct <= -dailyLossLimitPct) {
     checks.push({
       id: 'daily_loss_limit',
       label: '日内亏损熔断',
       status: 'BLOCK',
-      detail: `当日已实现盈亏 ${dailyLossPct}% 已触及 -${dailyLossLimitPct}% 日内亏损上限，停止开新仓`,
+      detail: `当日综合盈亏(已实现+浮亏) ${dailyLossPct}% 已触及 -${dailyLossLimitPct}% 日内亏损上限，停止开新仓`,
     });
   } else if (dailyLossPct <= -dailyLossLimitPct * 0.7) {
     checks.push({
       id: 'daily_loss_limit',
       label: '日内亏损熔断',
       status: 'WARN',
-      detail: `当日已实现盈亏 ${dailyLossPct}%，接近 -${dailyLossLimitPct}% 日内上限`,
+      detail: `当日综合盈亏 ${dailyLossPct}%，接近 -${dailyLossLimitPct}% 日内上限`,
     });
   } else {
     checks.push({
       id: 'daily_loss_limit',
       label: '日内亏损熔断',
       status: 'PASS',
-      detail: `当日已实现 ${dailyLossPct >= 0 ? '+' : ''}${dailyLossPct}%（上限 -${dailyLossLimitPct}%）`,
+      detail: `当日综合 ${dailyLossPct >= 0 ? '+' : ''}${dailyLossPct}%（上限 -${dailyLossLimitPct}%）`,
     });
   }
 
   const isManual = input.actor === 'MANUAL';
+  const unrestrictedCaps =
+    dailyLossLimitPct >= 100 && maxSingleOrderNotionalRmb >= 100_000_000;
 
   // 4. Single Order Notional Cap (strict BLOCK for AI; advisory WARN for intentional MANUAL orders)
-  if (notional > maxSingleOrderNotionalRmb) {
+  if (maxSingleOrderNotionalRmb >= 100_000_000) {
+    checks.push({
+      id: 'order_notional_cap',
+      label: '单笔名义上限',
+      status: 'PASS',
+      detail: `名义 ¥${Math.round(notional).toLocaleString('zh-CN')} / 不限制`,
+    });
+  } else if (notional > maxSingleOrderNotionalRmb) {
     checks.push({
       id: 'order_notional_cap',
       label: '单笔名义上限',
@@ -397,15 +419,16 @@ export function evaluatePreTradeGate(input: PreTradeGateInput): PreTradeGateResu
     });
   }
 
-  // 5. Loss at Stop Check (strict BLOCK for AI; advisory WARN for intentional MANUAL orders)
+  // 5. Loss at Stop Check (strict BLOCK for AI; advisory WARN for intentional MANUAL orders or unrestricted mode)
   if (lossAtStopEquityPct > 12) {
     checks.push({
       id: 'loss_at_stop',
       label: '触止损最大亏损',
-      status: isManual ? 'WARN' : 'BLOCK',
-      detail: isManual
-        ? `人工重仓提示：按 ${effectiveStopPct}% 止损测算最大亏损 ¥${Math.round(lossAtStopRmb).toLocaleString('zh-CN')}（占权益 ${lossAtStopEquityPct}%，已放行人工下单）`
-        : `按 ${effectiveStopPct}% 止损测算最大亏损 ¥${Math.round(lossAtStopRmb).toLocaleString('zh-CN')}（占权益 ${lossAtStopEquityPct}% > 12% 单笔极限）`,
+      status: isManual || unrestrictedCaps ? 'WARN' : 'BLOCK',
+      detail:
+        isManual || unrestrictedCaps
+          ? `大额提示：按 ${effectiveStopPct}% 止损测算最大亏损 ¥${Math.round(lossAtStopRmb).toLocaleString('zh-CN')}（占权益 ${lossAtStopEquityPct}%）`
+          : `按 ${effectiveStopPct}% 止损测算最大亏损 ¥${Math.round(lossAtStopRmb).toLocaleString('zh-CN')}（占权益 ${lossAtStopEquityPct}% > 12% 单笔极限）`,
     });
   } else if (lossAtStopEquityPct > 4) {
     checks.push({
@@ -522,6 +545,23 @@ export interface RiskExposurePosition {
   notionalRmb: number;
   marginRmb: number;
   leverage: number;
+  currency?: string;
+  lastPrice?: number;
+  liquidationPrice?: number | null;
+  maintenanceMarginRate?: number;
+}
+
+export interface FxExposureBreakdown {
+  currency: string;
+  grossNotionalRmb: number;
+  netNotionalRmb: number;
+  weightPct: number;
+}
+
+export interface CrossMarketRiskSummary extends PortfolioRiskReport {
+  fxExposures: FxExposureBreakdown[];
+  combinedDrawdownPct: number;
+  calendarDatesAligned: number;
 }
 
 export interface StressScenario {
@@ -647,5 +687,280 @@ export function computePortfolioRiskReport(params: {
     cvar95Pct,
     cvar95Rmb,
     stressScenarios,
+  };
+}
+
+/**
+ * Forward-fills heterogeneous market equity calendars (e.g. 5-day equities + 7-day 24/7 crypto)
+ * onto a unified chronological series before computing VaR, CVaR, drawdown, and currency FX book.
+ */
+export function computeCrossMarketRiskSummary(params: {
+  curvesByMarket: {
+    market: string;
+    initialCapitalRmb: number;
+    points: { date: string; totalAssets: number }[];
+  }[];
+  positions: RiskExposurePosition[];
+  liveTotalEquityRmb?: number;
+}): CrossMarketRiskSummary {
+  const dateSet = new Set<string>();
+  const lookupList = params.curvesByMarket.map((c) => {
+    const map = new Map<string, number>();
+    for (const pt of c.points) {
+      if (pt.date && Number.isFinite(pt.totalAssets) && pt.totalAssets > 0) {
+        map.set(pt.date, pt.totalAssets);
+        dateSet.add(pt.date);
+      }
+    }
+    const sortedDates = Array.from(map.keys()).sort();
+    return { init: c.initialCapitalRmb || 1_000_000, map, sortedDates };
+  });
+
+  const allDates = Array.from(dateSet).sort();
+  const alignedSeries = allDates.map((d) => {
+    let sum = 0;
+    for (const c of lookupList) {
+      const exact = c.map.get(d);
+      if (exact !== undefined) {
+        sum += exact;
+        continue;
+      }
+      let prevVal: number | null = null;
+      for (let i = c.sortedDates.length - 1; i >= 0; i--) {
+        if (c.sortedDates[i] <= d) {
+          prevVal = c.map.get(c.sortedDates[i]) ?? null;
+          break;
+        }
+      }
+      const firstVal = c.sortedDates.length > 0 ? (c.map.get(c.sortedDates[0]) ?? c.init) : c.init;
+      sum += prevVal ?? firstVal;
+    }
+    return sum;
+  });
+
+  const liveTotal =
+    typeof params.liveTotalEquityRmb === 'number' && params.liveTotalEquityRmb > 0
+      ? params.liveTotalEquityRmb
+      : alignedSeries[alignedSeries.length - 1] ?? 1_000_000;
+
+  let peak = liveTotal;
+  for (const v of alignedSeries) {
+    if (v > peak) peak = v;
+  }
+  const combinedDrawdownPct = peak > 0 ? Number((((peak - liveTotal) / peak) * 100).toFixed(2)) : 0;
+
+  const baseReport = computePortfolioRiskReport({
+    totalEquityRmb: liveTotal,
+    dailyEquitySeries: alignedSeries,
+    positions: params.positions,
+  });
+
+  const fxMap = new Map<string, { gross: number; net: number }>();
+  for (const pos of params.positions) {
+    const cur = pos.currency || (pos.market === 'A' ? 'CNY' : 'USD');
+    const prev = fxMap.get(cur) ?? { gross: 0, net: 0 };
+    const absNotional = Math.abs(pos.notionalRmb);
+    prev.gross += absNotional;
+    prev.net += pos.side === 'SHORT' ? -absNotional : absNotional;
+    fxMap.set(cur, prev);
+  }
+  const fxExposures: FxExposureBreakdown[] = Array.from(fxMap.entries())
+    .map(([currency, v]) => ({
+      currency,
+      grossNotionalRmb: Math.round(v.gross),
+      netNotionalRmb: Math.round(v.net),
+      weightPct: Number(((v.gross / Math.max(1, liveTotal)) * 100).toFixed(1)),
+    }))
+    .sort((a, b) => b.grossNotionalRmb - a.grossNotionalRmb);
+
+  return {
+    ...baseReport,
+    fxExposures,
+    combinedDrawdownPct,
+    calendarDatesAligned: alignedSeries.length,
+  };
+}
+
+export interface BlackSwanShockConfig {
+  label: string;
+  equityShockPct: number; // A, US, HK, JP, KR, TW
+  cryptoShockPct: number; // CRYPTO
+  futShockPct: number; // FUT
+  fxForeignShockPct: number; // Non-CNY currency move vs CNY (e.g. +2.5 = USD strengthens +2.5%)
+}
+
+export interface BlackSwanPositionImpact {
+  market: string;
+  symbol: string;
+  name: string;
+  side: 'LONG' | 'SHORT';
+  leverage: number;
+  notionalRmb: number;
+  marginRmb: number;
+  assetShockPct: number;
+  shockedPrice: number | null;
+  liquidationPrice: number | null;
+  distanceToLiqPct: number | null;
+  status: 'LIQUIDATED' | 'MARGIN_CALL' | 'SAFE';
+  estimatedPnlRmb: number;
+  clawbackRiskRmb: number;
+}
+
+export interface BlackSwanMarketImpact {
+  market: string;
+  equityBeforeRmb: number;
+  estimatedPnlRmb: number;
+  equityAfterRmb: number;
+  drawdownPct: number;
+  liquidatedCount: number;
+  marginCallCount: number;
+}
+
+export interface BlackSwanStressResult {
+  config: BlackSwanShockConfig;
+  totalEquityBeforeRmb: number;
+  totalEstimatedPnlRmb: number;
+  totalEquityAfterRmb: number;
+  portfolioDrawdownPct: number;
+  liquidatedCount: number;
+  marginCallCount: number;
+  totalClawbackRiskRmb: number;
+  marketBreakdown: BlackSwanMarketImpact[];
+  atRiskPositions: BlackSwanPositionImpact[];
+}
+
+export function runBlackSwanStressTest(params: {
+  marketEquitiesRmb: { market: string; equityRmb: number }[];
+  positions: RiskExposurePosition[];
+  shock: BlackSwanShockConfig;
+}): BlackSwanStressResult {
+  const marketEqMap = new Map<string, number>();
+  let totalEquityBeforeRmb = 0;
+  for (const row of params.marketEquitiesRmb) {
+    const eq = Math.max(0, row.equityRmb);
+    marketEqMap.set(row.market, (marketEqMap.get(row.market) ?? 0) + eq);
+    totalEquityBeforeRmb += eq;
+  }
+
+  const pickAssetShockPct = (market: string): number => {
+    if (market === 'CRYPTO') return params.shock.cryptoShockPct;
+    if (market === 'FUT') return params.shock.futShockPct;
+    return params.shock.equityShockPct;
+  };
+
+  const marketPnlMap = new Map<string, number>();
+  const marketLiqCount = new Map<string, number>();
+  const marketWarnCount = new Map<string, number>();
+  const impacts: BlackSwanPositionImpact[] = [];
+  let totalEstimatedPnlRmb = 0;
+  let totalClawbackRiskRmb = 0;
+
+  for (const pos of params.positions) {
+    const absNotional = Math.max(0, Math.abs(pos.notionalRmb));
+    if (absNotional <= 0) continue;
+    const assetShockPct = pickAssetShockPct(pos.market);
+    const dir = pos.side === 'SHORT' ? -1 : 1;
+    const priceReturn = assetShockPct / 100;
+    const isForeign = (pos.currency || (pos.market === 'A' ? 'CNY' : 'USD')) !== 'CNY';
+    const fxMult = isForeign ? 1 + params.shock.fxForeignShockPct / 100 : 1;
+
+    // Direction-aware asset PnL plus currency translation shift on foreign margin/PnL
+    const rawAssetPnlRmb = absNotional * dir * priceReturn * fxMult;
+    const marginBase = Math.max(1, pos.marginRmb > 0 ? pos.marginRmb : absNotional / Math.max(1, pos.leverage || 1));
+    const fxTranslationOnMargin = isForeign ? marginBase * (params.shock.fxForeignShockPct / 100) : 0;
+    const uncappedPnlRmb = rawAssetPnlRmb + fxTranslationOnMargin;
+
+    const lastPx = typeof pos.lastPrice === 'number' && pos.lastPrice > 0 ? pos.lastPrice : null;
+    const liqPx =
+      typeof pos.liquidationPrice === 'number' && pos.liquidationPrice > 0 ? pos.liquidationPrice : null;
+    const shockedPrice = lastPx !== null ? Math.max(0, lastPx * (1 + priceReturn)) : null;
+
+    let status: 'LIQUIDATED' | 'MARGIN_CALL' | 'SAFE' = 'SAFE';
+    let distanceToLiqPct: number | null = null;
+    if (shockedPrice !== null && liqPx !== null) {
+      if (pos.side === 'LONG') {
+        distanceToLiqPct = Number((((shockedPrice - liqPx) / Math.max(1e-9, shockedPrice)) * 100).toFixed(2));
+        if (shockedPrice <= liqPx) status = 'LIQUIDATED';
+        else if (distanceToLiqPct <= 5) status = 'MARGIN_CALL';
+      } else {
+        distanceToLiqPct = Number((((liqPx - shockedPrice) / Math.max(1e-9, shockedPrice)) * 100).toFixed(2));
+        if (shockedPrice >= liqPx) status = 'LIQUIDATED';
+        else if (distanceToLiqPct <= 5) status = 'MARGIN_CALL';
+      }
+    } else if (pos.leverage > 1 && uncappedPnlRmb <= -marginBase * (1 - (pos.maintenanceMarginRate ?? 0.08))) {
+      status = 'LIQUIDATED';
+    } else if (pos.leverage > 1 && uncappedPnlRmb <= -marginBase * 0.72) {
+      status = 'MARGIN_CALL';
+    }
+
+    const effectivePnl =
+      pos.leverage > 1 && uncappedPnlRmb < -marginBase ? -marginBase : uncappedPnlRmb;
+    const clawback = pos.leverage > 1 && uncappedPnlRmb < -marginBase ? Math.abs(uncappedPnlRmb + marginBase) : 0;
+
+    totalEstimatedPnlRmb += effectivePnl;
+    totalClawbackRiskRmb += clawback;
+    marketPnlMap.set(pos.market, (marketPnlMap.get(pos.market) ?? 0) + effectivePnl);
+    if (status === 'LIQUIDATED') marketLiqCount.set(pos.market, (marketLiqCount.get(pos.market) ?? 0) + 1);
+    else if (status === 'MARGIN_CALL') marketWarnCount.set(pos.market, (marketWarnCount.get(pos.market) ?? 0) + 1);
+
+    impacts.push({
+      market: pos.market,
+      symbol: pos.symbol,
+      name: pos.name,
+      side: pos.side,
+      leverage: pos.leverage,
+      notionalRmb: Math.round(absNotional),
+      marginRmb: Math.round(marginBase),
+      assetShockPct,
+      shockedPrice: shockedPrice !== null ? Number(shockedPrice.toFixed(4)) : null,
+      liquidationPrice: liqPx,
+      distanceToLiqPct,
+      status,
+      estimatedPnlRmb: Math.round(effectivePnl),
+      clawbackRiskRmb: Math.round(clawback),
+    });
+  }
+
+  const allMarkets = Array.from(new Set([...marketEqMap.keys(), ...marketPnlMap.keys()]));
+  const marketBreakdown: BlackSwanMarketImpact[] = allMarkets
+    .map((m) => {
+      const before = marketEqMap.get(m) ?? 0;
+      const pnl = marketPnlMap.get(m) ?? 0;
+      const after = Math.max(0, before + pnl);
+      return {
+        market: m,
+        equityBeforeRmb: Math.round(before),
+        estimatedPnlRmb: Math.round(pnl),
+        equityAfterRmb: Math.round(after),
+        drawdownPct: before > 0 && pnl < 0 ? Number(((-pnl / before) * 100).toFixed(2)) : 0,
+        liquidatedCount: marketLiqCount.get(m) ?? 0,
+        marginCallCount: marketWarnCount.get(m) ?? 0,
+      };
+    })
+    .sort((a, b) => a.estimatedPnlRmb - b.estimatedPnlRmb);
+
+  const totalEquityAfterRmb = Math.max(0, Math.round(totalEquityBeforeRmb + totalEstimatedPnlRmb));
+  const portfolioDrawdownPct =
+    totalEquityBeforeRmb > 0 && totalEstimatedPnlRmb < 0
+      ? Number(((-totalEstimatedPnlRmb / totalEquityBeforeRmb) * 100).toFixed(2))
+      : 0;
+
+  const statusOrder = { LIQUIDATED: 0, MARGIN_CALL: 1, SAFE: 2 } as const;
+  impacts.sort((a, b) => {
+    if (statusOrder[a.status] !== statusOrder[b.status]) return statusOrder[a.status] - statusOrder[b.status];
+    return a.estimatedPnlRmb - b.estimatedPnlRmb;
+  });
+
+  return {
+    config: params.shock,
+    totalEquityBeforeRmb: Math.round(totalEquityBeforeRmb),
+    totalEstimatedPnlRmb: Math.round(totalEstimatedPnlRmb),
+    totalEquityAfterRmb,
+    portfolioDrawdownPct,
+    liquidatedCount: impacts.filter((x) => x.status === 'LIQUIDATED').length,
+    marginCallCount: impacts.filter((x) => x.status === 'MARGIN_CALL').length,
+    totalClawbackRiskRmb: Math.round(totalClawbackRiskRmb),
+    marketBreakdown,
+    atRiskPositions: impacts,
   };
 }

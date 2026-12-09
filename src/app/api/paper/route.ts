@@ -1,4 +1,4 @@
-import { connection, NextResponse } from 'next/server';
+import { connection, NextRequest, NextResponse } from 'next/server';
 import { isAShareTradingSession } from '@/lib/ashare-time';
 import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
 import {
@@ -9,9 +9,10 @@ import {
   writePaperAccount,
 } from '@/lib/paper-trading';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connection();
   try {
+    const allowTwap = req.nextUrl.searchParams.get('runTick') === '1';
     const initial = readPaperAccount();
     const heldCodes = Array.from(
       new Set([
@@ -35,7 +36,7 @@ export async function GET() {
         for (const [k, v] of extra.entries()) quotesMap.set(k, v);
       }
 
-      const matched = matchPendingPaperOrders(latest, quotesMap);
+      const matched = matchPendingPaperOrders(latest, quotesMap, { allowTwap });
       latest = matched.account;
       const repriced = repricePaperAccount(latest, quotesMap);
       writePaperAccount({
@@ -43,6 +44,7 @@ export async function GET() {
         peakAssets: repriced.peakAssets,
         positions: repriced.positions,
         equityCurve: repriced.equityCurve,
+        intradayEquityTrail: repriced.intradayEquityTrail,
       });
       return repriced;
     });

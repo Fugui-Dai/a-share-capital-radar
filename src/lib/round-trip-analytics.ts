@@ -483,3 +483,105 @@ export function summarizeRoundTrips(rounds: RoundTripTrade[]): RoundTripSummary 
     sleeveMatrix,
   };
 }
+
+export interface TcaOrderBreakdownInput {
+  side: 'BUY' | 'SELL' | 'LONG' | 'SHORT';
+  decisionPrice: number;
+  arrivalPrice: number;
+  fillPrice: number;
+  notionalRmb: number;
+  feeRmb: number;
+}
+
+export interface TcaOrderBreakdown {
+  /** Execution latency drag between signal generation and order arrival (bps) */
+  delayCostBps: number;
+  /** Market impact / slippage between order arrival and actual fill (bps) */
+  marketImpactBps: number;
+  /** Explicit commission + stamp duty + borrow/carry cost (bps) */
+  explicitFeeBps: number;
+  /** Exact sum: delayCostBps + marketImpactBps + explicitFeeBps */
+  totalCostBps: number;
+  implementationShortfallRmb: number;
+}
+
+/**
+ * Institutional 3-stage Transaction Cost Analysis (Implementation Shortfall decomposition).
+ * Positive bps represents cost drag against the trader; negative bps represents price improvement.
+ */
+export function computeTcaBreakdown(input: TcaOrderBreakdownInput): TcaOrderBreakdown {
+  const sideSign = input.side === 'BUY' || input.side === 'LONG' ? 1 : -1;
+  const dec = Math.max(1e-9, input.decisionPrice);
+  const arr = Math.max(1e-9, input.arrivalPrice);
+  const fill = Math.max(1e-9, input.fillPrice);
+  const notional = Math.max(1e-9, input.notionalRmb);
+
+  const delayCostBps = Number((((arr - dec) / dec) * 10_000 * sideSign).toFixed(2));
+  const marketImpactBps = Number((((fill - arr) / arr) * 10_000 * sideSign).toFixed(2));
+  const explicitFeeBps = Number(((Math.max(0, input.feeRmb) / notional) * 10_000).toFixed(2));
+  const totalCostBps = Number((delayCostBps + marketImpactBps + explicitFeeBps).toFixed(2));
+  const implementationShortfallRmb = Number(((totalCostBps / 10_000) * notional).toFixed(2));
+
+  return {
+    delayCostBps,
+    marketImpactBps,
+    explicitFeeBps,
+    totalCostBps,
+    implementationShortfallRmb,
+  };
+}
+
+export interface RoundTripTcaSummary {
+  totalNotionalRmb: number;
+  grossAlphaRmb: number;
+  totalFeeRmb: number;
+  totalSlippageRmb: number;
+  totalFrictionRmb: number;
+  avgExplicitFeeBps: number;
+  avgImpactSlippageBps: number;
+  avgTotalFrictionBps: number;
+  diagnosis: string;
+}
+
+export function summarizeRoundTripTca(rounds: RoundTripTrade[]): RoundTripTcaSummary {
+  let totalNotional = 0;
+  let totalFee = 0;
+  let totalSlip = 0;
+  let netPnl = 0;
+  for (const r of rounds) {
+    totalNotional += Math.max(0, r.notionalRmb);
+    totalFee += Math.max(0, r.feeRmb);
+    totalSlip += Math.max(0, r.slippageCostRmb);
+    netPnl += r.netPnlRmb;
+  }
+  const totalFriction = totalFee + totalSlip;
+  const grossAlpha = netPnl + totalFriction;
+  const denom = Math.max(1, totalNotional);
+  const avgExplicitFeeBps = Number(((totalFee / denom) * 10_000).toFixed(2));
+  const avgImpactSlippageBps = Number(((totalSlip / denom) * 10_000).toFixed(2));
+  const avgTotalFrictionBps = Number((avgExplicitFeeBps + avgImpactSlippageBps).toFixed(2));
+
+  let diagnosis = '样本不足，暂无 TCA 归因结论';
+  if (rounds.length > 0) {
+    if (grossAlpha > 0 && netPnl <= 0) {
+      diagnosis = `策略毛 Alpha 为正 (+¥${Math.round(grossAlpha).toLocaleString('zh-CN')})，但被 ¥${Math.round(totalFriction).toLocaleString('zh-CN')} 摩擦成本反噬，建议降频或改挂被动限价单`;
+    } else if (grossAlpha <= 0) {
+      diagnosis = `策略毛 Alpha 为负 (¥${Math.round(grossAlpha).toLocaleString('zh-CN')})，核心瓶颈在选股/择时信号而非滑点，建议收紧入场阈值`;
+    } else {
+      const frictionRatio = (totalFriction / Math.max(1, grossAlpha)) * 100;
+      diagnosis = `净收益跑赢全部摩擦成本（费税+滑点占毛利 ${frictionRatio.toFixed(1)}%，综合冲击 ${avgTotalFrictionBps} bps）`;
+    }
+  }
+
+  return {
+    totalNotionalRmb: Number(totalNotional.toFixed(2)),
+    grossAlphaRmb: Number(grossAlpha.toFixed(2)),
+    totalFeeRmb: Number(totalFee.toFixed(2)),
+    totalSlippageRmb: Number(totalSlip.toFixed(2)),
+    totalFrictionRmb: Number(totalFriction.toFixed(2)),
+    avgExplicitFeeBps,
+    avgImpactSlippageBps,
+    avgTotalFrictionBps,
+    diagnosis,
+  };
+}

@@ -1,6 +1,7 @@
 export interface NewsHeadlineInput {
   title: string;
   summary?: string;
+  publishedAt?: string;
 }
 
 export interface NewsScanResult {
@@ -9,6 +10,7 @@ export interface NewsScanResult {
   vetoKeywordsMatched: string[];
   macroRiskOff: boolean;
   macroRiskOn: boolean;
+  macroSentimentScore: number;
   macroNote: string;
 }
 
@@ -27,6 +29,16 @@ const TOXIC_KEYWORDS = [
   '黑客攻击',
   '被盗',
   'SEC起诉',
+  'sec charges',
+  'sec sues',
+  'bankruptcy',
+  'chapter 11',
+  'delisting',
+  'accounting fraud',
+  'hacked',
+  'exploit',
+  'insolvency',
+  'trading halt',
 ];
 
 const CATALYST_KEYWORDS = [
@@ -43,6 +55,15 @@ const CATALYST_KEYWORDS = [
   '降息',
   'ETF获批',
   '超预期',
+  'beats estimates',
+  'guidance raised',
+  'share buyback',
+  'repurchase',
+  'etf approved',
+  'rate cut',
+  'major contract',
+  'breakthrough',
+  'surge in demand',
 ];
 
 const GLOBAL_RISK_OFF_WORDS = [
@@ -52,9 +73,35 @@ const GLOBAL_RISK_OFF_WORDS = [
   '黑天鹅',
   '系统性风险',
   '停摆',
+  'rate hike',
+  'tariff shock',
+  'escalation',
+  'recession fears',
+  'credit crunch',
+  'shutdown',
 ];
 
-const GLOBAL_RISK_ON_WORDS = ['超预期降息', '央行放水', '降准', '互降关税', '重磅利好'];
+const GLOBAL_RISK_ON_WORDS = [
+  '超预期降息',
+  '央行放水',
+  '降准',
+  '互降关税',
+  '重磅利好',
+  'dovish pivot',
+  'stimulus',
+  'rate cut',
+  'tariff truce',
+  'soft landing',
+];
+
+function computeDecayWeight(publishedAt: string | undefined, halfLifeHours: number, nowMs: number): number {
+  if (!publishedAt) return 1;
+  const ts = new Date(publishedAt).getTime();
+  if (!Number.isFinite(ts) || ts <= 0) return 1;
+  const ageHrs = Math.max(0, (nowMs - ts) / 3_600_000);
+  if (ageHrs > halfLifeHours * 6) return 0.02;
+  return Math.exp((-Math.LN2 * ageHrs) / Math.max(0.5, halfLifeHours));
+}
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -72,18 +119,36 @@ function buildNameTokens(name: string): string[] {
   return Array.from(tokens);
 }
 
+const cachedHeadlinesKey = '__marketNewsCatalystHeadlines__' as const;
+
+export function setCachedNewsHeadlines(headlines: NewsHeadlineInput[]): void {
+  const g = globalThis as unknown as Record<string, NewsHeadlineInput[] | undefined>;
+  g[cachedHeadlinesKey] = headlines.slice(0, 80);
+}
+
+export function getCachedNewsHeadlines(): NewsHeadlineInput[] {
+  const g = globalThis as unknown as Record<string, NewsHeadlineInput[] | undefined>;
+  return g[cachedHeadlinesKey] ?? [];
+}
+
 /**
- * Evaluates live news headlines against any symbol/name/sector for toxic black-swan vetoes
- * or positive thematic catalysts. Never skips later black-swan headlines after a positive hit.
+ * Evaluates live news headlines against any symbol/name/sector for toxic black-swan vetoes,
+ * positive thematic catalysts, and a continuous bounded sentimentScore [-10, +10].
+ * Never skips later black-swan headlines after a positive hit.
  */
 export function evaluateStockNewsImpact(
   name: string,
   code: string,
   sector: string,
   headlines: NewsHeadlineInput[]
-): { vetoReason: string | null; catalystBonus: number; catalystNote: string | null } {
+): {
+  vetoReason: string | null;
+  catalystBonus: number;
+  catalystNote: string | null;
+  sentimentScore: number;
+} {
   if (!headlines || headlines.length === 0) {
-    return { vetoReason: null, catalystBonus: 0, catalystNote: null };
+    return { vetoReason: null, catalystBonus: 0, catalystNote: null, sentimentScore: 0 };
   }
 
   const cleanCode = code
@@ -101,6 +166,7 @@ export function evaluateStockNewsImpact(
   const cleanSector = sector.trim().toLowerCase();
 
   let bestCatalyst: { catalystBonus: number; catalystNote: string } | null = null;
+  const nowMs = Date.now();
 
   for (const h of headlines) {
     const text = `${h.title} ${h.summary ?? ''}`;
@@ -111,28 +177,34 @@ export function evaluateStockNewsImpact(
       (codeWordRe !== null && codeWordRe.test(low));
 
     if (mentionsStock) {
-      const hitToxic = TOXIC_KEYWORDS.find((kw) => text.includes(kw));
-      if (hitToxic) {
+      const hitToxic = TOXIC_KEYWORDS.find((kw) => low.includes(kw.toLowerCase()));
+      const decayToxic = computeDecayWeight(h.publishedAt, 6, nowMs);
+      if (hitToxic && decayToxic >= 0.2) {
         return {
           vetoReason: `快讯突发排雷（命中「${hitToxic}」）：${h.title.slice(0, 48)}`,
           catalystBonus: 0,
           catalystNote: null,
+          sentimentScore: Number((-9.5 * Math.max(0.4, decayToxic)).toFixed(2)),
         };
       }
-      const hitCatalyst = CATALYST_KEYWORDS.find((kw) => text.includes(kw));
-      if (hitCatalyst && (!bestCatalyst || bestCatalyst.catalystBonus < 10)) {
+      const hitCatalyst = CATALYST_KEYWORDS.find((kw) => low.includes(kw.toLowerCase()));
+      const decayCat = computeDecayWeight(h.publishedAt, 36, nowMs);
+      const bonus = Math.round(10 * Math.max(0.35, decayCat));
+      if (hitCatalyst && (!bestCatalyst || bestCatalyst.catalystBonus < bonus)) {
         bestCatalyst = {
-          catalystBonus: 10,
+          catalystBonus: bonus,
           catalystNote: `快讯个股强催化（${hitCatalyst}）`,
         };
       }
     }
 
     if (cleanSector.length >= 2 && low.includes(cleanSector)) {
-      const hitSectorCat = CATALYST_KEYWORDS.find((kw) => text.includes(kw));
+      const hitSectorCat = CATALYST_KEYWORDS.find((kw) => low.includes(kw.toLowerCase()));
+      const decaySec = computeDecayWeight(h.publishedAt, 48, nowMs);
+      const secBonus = Math.round(5 * Math.max(0.4, decaySec));
       if (hitSectorCat && !bestCatalyst) {
         bestCatalyst = {
-          catalystBonus: 5,
+          catalystBonus: secBonus,
           catalystNote: `板块快讯催化（${hitSectorCat}）`,
         };
       }
@@ -140,36 +212,49 @@ export function evaluateStockNewsImpact(
   }
 
   return bestCatalyst
-    ? { vetoReason: null, ...bestCatalyst }
-    : { vetoReason: null, catalystBonus: 0, catalystNote: null };
+    ? {
+        vetoReason: null,
+        ...bestCatalyst,
+        sentimentScore: Number(Math.min(10, Math.max(-10, bestCatalyst.catalystBonus * 0.9)).toFixed(2)),
+      }
+    : { vetoReason: null, catalystBonus: 0, catalystNote: null, sentimentScore: 0 };
 }
 
 /**
- * Summarizes global macro risk-off vs risk-on news pressure across live market news tape.
+ * Summarizes time-decayed global macro risk-off vs risk-on news pressure across bilingual tape.
  */
 export function scanMacroNewsTape(headlines: NewsHeadlineInput[]): NewsScanResult {
   const blackSwanHits: string[] = [];
   const catalystHits: string[] = [];
   const vetoKeywordsMatched: string[] = [];
-  let macroRiskOff = false;
-  let macroRiskOn = false;
+  let riskOffScore = 0;
+  let riskOnScore = 0;
+  const nowMs = Date.now();
 
-  for (const h of headlines.slice(0, 40)) {
+  for (const h of headlines.slice(0, 50)) {
     const text = `${h.title} ${h.summary ?? ''}`;
-    if (GLOBAL_RISK_OFF_WORDS.some((w) => text.includes(w))) {
-      macroRiskOff = true;
+    const low = text.toLowerCase();
+    const wDecay = computeDecayWeight(h.publishedAt, 12, nowMs);
+    if (GLOBAL_RISK_OFF_WORDS.some((w) => low.includes(w.toLowerCase()))) {
+      riskOffScore += 2.5 * wDecay;
       blackSwanHits.push(h.title.slice(0, 42));
     }
-    if (GLOBAL_RISK_ON_WORDS.some((w) => text.includes(w))) {
-      macroRiskOn = true;
+    if (GLOBAL_RISK_ON_WORDS.some((w) => low.includes(w.toLowerCase()))) {
+      riskOnScore += 2.5 * wDecay;
       catalystHits.push(h.title.slice(0, 42));
     }
     for (const tw of TOXIC_KEYWORDS) {
-      if (text.includes(tw) && !vetoKeywordsMatched.includes(tw)) {
+      if (low.includes(tw.toLowerCase()) && !vetoKeywordsMatched.includes(tw)) {
         vetoKeywordsMatched.push(tw);
       }
     }
   }
+
+  const macroSentimentScore = Number(
+    Math.max(-10, Math.min(10, riskOnScore - riskOffScore)).toFixed(2)
+  );
+  const macroRiskOff = riskOffScore >= 1.5 || blackSwanHits.length > 0;
+  const macroRiskOn = !macroRiskOff && (riskOnScore >= 1.5 || catalystHits.length > 0);
 
   const macroNote = macroRiskOff
     ? `快讯预警利空（${blackSwanHits[0] ?? '宏观承压'}）`
@@ -183,6 +268,7 @@ export function scanMacroNewsTape(headlines: NewsHeadlineInput[]): NewsScanResul
     vetoKeywordsMatched,
     macroRiskOff,
     macroRiskOn,
+    macroSentimentScore,
     macroNote,
   };
 }

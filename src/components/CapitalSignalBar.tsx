@@ -4,7 +4,6 @@ import React, { useMemo } from 'react';
 import {
   AlertTriangle,
   Compass,
-  Gem,
   Radar,
   ShieldAlert,
   ShieldCheck,
@@ -70,14 +69,17 @@ function BattleEnergyBar({
           {sellLabel} ↓{sellYi >= 100 ? sellYi.toFixed(0) : sellYi.toFixed(1)}亿
         </span>
       </div>
-      <div className="relative flex h-1.5 w-full gap-0.5 overflow-hidden rounded-[2px] bg-[#161c26]">
+      <div className="relative flex h-2 w-full items-center overflow-hidden rounded-full bg-[#111722] ring-1 ring-white/[0.06]">
         <div
-          className="h-full rounded-l-[2px] bg-red-500 transition-all duration-500"
+          className="h-full bg-gradient-to-r from-red-600/80 via-red-500 to-rose-300 transition-all duration-500"
           style={{ width: `${buyPct}%` }}
         />
         <div
-          className="h-full rounded-r-[2px] bg-emerald-500 transition-all duration-500"
-          style={{ width: `${100 - buyPct}%` }}
+          className="v6-collider-seam relative z-10 h-3 w-0.5 shrink-0 bg-white"
+          aria-hidden="true"
+        />
+        <div
+          className="h-full flex-1 bg-gradient-to-r from-emerald-300 via-emerald-500 to-teal-600/80 transition-all duration-500"
         />
       </div>
     </div>
@@ -300,108 +302,34 @@ export default function CapitalSignalBar({
         ? 'border-amber-500/35 bg-[#12110e]'
         : '';
 
-  const regimeColors: Record<string, { badge: string; bar: string; text: string }> = {
+  const regimeColors: Record<string, { badge: string; stroke: string; text: string }> = {
     积极做多: {
       badge: 'border-red-500/40 bg-red-500/15 text-red-200',
-      bar: 'bg-red-500',
+      stroke: '#ef4444',
       text: 'text-red-400',
     },
     结构轮动: {
       badge: 'border-sky-500/35 bg-sky-500/15 text-sky-200',
-      bar: 'bg-sky-400',
+      stroke: '#38bdf8',
       text: 'text-sky-300',
     },
     控仓防守: {
       badge: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
-      bar: 'bg-amber-400',
+      stroke: '#fbbf24',
       text: 'text-amber-300',
     },
     撤退避险: {
       badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
-      bar: 'bg-emerald-500',
+      stroke: '#10b981',
       text: 'text-emerald-400',
     },
   };
   const rStyle = regimeColors[advice.regime] ?? regimeColors['结构轮动'];
   const diag = advice.macroDiagnosis;
-
-  const cycleStyles: Record<
-    typeof diag.cyclePhase,
-    { border: string; badge: string; accent: string }
-  > = {
-    牛市多头: {
-      border: 'border-red-500/40 border-l-2 border-l-red-500 bg-[#0f131a]',
-      badge: 'border-red-500/45 bg-red-500/15 text-red-200',
-      accent: 'text-red-300',
-    },
-    结构震荡: {
-      border: 'border-slate-700/80 border-l-2 border-l-sky-400 bg-[#0f131a]',
-      badge: 'border-sky-500/40 bg-sky-500/15 text-sky-200',
-      accent: 'text-slate-200',
-    },
-    磨底筑底: {
-      border: 'border-sky-500/35 border-l-2 border-l-sky-400 bg-[#0f131a]',
-      badge: 'border-sky-500/45 bg-sky-500/15 text-sky-200',
-      accent: 'text-sky-200',
-    },
-    阴跌熊市: {
-      border: 'border-amber-500/40 border-l-2 border-l-amber-400 bg-[#0f131a]',
-      badge: 'border-amber-500/45 bg-amber-500/15 text-amber-200',
-      accent: 'text-amber-200',
-    },
-    股灾踩踏: {
-      border: 'border-rose-500/50 border-l-2 border-l-rose-500 bg-[#130e13]',
-      badge: 'border-rose-500/50 bg-rose-500/20 text-rose-100',
-      accent: 'text-rose-200',
-    },
-  };
-  const cStyle = cycleStyles[diag.cyclePhase];
-
-  const minCheng = Math.max(0, Math.round(advice.positionMin / 10));
-  const maxCheng = Math.max(minCheng, Math.round(advice.positionMax / 10));
-  const chengLabel =
-    minCheng === maxCheng ? `${minCheng}成仓` : `${minCheng}~${maxCheng}成`;
-  const activeSegments = Math.max(
-    0,
-    Math.min(10, Math.round(advice.positionMid / 10))
-  );
-
-  const shortActionLabel = useMemo(() => {
-    if (diag.isCrash || advice.regime === '撤退避险') return '空仓/轻仓避险';
-    if (diag.isBullTrap || advice.trapBottom.status === 'bull_trap')
-      return '冲高减仓·别追高';
-    if (advice.trapBottom.status === 'bottom_window')
-      return '冰点试错·买阴不追阳';
-    if (advice.trapBottom.status === 'bear_trap')
-      return '诱空洗盘·拿稳别割';
-    if (advice.quantAlgo.level === 'churn_alert')
-      return '电风扇行情·别追急拉';
-    if (advice.regime === '积极做多') return '顺势拿住主线';
-    if (advice.regime === '控仓防守') return '高抛低吸·勿满仓';
-    return '分批低吸·别追高';
-  }, [
-    diag.isCrash,
-    diag.isBullTrap,
-    advice.regime,
-    advice.trapBottom.status,
-    advice.quantAlgo.level,
-  ]);
-
-  const verdictTechTip = [
-    `诱多 ${advice.trapBottom.trapScore}/100`,
-    `诱空 ${advice.trapBottom.bearTrapScore}/100`,
-    `抄底 ${advice.trapBottom.bottomScore}/100`,
-    `量化高频 ${advice.quantAlgo.score}/100`,
-    advice.riskModel.trendZScore20d !== null
-      ? `20日趋势Z ${advice.riskModel.trendZScore20d >= 0 ? '+' : ''}${advice.riskModel.trendZScore20d}σ`
-      : null,
-    diag.vsMa20Pct !== null
-      ? `沪深300偏离20日线 ${diag.vsMa20Pct >= 0 ? '+' : ''}${diag.vsMa20Pct}%`
-      : null,
-    `二八差 ${diag.twoEightSpreadPct >= 0 ? '+' : ''}${diag.twoEightSpreadPct}%`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const semiR = 24;
+  const semiC = Math.PI * semiR;
+  const quantScore = Math.max(0, Math.min(100, Math.round(advice.score)));
+  const semiOffset = semiC * (1 - quantScore / 100);
 
   const marketTotalYi = marketFlow?.breadth?.totalTurnoverYi ?? 0;
   const etfSharePct =
@@ -414,7 +342,7 @@ export default function CapitalSignalBar({
       <div className="grid grid-cols-1 gap-2 lg:grid-cols-12">
         {/* Column 1: Today's Main Force Buy vs Sell Battle Card */}
         <div
-          className={`hud-frame relative flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums lg:col-span-4 ${
+          className={`hud-frame relative flex flex-col justify-between gap-2.5 overflow-hidden rounded-xl border px-3.5 py-2.5 text-xs tabular-nums lg:col-span-4 ${
             (mainNet ?? 0) >= 25
               ? 'border-red-500/35'
               : (mainNet ?? 0) <= -25
@@ -422,29 +350,29 @@ export default function CapitalSignalBar({
                 : 'border-slate-700/70'
           }`}
         >
-          <div className="flex flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
-            <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
                   (mainNet ?? 0) >= 0 ? 'bg-red-500' : 'bg-emerald-500'
                 }`}
               />
               <Radar className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden="true" />
-              <span className="text-turbopack shrink-0 font-bold">主力攻防</span>
+              <span className="text-turbopack font-bold">主力资金</span>
               <TermTip
                 term="主力资金"
                 desc="统计两市48个行业今日主动性大单的买入与卖出总额（净额 = 买 - 卖）。"
                 tip="红条占比越大说明大资金在主动抢筹；绿条占优说明机构逢高兑现。"
               />
               <span
-                className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-semibold ${mainVerdict.badgeCls}`}
+                className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${mainVerdict.badgeCls}`}
               >
                 {mainVerdict.label}
               </span>
             </div>
 
             <strong
-              className={`shrink-0 whitespace-nowrap font-mono text-2xl font-black tracking-tight ${
+              className={`shrink-0 font-mono text-2xl font-black tracking-tight ${
                 (mainNet ?? 0) >= 0 ? 'text-red-400' : 'text-emerald-400'
               }`}
             >
@@ -543,7 +471,7 @@ export default function CapitalSignalBar({
 
         {/* Column 2: National Team Buy (Sub) vs Sell (Redemp) Battle Card */}
         <div
-          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums lg:col-span-4 ${
+          className={`hud-frame flex flex-col justify-between gap-2.5 overflow-hidden rounded-xl border px-3.5 py-2.5 text-xs tabular-nums lg:col-span-4 ${
             caution.level === 'evacuate' || (net10d ?? 0) <= -15
               ? 'border-emerald-500/35'
               : (net10d ?? 0) >= 15 || alertCount >= 1
@@ -551,8 +479,8 @@ export default function CapitalSignalBar({
                 : 'border-slate-700/70'
           } ${teamFrameCls}`}
         >
-          <div className="flex flex-nowrap items-center justify-between gap-1.5 whitespace-nowrap">
-            <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {caution.level === 'evacuate' ? (
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
               ) : caution.level === 'caution' ? (
@@ -560,14 +488,14 @@ export default function CapitalSignalBar({
               ) : (
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
               )}
-              <span className="text-turbopack shrink-0 font-bold">国家队攻防</span>
+              <span className="text-turbopack font-bold">国家队动向</span>
               <TermTip
-                term="汪汪队 = 国家队"
-                desc="即汇金、证金等护盘资金，通常通过沪深300、上证50等宽基ETF大额申购来托底大盘。"
-                tip="左看10日真实净申购(买)/赎回(卖)，盘中看下方宽基「脉冲」感知动向。"
+                term="国家队宽基ETF"
+                desc="汇金、证金等护盘资金通常通过沪深300、上证50等宽基ETF大额申购来托底大盘。"
+                tip="看10日真实净申购(买)/赎回(卖)，盘中看宽基放量倍数感知动向。"
               />
               <span
-                className={`truncate whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-semibold ${
+                className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${
                   caution.level === 'evacuate'
                     ? 'border-rose-500/45 bg-rose-500/15 text-rose-200'
                     : caution.level === 'caution'
@@ -577,39 +505,41 @@ export default function CapitalSignalBar({
               >
                 {caution.level === 'safe' ? teamVerdict.label : caution.retreatHeadline}
               </span>
+            </div>
+
+            <div className="flex items-center gap-2">
               {onOpenArchive && (
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onOpenArchive('holdings')}
-                    title="直达国家队季报重仓底仓与行业增减持"
-                    className="cursor-pointer rounded border border-sky-400/35 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/20"
+                    title="直达国家队季报重仓底仓"
+                    className="h-6 cursor-pointer rounded border border-sky-400/35 bg-sky-500/12 px-2 font-mono text-[11px] font-semibold text-sky-200 transition hover:bg-sky-500/25"
                   >
-                    底仓{holdingsCount ? ` ${holdingsCount}只` : ''}
+                    底仓{holdingsCount ? ` ${holdingsCount}` : ''}
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenArchive('etf')}
                     title="直达12只宽基ETF实时监测"
-                    className="cursor-pointer rounded border border-white/[0.12] bg-[#101520] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-200 transition hover:border-sky-400/45 hover:text-white"
+                    className="h-6 cursor-pointer rounded border border-white/[0.14] bg-[#101520] px-2 font-mono text-[11px] font-semibold text-slate-200 transition hover:border-sky-400/45 hover:text-white"
                   >
                     12宽基{alertCount > 0 ? `·${alertCount}放量` : ''}
                   </button>
                 </div>
               )}
+              <strong
+                className={`shrink-0 font-mono text-2xl font-black tracking-tight ${
+                  (net10d ?? 0) >= 0 ? 'text-red-400' : 'text-emerald-400'
+                }`}
+              >
+                {net10d !== undefined ? (
+                  <LiveFlashNumber value={net10d} format={formatArrowYiSmart} />
+                ) : (
+                  '--'
+                )}
+              </strong>
             </div>
-
-            <strong
-              className={`shrink-0 whitespace-nowrap font-mono text-2xl font-black tracking-tight ${
-                (net10d ?? 0) >= 0 ? 'text-red-400' : 'text-emerald-400'
-              }`}
-            >
-              {net10d !== undefined ? (
-                <LiveFlashNumber value={net10d} format={formatArrowYiSmart} />
-              ) : (
-                '--'
-              )}
-            </strong>
           </div>
 
           {nationalBuySell.has10d ? (
@@ -669,9 +599,9 @@ export default function CapitalSignalBar({
           </div>
         </div>
 
-        {/* Column 3: Position Sizing (Cheng + 10-Segment Meter + Short Action) */}
+        {/* Column 3: Semicircle Sentiment Thermometer + Quant Micro-Structure (Zero Duplication with MarketDiagnosisCard) */}
         <div
-          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-2 text-xs tabular-nums lg:col-span-4 ${
+          className={`hud-frame flex flex-col justify-between gap-2 overflow-hidden rounded-xl border px-3.5 py-2.5 text-xs tabular-nums lg:col-span-4 ${
             advice.regime === '积极做多'
               ? 'border-red-500/35'
               : advice.regime === '撤退避险'
@@ -682,78 +612,86 @@ export default function CapitalSignalBar({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex min-w-0 items-center gap-1.5">
               <Compass className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
-              <span className="text-turbopack font-bold">建议仓位</span>
+              <span className="text-turbopack font-bold">市场情绪温度计</span>
               <TermTip
-                term="双层风控仓位模型"
-                desc="底层用20日年化波动率锚定波控上限（11%目标波动率），再结合主力净流向、国家队托底与全球18核心/24风向标四象限得出建议总仓位（10成=满仓）。"
-                tip={`综合打分 ${advice.score}/100 · ${advice.riskModel.guardrailSummary}`}
+                term="市场情绪与量化动能"
+                desc="实时融合两市涨跌广度、主力资金净流、量化高频分与外盘四象限温度（完整仓位拆解与5盏风控警报灯请看下方「大盘体检」）。"
+                tip={advice.riskModel.guardrailSummary}
               />
-              <span
-                className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${rStyle.badge}`}
-              >
+              <span className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${rStyle.badge}`}>
                 {advice.regime}
               </span>
-              {advice.trapBottom.status !== 'normal' && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-semibold ${
-                    advice.trapBottom.status === 'bull_trap'
-                      ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                      : advice.trapBottom.status === 'bear_trap'
-                        ? 'border-sky-500/45 bg-sky-500/15 text-sky-200'
-                        : 'border-sky-500/45 bg-sky-500/15 text-sky-200'
-                  }`}
-                >
-                  {advice.trapBottom.status === 'bottom_window' ? (
-                    <Gem className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{advice.trapBottom.badge}</span>
-                </span>
-              )}
             </div>
 
-            <div className="flex shrink-0 items-baseline gap-1.5 font-mono">
-              <strong className={`text-2xl font-black tracking-tight ${rStyle.text}`}>
-                {chengLabel}
-              </strong>
-              <span className="text-[13px] font-semibold text-slate-300">
-                ({advice.positionMin}–{advice.positionMax}%)
-              </span>
-            </div>
-          </div>
-
-          <div className="w-full space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-100">
-                {shortActionLabel}
-              </span>
-              <span className="font-mono text-slate-400">
-                {activeSegments}/10 格
-              </span>
-            </div>
-            {/* 10-Segment Institutional Position Gauge */}
-            <div
-              className="grid grid-cols-10 gap-1"
-              aria-label={`建议仓位 ${activeSegments} 成`}
-            >
-              {Array.from({ length: 10 }, (_, idx) => {
-                const lit = idx < activeSegments;
-                return (
-                  <span
-                    key={idx}
-                    className={`h-1.5 rounded-[2px] transition-all duration-300 ${
-                      lit ? rStyle.bar : 'bg-[#1c2330]'
-                    }`}
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="relative h-[34px] w-[62px]">
+                <svg viewBox="0 0 62 36" className="h-full w-full overflow-visible">
+                  <path
+                    d="M 7 31 A 24 24 0 0 1 55 31"
+                    fill="none"
+                    stroke="rgba(148,163,184,0.18)"
+                    strokeWidth="5"
+                    strokeLinecap="round"
                   />
-                );
-              })}
+                  <path
+                    d="M 7 31 A 24 24 0 0 1 55 31"
+                    fill="none"
+                    stroke={rStyle.stroke}
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeDasharray={semiC}
+                    strokeDashoffset={semiOffset}
+                    className="holo-gauge-arc"
+                  />
+                </svg>
+                <div className="absolute inset-x-0 bottom-0 text-center font-mono text-xs font-black text-white">
+                  {quantScore}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-1 text-xs text-slate-300">
+          <div className="grid grid-cols-3 gap-1.5 text-xs tabular-nums">
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="text-[11px] text-slate-400">20日趋势Z</span>
+              <strong
+                className={`mt-0.5 font-mono text-[13px] font-black ${
+                  (advice.riskModel.trendZScore20d ?? 0) >= 0 ? 'text-red-300' : 'text-emerald-300'
+                }`}
+              >
+                {advice.riskModel.trendZScore20d !== null
+                  ? `${advice.riskModel.trendZScore20d >= 0 ? '+' : ''}${advice.riskModel.trendZScore20d}σ`
+                  : '--'}
+              </strong>
+            </div>
+
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="text-[11px] text-slate-400">二八分化差</span>
+              <strong
+                className={`mt-0.5 font-mono text-[13px] font-black ${
+                  diag.twoEightSpreadPct >= 0 ? 'text-red-300' : 'text-emerald-300'
+                }`}
+              >
+                {diag.twoEightSpreadPct >= 0 ? '+' : ''}
+                {diag.twoEightSpreadPct}%
+              </strong>
+            </div>
+
+            <div className="flex flex-col justify-center rounded-md border border-white/[0.07] bg-[#101520] px-2 py-1">
+              <span className="text-[11px] text-slate-400">短线高频</span>
+              <strong
+                className={`mt-0.5 font-mono text-[13px] font-black ${
+                  advice.quantAlgo.level === 'churn_alert' ? 'text-amber-300' : 'text-sky-300'
+                }`}
+              >
+                {advice.quantAlgo.score}/100
+              </strong>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-1.5 text-xs text-slate-300">
             <span className="truncate font-medium text-slate-200">
-              偏好：{advice.styleBias}
+              高频脉搏：{advice.quantAlgo.badge}
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 font-mono text-slate-200">
               <span
@@ -782,69 +720,6 @@ export default function CapitalSignalBar({
           </div>
         </div>
       </div>
-
-      {/* Streamlined Single-Line Plain-Language Verdict Bar */}
-      {advice.ready && (
-        <div
-          className={`hud-frame relative flex flex-wrap items-center justify-between gap-2 overflow-hidden rounded-lg border px-3.5 py-1.5 text-xs tabular-nums ${cStyle.border}`}
-        >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <span
-              className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-bold ${cStyle.badge}`}
-            >
-              {diag.cyclePhase}
-            </span>
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-semibold ${
-                diag.isBullTrap
-                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                  : diag.isBearTrap
-                    ? 'border-sky-500/45 bg-sky-500/15 text-sky-200'
-                    : diag.isCrash
-                      ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
-                      : diag.isBottomWindow
-                        ? 'border-sky-500/45 bg-sky-500/15 text-sky-200'
-                        : 'border-slate-600/70 bg-slate-800/80 text-slate-200'
-              }`}
-            >
-              {diag.isBullTrap ? (
-                <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-              ) : diag.isBottomWindow || diag.isBearTrap ? (
-                <Gem className="h-3 w-3 shrink-0" aria-hidden="true" />
-              ) : diag.isCrash ? (
-                <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
-              ) : (
-                <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-              )}
-              <span>{diag.tacticalBadge}</span>
-            </span>
-            {advice.quantAlgo.level !== 'calm' && (
-              <span
-                className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-semibold ${
-                  advice.quantAlgo.level === 'churn_alert'
-                    ? 'border-amber-500/45 bg-amber-500/15 text-amber-200'
-                    : 'border-slate-600/70 bg-slate-800/80 text-slate-200'
-                }`}
-              >
-                <span>{advice.quantAlgo.badge}</span>
-                <TermTip
-                  term={`量化高频信号 (${advice.quantAlgo.score}/100)`}
-                  desc={advice.quantAlgo.headline}
-                  tip={advice.quantAlgo.signals.slice(0, 2).join('；') || undefined}
-                />
-              </span>
-            )}
-            <span className={`min-w-0 truncate font-medium ${cStyle.accent}`}>
-              {diag.actionInstruction}
-            </span>
-            <TermTip
-              term="盘面量化体检数据"
-              desc={verdictTechTip}
-              tip="下方「板块资金雷达」右侧同步常驻展示大盘体检与五大风险警报灯（含外盘与大宗）。"
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -4,15 +4,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowUp,
+  Bell,
   BookOpen,
   Bot,
+  Command,
   FileSpreadsheet,
+  Landmark,
   Layers,
+  LayoutGrid,
+  Palette,
   Pause,
   Play,
+  Radar,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -27,6 +32,7 @@ import { isAShareTradingSession } from '@/lib/ashare-time';
 import { evaluateNationalTeamCaution } from '@/lib/caution-signal';
 import { classifyLhbSignal, type LhbArchetype } from '@/lib/capital-intelligence';
 import { evaluateMarketQuantAdvice } from '@/lib/quant-advisor';
+import { diagnoseDailyMarketScript } from '@/lib/market-tactics-detector';
 import { matchHoldingsIndustry } from '@/lib/sector-map';
 import {
   AggregateDailyBar,
@@ -41,6 +47,7 @@ import {
 import CapitalSignalBar from './CapitalSignalBar';
 import CapitalTraceCenter from './CapitalTraceCenter';
 import CapitalTrajectoryCard from './CapitalTrajectoryCard';
+import CommandPaletteModal, { type PaletteCommandAction } from './CommandPaletteModal';
 import EtfDetailDrawer, { clearEtfDetailCache } from './EtfDetailDrawer';
 import GlobalStockSearch from './GlobalStockSearch';
 import IndustryDivergingHistogram from './IndustryDivergingHistogram';
@@ -49,12 +56,19 @@ import LadderTraceCard from './LadderTraceCard';
 import LhbBoardCard from './LhbBoardCard';
 import MainForceBoardCard from './MainForceBoardCard';
 import MarketDiagnosisCard from './MarketDiagnosisCard';
+import TacticsGuideModal from './TacticsGuideModal';
 import {
   GlobalCrossMarketPanel,
   HeaderIndicesStrip,
 } from './MarketIndicesOverlayCard';
 import OmsBlotterWorkspace from './OmsBlotterWorkspace';
+import LiveTickerTape from './LiveTickerTape';
+import PriceAlertDrawer from './PriceAlertDrawer';
 import QuantTradingWorkspace from './QuantTradingWorkspace';
+import {
+  evaluatePriceAlerts,
+  type PriceAlertRule,
+} from '@/lib/portfolio-telemetry';
 import SectorParticleFlowCard from './SectorParticleFlowCard';
 import {
   GLOBAL_MARKET_IDS,
@@ -68,21 +82,20 @@ import type {
 import type { PaperAccountSummary } from '@/lib/paper-types';
 import SectorRotation5dCard from './SectorRotation5dCard';
 import CapitalResonancePanel from './CapitalResonancePanel';
-import MarketHeatmapCard from './MarketHeatmapCard';
 import StockDeepModal, { clearStockDeepCaches } from './StockDeepModal';
 import StealthSleeperBoardCard from './StealthSleeperBoardCard';
 import StrategyLabWorkspace from './StrategyLabWorkspace';
 import StructureDonutCard from './StructureDonutCard';
 import TermTip from './TermTip';
+import TerminalStatusFooter from './TerminalStatusFooter';
 import WallStreetBriefModal from './WallStreetBriefModal';
-import WallStreetOutlookCard from './WallStreetOutlookCard';
 import WatchlistBar from './WatchlistBar';
 import EtfDetailTable from './terminal/EtfDetailTable';
 import HoldingsDetailTable from './terminal/HoldingsDetailTable';
 
 type BoardDeckTab = 'main' | 'lhb' | 'stealth';
 type WorkspacePageTab = 'radar' | 'trade' | 'strategy' | 'blotter';
-type RadarSubTab = 'flow' | 'heatmap' | 'rotation' | 'archive';
+type RadarSubTab = 'flow' | 'rotation' | 'archive';
 
 interface EtfApiResponse {
   updatedAt: string;
@@ -179,6 +192,38 @@ export default function MonitorTerminal() {
   const [thresholdSaving, setThresholdSaving] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const [initConfirmOpen, setInitConfirmOpen] = useState(false);
+  const [opsModalOpen, setOpsModalOpen] = useState(false);
+  const [tacticsGuideOpen, setTacticsGuideOpen] = useState(false);
+  const [serverDaemon, setServerDaemon] = useState<{
+    running: boolean;
+    intervalSec: number;
+    lastTickAt: string | null;
+    tickCount: number;
+    lastError: string | null;
+  }>({
+    running: false,
+    intervalSec: 45,
+    lastTickAt: null,
+    tickCount: 0,
+    lastError: null,
+  });
+  const [daemonBusy, setDaemonBusy] = useState(false);
+  const [feedFailCount, setFeedFailCount] = useState(0);
+  const [syncLatencyMs, setSyncLatencyMs] = useState<number | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteSeed, setPaletteSeed] = useState('');
+  const [theme, setTheme] = useState<'obsidian' | 'bloomberg'>('obsidian');
+  const [density, setDensity] = useState<'normal' | 'compact'>('normal');
+  const [alertsDrawerOpen, setAlertsDrawerOpen] = useState(false);
+  const [alertDraftSeed, setAlertDraftSeed] = useState<{
+    market: string;
+    symbol: string;
+    name: string;
+    currentPrice: number;
+  } | null>(null);
+  const [alertRules, setAlertRules] = useState<PriceAlertRule[]>([]);
+  const [alertSoundEnabled, setAlertSoundEnabled] = useState(true);
+  const alertRulesRef = useRef<PriceAlertRule[]>([]);
   const [initAck, setInitAck] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheResetSeq, setCacheResetSeq] = useState(0);
@@ -272,6 +317,7 @@ export default function MonitorTerminal() {
   const fetchFastRealtime = useCallback(async () => {
     if (fastInFlightRef.current) return;
     fastInFlightRef.current = true;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     try {
       const [rtRes, mktRes, newsRes] = await Promise.all([
         fetch('/api/etf/realtime', { cache: 'no-store' }),
@@ -281,6 +327,9 @@ export default function MonitorTerminal() {
       const rtJson = await rtRes.json();
       if (!rtRes.ok) throw new Error(rtJson.error || '获取实时行情失败');
       applyEtfPayload(rtJson);
+      if (t0 > 0) {
+        setSyncLatencyMs(Math.round(performance.now() - t0));
+      }
       if (mktRes.ok) {
         const mktJson: MarketFlowPayload = await mktRes.json();
         setMarketFlow(mktJson);
@@ -320,11 +369,83 @@ export default function MonitorTerminal() {
     }
   }, []);
 
-  const switchWorkspaceTab = useCallback((next: WorkspacePageTab) => {
-    setWorkspaceTab(next);
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+  const syncUrlParams = useCallback(
+    (tab: WorkspacePageTab, mkt: AllMarketTabId) => {
+      if (typeof window === 'undefined') return;
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tab);
+        url.searchParams.set('market', mkt);
+        window.history.replaceState({}, '', url.toString());
+      } catch {
+        // ignore URL sync errors
+      }
+    },
+    []
+  );
+
+  const switchWorkspaceTab = useCallback(
+    (next: WorkspacePageTab) => {
+      setWorkspaceTab(next);
+      syncUrlParams(next, paperMarketTab);
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+    },
+    [paperMarketTab, syncUrlParams]
+  );
+
+  const handleMarketTabChange = useCallback(
+    (nextMarket: AllMarketTabId) => {
+      setPaperMarketTab(nextMarket);
+      syncUrlParams(workspaceTab, nextMarket);
+    },
+    [workspaceTab, syncUrlParams]
+  );
+
+  const jumpToAShareTrade = useCallback(
+    (tsCode: string) => {
+      setPaperMarketTab('A');
+      setPendingTradeSymbol(tsCode);
+      setWorkspaceTab('trade');
+      syncUrlParams('trade', 'A');
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+    },
+    [syncUrlParams]
+  );
+
+  // Restore workspace & market deep-link from URL params on client hydration
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const tabRaw = sp.get('tab');
+        if (tabRaw === 'command') {
+          setWorkspaceTab('trade');
+        } else if (
+          tabRaw === 'trade' ||
+          tabRaw === 'radar' ||
+          tabRaw === 'strategy' ||
+          tabRaw === 'blotter'
+        ) {
+          setWorkspaceTab(tabRaw);
+        }
+        const mktRaw = sp.get('market')?.toUpperCase();
+        if (
+          mktRaw &&
+          (['A', ...GLOBAL_MARKET_IDS] as string[]).includes(mktRaw)
+        ) {
+          setPaperMarketTab(mktRaw as AllMarketTabId);
+        }
+        const symRaw = sp.get('symbol');
+        if (symRaw) setPendingTradeSymbol(symRaw);
+      } catch {
+        // ignore invalid query params
+      }
     });
+    return () => cancelAnimationFrame(raf);
   }, []);
 
   const jumpToDetailTable = useCallback(
@@ -383,23 +504,16 @@ export default function MonitorTerminal() {
         const json = await res.json();
         if (json?.feeds && seq === globalSeqRef.current) setGlobalFeeds(json.feeds);
         if (json?.summaries && seq === globalSeqRef.current) setGlobalSummaries(json.summaries);
+        setFeedFailCount(0);
         return true;
       }
+      setFeedFailCount((c) => c + 1);
       return false;
     } catch {
+      setFeedFailCount((c) => c + 1);
       return false;
     }
   }, []);
-
-  const handleManualRefresh = useCallback(async () => {
-    setEtfLoading(true);
-    await Promise.all([
-      fetchFastRealtime(),
-      fetchSlowAnalytics(),
-      fetchPaperSummary(),
-      fetchGlobalPaper(true),
-    ]);
-  }, [fetchFastRealtime, fetchSlowAnalytics, fetchPaperSummary, fetchGlobalPaper]);
 
   useEffect(() => {
     return () => {
@@ -419,6 +533,295 @@ export default function MonitorTerminal() {
       setCacheNotice(null);
     }, 3600);
   }, []);
+
+  const refreshServerDaemonStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/paper/server-daemon', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.status) setServerDaemon(json.status);
+      }
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  const toggleServerDaemon = useCallback(async () => {
+    if (daemonBusy) return;
+    setDaemonBusy(true);
+    try {
+      const nextAction = serverDaemon.running ? 'STOP' : 'START';
+      const res = await fetch('/api/paper/server-daemon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: nextAction,
+          intervalSec: autoIntervalSec,
+          runNow: nextAction === 'START',
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.status) {
+        setServerDaemon(json.status);
+        showCacheNotice(
+          'ok',
+          json.status.running
+            ? `服务端独立守护已启动（${json.status.intervalSec}s 心跳，关闭浏览器亦保持风控巡检）`
+            : '服务端独立守护已停止'
+        );
+      }
+    } catch {
+      showCacheNotice('err', '切换服务端守护失败');
+    } finally {
+      setDaemonBusy(false);
+    }
+  }, [daemonBusy, serverDaemon.running, autoIntervalSec, showCacheNotice]);
+
+  const handleManualRefresh = useCallback(async () => {
+    setEtfLoading(true);
+    await Promise.all([
+      fetchFastRealtime(),
+      fetchSlowAnalytics(),
+      fetchPaperSummary(),
+      fetchGlobalPaper(true),
+    ]);
+  }, [fetchFastRealtime, fetchSlowAnalytics, fetchPaperSummary, fetchGlobalPaper]);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      try {
+        const savedTheme = window.localStorage.getItem('quant-terminal-theme-v1');
+        if (savedTheme === 'bloomberg' || savedTheme === 'obsidian') {
+          setTheme(savedTheme);
+          document.documentElement.dataset.theme = savedTheme;
+        }
+        const savedDensity = window.localStorage.getItem('quant-terminal-density-v1');
+        if (savedDensity === 'compact' || savedDensity === 'normal') {
+          setDensity(savedDensity);
+          document.documentElement.dataset.density = savedDensity;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'obsidian' ? 'bloomberg' : 'obsidian';
+      document.documentElement.dataset.theme = next;
+      try {
+        window.localStorage.setItem('quant-terminal-theme-v1', next);
+      } catch {
+        // ignore
+      }
+      showCacheNotice(
+        'ok',
+        next === 'bloomberg' ? '已切换至 Bloomberg Amber 高对比主题' : '已切换至 Obsidian Pro 默认主题'
+      );
+      return next;
+    });
+  }, [showCacheNotice]);
+
+  const toggleDensity = useCallback(() => {
+    setDensity((prev) => {
+      const next = prev === 'normal' ? 'compact' : 'normal';
+      document.documentElement.dataset.density = next;
+      try {
+        window.localStorage.setItem('quant-terminal-density-v1', next);
+      } catch {
+        // ignore
+      }
+      showCacheNotice(
+        'ok',
+        next === 'compact' ? '已启用紧凑专业看盘密度' : '已恢复标准分析视图密度'
+      );
+      return next;
+    });
+  }, [showCacheNotice]);
+
+  useEffect(() => {
+    alertRulesRef.current = alertRules;
+  }, [alertRules]);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      try {
+        const raw = window.localStorage.getItem('quant-price-alerts-v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setAlertRules(parsed as PriceAlertRule[]);
+        }
+        const snd = window.localStorage.getItem('quant-alert-sound-v1');
+        if (snd === '0') setAlertSoundEnabled(false);
+      } catch {
+        // ignore storage read error
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const persistAlertRules = useCallback((next: PriceAlertRule[]) => {
+    setAlertRules(next);
+    try {
+      window.localStorage.setItem('quant-price-alerts-v1', JSON.stringify(next));
+    } catch {
+      // ignore storage write error
+    }
+  }, []);
+
+  const playAlertChime = useCallback(() => {
+    if (!alertSoundEnabled || typeof window === 'undefined') return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.26);
+    } catch {
+      // ignore WebAudio restrictions
+    }
+  }, [alertSoundEnabled]);
+
+  useEffect(() => {
+    const activeCount = alertRulesRef.current.filter((r) => r.enabled && !r.triggeredAt).length;
+    if (activeCount === 0) return;
+
+    const quoteMap = new Map<string, { price: number; changePct: number }>();
+    for (const p of paperSummary?.positions ?? []) {
+      quoteMap.set(`A:${p.tsCode.toUpperCase()}`, { price: p.lastPrice, changePct: p.changePct });
+    }
+    for (const m of GLOBAL_MARKET_IDS) {
+      for (const a of globalFeeds?.assets[m] ?? []) {
+        quoteMap.set(`${m}:${a.symbol.toUpperCase()}`, { price: a.price, changePct: a.changePct });
+      }
+    }
+    for (const u of marketNews?.mainBuyList ?? []) {
+      if (!quoteMap.has(`A:${u.tsCode.toUpperCase()}`)) {
+        quoteMap.set(`A:${u.tsCode.toUpperCase()}`, { price: u.price, changePct: u.changePct });
+      }
+    }
+    if (quoteMap.size === 0) return;
+
+    const { nextRules, firedAlerts } = evaluatePriceAlerts(
+      alertRulesRef.current,
+      quoteMap,
+      new Date().toISOString()
+    );
+    if (firedAlerts.length === 0) return;
+
+    const raf = requestAnimationFrame(() => {
+      persistAlertRules(nextRules);
+      playAlertChime();
+      const first = firedAlerts[0];
+      showCacheNotice(
+        'ok',
+        `预警触发：${first.name} (${first.symbol}) 现价 ${first.lastTriggeredPrice ?? '--'}`
+      );
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [paperSummary, globalFeeds, marketNews, persistAlertRules, playAlertChime, showCacheNotice]);
+
+  const handlePaletteExecute = useCallback(
+    (action: PaletteCommandAction) => {
+      if (action.type === 'WORKSPACE') {
+        switchWorkspaceTab(action.tab);
+      } else if (action.type === 'TRADE_SYMBOL') {
+        setPaperMarketTab(action.market);
+        setPendingTradeSymbol(action.symbol);
+        setWorkspaceTab('trade');
+        syncUrlParams('trade', action.market);
+        requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+      } else if (action.type === 'DEEP_STOCK') {
+        openDeepStock(action.tsCode);
+      } else if (action.type === 'TOGGLE_THEME') {
+        toggleTheme();
+      } else if (action.type === 'TOGGLE_DENSITY') {
+        toggleDensity();
+      } else if (action.type === 'OPEN_BRIEF') {
+        setBriefOpen(true);
+      } else if (action.type === 'REFRESH_ALL') {
+        void handleManualRefresh();
+      }
+    },
+    [switchWorkspaceTab, syncUrlParams, openDeepStock, toggleTheme, toggleDensity, handleManualRefresh]
+  );
+
+  // Global Ctrl+K Command Palette & Tonghuashun Type-Anywhere Keyboard Sprite
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteSeed('');
+        setPaletteOpen((v) => !v);
+        return;
+      }
+
+      if (
+        paletteOpen ||
+        briefOpen ||
+        opsModalOpen ||
+        initConfirmOpen ||
+        deepStockCode ||
+        selectedEtfCode ||
+        (typeof document !== 'undefined' && document.querySelector('[role="dialog"]'))
+      ) {
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        setPaletteSeed('');
+        setPaletteOpen(true);
+        return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setPaletteSeed(e.key);
+        setPaletteOpen(true);
+        return;
+      }
+
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        const lower = e.key.toLowerCase();
+        // Preserve B/S/F execution hotkeys when on trade desk
+        if (workspaceTab === 'trade' && (lower === 'b' || lower === 's' || lower === 'f')) {
+          return;
+        }
+        e.preventDefault();
+        setPaletteSeed(e.key);
+        setPaletteOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [paletteOpen, briefOpen, opsModalOpen, initConfirmOpen, deepStockCode, selectedEtfCode, workspaceTab]);
 
   const watchedCodesRef = useRef<string[]>([]);
   const syncHoldingsPeriodRef = useRef<string>('20260930');
@@ -529,7 +932,7 @@ export default function MonitorTerminal() {
         : 0;
       showCacheNotice(
         'ok',
-        `全盘初始化完成：7大市场已恢复 ¥100万 底仓（0持仓），并清零服务端 ${memCount} 个内存池 · ${diskCount} 个磁盘文件 · 浏览器 ${browserCacheCleared} 项缓存`
+        `全盘初始化完成：8大市场已恢复 ¥100万 底仓（0持仓），并清零服务端 ${memCount} 个内存池 · ${diskCount} 个磁盘文件 · 浏览器 ${browserCacheCleared} 项缓存`
       );
     } catch (err) {
       showCacheNotice(
@@ -949,7 +1352,7 @@ export default function MonitorTerminal() {
       mode: 'deposit' | 'withdraw',
       market: GlobalMarketId,
       payload: {
-        currency: 'CNY' | 'USD' | 'USDT';
+        currency: 'CNY' | 'HKD' | 'USD' | 'USDT' | 'JPY' | 'KRW' | 'TWD';
         rawAmount: number;
         amountRmb: number;
       }
@@ -1266,7 +1669,11 @@ export default function MonitorTerminal() {
       return;
     }
     globalAutoAnyOpenRef.current = GLOBAL_MARKET_IDS.some(
-      (m) => globalSummaries[m]?.autoPilotEnabled && (globalFeeds?.drivers[m]?.sessionOpen ?? true)
+      (m) =>
+        (globalSummaries[m]?.autoPilotEnabled ||
+          (globalSummaries[m]?.pendingOrders?.length ?? 0) > 0 ||
+          (globalSummaries[m]?.positions?.length ?? 0) > 0) &&
+        (globalFeeds?.drivers[m]?.sessionOpen ?? true)
     );
   }, [globalSummaries, globalFeeds]);
 
@@ -1289,6 +1696,21 @@ export default function MonitorTerminal() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [runGlobalAutopilotCycle, autoIntervalSec]);
+
+  // Keep global summaries & server daemon heartbeat updated even when browser autopilot pauses
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      void refreshServerDaemonStatus();
+    });
+    const timer = setInterval(() => {
+      if (autoRefresh) void fetchGlobalPaper(false);
+      void refreshServerDaemonStatus();
+    }, 45_000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(timer);
+    };
+  }, [autoRefresh, fetchGlobalPaper, refreshServerDaemonStatus]);
 
   const handleSyncHoldings = async () => {
     const targetPeriod =
@@ -1442,151 +1864,321 @@ export default function MonitorTerminal() {
       (sum, m) => sum + (globalSummaries?.[m]?.positions.length ?? 0),
       0
     );
-  const poolsHeaderReady = Boolean(paperSummary && globalSummaries);
   const headerCombinedAssets =
     (paperSummary?.totalAssets ?? 1_000_000) +
     GLOBAL_MARKET_IDS.reduce(
       (sum, m) => sum + (globalSummaries?.[m]?.totalEquityRmb ?? 1_000_000),
       0
     );
-  const headerCombinedInitial =
-    (paperSummary?.initialCapital ?? 1_000_000) +
-    GLOBAL_MARKET_IDS.reduce(
-      (sum, m) => sum + (globalSummaries?.[m]?.initialCapitalRmb ?? 1_000_000),
-      0
-    );
-  const headerCombinedRetPct =
-    headerCombinedInitial > 0
-      ? ((headerCombinedAssets - headerCombinedInitial) / headerCombinedInitial) * 100
-      : 0;
   const activeAiPoolsCount =
     (paperSummary?.autoPilotEnabled ? 1 : 0) +
     GLOBAL_MARKET_IDS.filter((m) => globalSummaries?.[m]?.autoPilotEnabled).length;
 
+  const combinedNetNotionalHeader =
+    (paperSummary?.marketValue ?? 0) +
+    GLOBAL_MARKET_IDS.reduce(
+      (sum, m) =>
+        sum +
+        ((globalSummaries?.[m]?.longNotionalRmb ?? 0) -
+          (globalSummaries?.[m]?.shortNotionalRmb ?? 0)),
+      0
+    );
+  const combinedNetExposurePct =
+    headerCombinedAssets > 0
+      ? Number(((combinedNetNotionalHeader / headerCombinedAssets) * 100).toFixed(0))
+      : 0;
+
+  const activeAlertsCount = alertRules.filter((r) => r.enabled && !r.triggeredAt).length;
+  const triggeredAlertsCount = alertRules.filter((r) => Boolean(r.triggeredAt)).length;
+
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#080a0f] text-slate-100">
-      {/* Institutional Obsidian Pro Header Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#080a0f]/92 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2.5 px-3 py-2 sm:px-5 sm:py-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/10 text-sky-300">
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+    <div className="terminal-shell relative flex min-h-screen overflow-x-clip bg-[var(--background)] text-slate-100">
+      {/* LEFT 68PX SLIM WORKSTATION TACTICAL RAIL (lg+) */}
+      <aside
+        aria-label="桌面工作站侧边导航轨"
+        className="v4-rail-shell sticky top-0 z-40 hidden h-screen w-[68px] shrink-0 flex-col items-center justify-between py-3 lg:flex"
+      >
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={() => switchWorkspaceTab('trade')}
+            title="QUANTUM RADAR v6.0 · 返回交易驾驶舱"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-sky-400/45 bg-gradient-to-br from-sky-500/25 to-indigo-500/15 text-sky-300 shadow-[0_0_20px_-6px_rgba(56,189,248,0.65)] transition hover:scale-105"
+          >
+            <Radar className="h-5 w-5" aria-hidden="true" />
+          </button>
+
+          <nav className="flex flex-col items-center gap-1.5 pt-2">
+            {(
+              [
+                {
+                  id: 'trade',
+                  label: '驾驶舱',
+                  icon: Bot,
+                  active: workspaceTab === 'trade',
+                  badge: totalPaperTickets > 0 ? totalPaperTickets : null,
+                  onClick: () => switchWorkspaceTab('trade'),
+                },
+                {
+                  id: 'radar',
+                  label: '星图',
+                  icon: Activity,
+                  active: workspaceTab === 'radar' && radarSubTab !== 'archive',
+                  badge: null,
+                  onClick: () => {
+                    setRadarSubTab('flow');
+                    switchWorkspaceTab('radar');
+                  },
+                },
+                {
+                  id: 'strategy',
+                  label: '策略',
+                  icon: Layers,
+                  active: workspaceTab === 'strategy',
+                  badge: null,
+                  onClick: () => switchWorkspaceTab('strategy'),
+                },
+                {
+                  id: 'blotter',
+                  label: '账单',
+                  icon: FileSpreadsheet,
+                  active: workspaceTab === 'blotter',
+                  badge: null,
+                  onClick: () => switchWorkspaceTab('blotter'),
+                },
+                {
+                  id: 'archive',
+                  label: '国家队',
+                  icon: Landmark,
+                  active: workspaceTab === 'radar' && radarSubTab === 'archive',
+                  badge: null,
+                  onClick: () => jumpToDetailTable('etf'),
+                },
+                {
+                  id: 'alerts',
+                  label: '预警',
+                  icon: Bell,
+                  active: alertsDrawerOpen,
+                  badge: triggeredAlertsCount > 0 ? triggeredAlertsCount : activeAlertsCount > 0 ? activeAlertsCount : null,
+                  onClick: () => setAlertsDrawerOpen(true),
+                },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  title={item.label}
+                  className={`relative flex h-12 w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border transition ${
+                    item.active
+                      ? 'border-sky-400/60 bg-sky-500/20 text-white shadow-[0_0_18px_-6px_rgba(56,189,248,0.6)]'
+                      : 'border-transparent text-slate-400 hover:border-white/[0.08] hover:bg-white/[0.05] hover:text-slate-100'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span className="text-[11px] font-bold leading-none">{item.label}</span>
+                  {item.badge !== null && (
+                    <span className="absolute -right-0.5 -top-0.5 rounded-full bg-amber-500 px-1.5 py-0.2 font-mono text-[11px] font-black leading-tight text-slate-950">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="flex flex-col items-center gap-2">
+          <div
+            title={serverDaemon.running ? `24h 守护在线 (${serverDaemon.tickCount}次)` : '后台守护待机'}
+            className="flex flex-col items-center gap-1"
+          >
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                serverDaemon.running
+                  ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+                  : 'bg-slate-600'
+              }`}
+            />
+            <span className="font-mono text-[11px] font-bold tracking-wider text-slate-400">
+              {serverDaemon.running ? 'RUN' : 'IDLE'}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title="切换 Obsidian / Bloomberg 主题"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-amber-400/50 hover:text-amber-200"
+          >
+            <Palette className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOpsModalOpen(true)}
+            title="系统运维与后台守护设置"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-sky-400/50 hover:text-white"
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </aside>
+
+      {/* RIGHT WORKSTATION VIEWPORT */}
+      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Slim Top Command Header + Responsive Mobile Tabs */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050810]/94 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-5 lg:flex-nowrap">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/40 bg-gradient-to-br from-sky-500/20 to-indigo-500/10 text-sky-300 lg:hidden">
+              <Radar className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 text-base font-bold tracking-tight text-white">
-                <span>A股资金雷达</span>
-                <span className="hidden rounded border border-white/[0.12] bg-[#111622] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300 sm:inline-block">
-                  QUANT PRO
+            <div className="leading-tight">
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <span className="font-mono text-sm font-black tracking-tight text-white">
+                  QUANTUM RADAR
+                </span>
+                <span className="rounded bg-sky-500/18 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-300 ring-1 ring-sky-400/35">
+                  v6.0
                 </span>
               </div>
-              <p className="hidden text-[11px] leading-none text-slate-400 xl:block">
-                国家队ETF · 多策略量化 · 统一OMS台账
-              </p>
+              <div className="whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.1em] text-slate-400">
+                量化交易雷达 · INSTITUTIONAL WORKSTATION
+              </div>
             </div>
           </div>
 
-          {/* Center Global A-Share Search */}
-          <div className="order-3 w-full sm:order-none sm:w-auto">
-            <GlobalStockSearch onSelectStock={openDeepStock} />
-          </div>
-
-          {/* Right Controls: 4 Institutional Workspaces + Telemetry (Streamlined Header) */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div
-              role="tablist"
-              aria-label="机构工作区切换"
-              className="bd-inset inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.1] p-0.5 tabular-nums"
+          {/* Responsive Tabs for < lg screens (hidden when Left Tactical Rail is active on lg+) */}
+          <div
+            role="tablist"
+            aria-label="主工作区切换"
+            className="bd-inset inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.1] p-1 tabular-nums lg:hidden"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'trade'}
+              onClick={() => switchWorkspaceTab('trade')}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                workspaceTab === 'trade'
+                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
+                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+              }`}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceTab === 'trade'}
-                onClick={() => switchWorkspaceTab('trade')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  workspaceTab === 'trade'
-                    ? 'bg-sky-500/20 text-white ring-1 ring-sky-400/55'
-                    : 'text-slate-200 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                <Bot className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                <span>量化交易台</span>
-                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-200">
-                  {totalPaperTickets}仓
+              <Bot className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+              <span>交易台</span>
+              {totalPaperTickets > 0 && (
+                <span className="rounded bg-amber-500/25 px-1.5 py-0.5 font-mono text-[11px] font-bold text-amber-200">
+                  {totalPaperTickets}
                 </span>
-                <strong className="hidden font-mono font-bold text-white md:inline">
-                  {poolsHeaderReady ? fmtAssetsCompact(headerCombinedAssets) : '--'}
-                </strong>
-                {poolsHeaderReady && (
-                  <span
-                    className={`hidden font-mono font-bold xl:inline ${
-                      headerCombinedRetPct >= 0 ? 'text-red-400' : 'text-emerald-400'
-                    }`}
-                  >
-                    {headerCombinedRetPct >= 0 ? '+' : ''}
-                    {headerCombinedRetPct.toFixed(2)}%
-                  </span>
-                )}
-              </button>
+              )}
+            </button>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceTab === 'radar'}
-                onClick={() => switchWorkspaceTab('radar')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  workspaceTab === 'radar'
-                    ? 'bg-sky-500/20 text-white ring-1 ring-sky-400/55'
-                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                <Activity className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-                <span>资金雷达</span>
-              </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'radar'}
+              onClick={() => switchWorkspaceTab('radar')}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                workspaceTab === 'radar'
+                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
+                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+              <span>资金雷达</span>
+            </button>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceTab === 'strategy'}
-                onClick={() => switchWorkspaceTab('strategy')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  workspaceTab === 'strategy'
-                    ? 'bg-sky-500/20 text-white ring-1 ring-sky-400/55'
-                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                <span>策略实验室</span>
-              </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'strategy'}
+              onClick={() => switchWorkspaceTab('strategy')}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                workspaceTab === 'strategy'
+                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
+                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              <span>策略风控</span>
+            </button>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceTab === 'blotter'}
-                onClick={() => switchWorkspaceTab('blotter')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  workspaceTab === 'blotter'
-                    ? 'bg-sky-500/20 text-white ring-1 ring-sky-400/55'
-                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                }`}
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-                <span>OMS账单</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'blotter'}
+              onClick={() => switchWorkspaceTab('blotter')}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition ${
+                workspaceTab === 'blotter'
+                  ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/55'
+                  : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span>账单复盘</span>
+            </button>
+          </div>
+
+          {/* Search + Command Palette Pill */}
+          <div className="order-4 flex w-full flex-nowrap items-center gap-2 lg:order-none lg:w-auto lg:min-w-0">
+            <GlobalStockSearch
+              onSelectStock={openDeepStock}
+              onTradeStock={jumpToAShareTrade}
+            />
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              title="打开快速命令面板 (Ctrl+K)"
+              className="bd-card hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/[0.12] px-2.5 text-xs text-slate-300 transition hover:border-sky-400/55 hover:text-white md:inline-flex"
+            >
+              <Command className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+              <span>指令</span>
+              <kbd className="rounded border border-white/[0.14] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                Ctrl+K
+              </kbd>
+            </button>
+          </div>
+
+          {/* Right Controls: Price Alerts + Macro Brief + Live Telemetry + Theme/Density + System Settings */}
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAlertsDrawerOpen(true)}
+              title="打开跨市场价格预警雷达"
+              className={`bd-card relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition ${
+                triggeredAlertsCount > 0
+                  ? 'border-amber-400/55 bg-amber-500/18 text-amber-100'
+                  : 'border-white/[0.12] text-slate-200 hover:border-amber-400/50 hover:text-white'
+              }`}
+            >
+              <Bell className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+              <span className="hidden sm:inline">预警</span>
+              {(activeAlertsCount > 0 || triggeredAlertsCount > 0) && (
+                <span className="rounded bg-amber-500/25 px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-amber-200">
+                  {triggeredAlertsCount > 0 ? `${triggeredAlertsCount}触发` : activeAlertsCount}
+                </span>
+              )}
+            </button>
 
             <button
               type="button"
               onClick={() => setBriefOpen(true)}
-              title="打开华尔街首席战略台：牛熊周期、宏观四象限与变盘触发器"
-              className="bd-card inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-white"
+              title="查看四大阵营意图、抄底/低吸/排雷清单、限售解禁与收盘复盘"
+              className="bd-card inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/[0.12] px-3 text-xs font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-white"
             >
-              <BookOpen className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
-              <span className="hidden lg:inline">宏观简报</span>
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+              <span className="hidden sm:inline">作战复盘</span>
+              {!inTradingSession && (
+                <span className="hidden h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400 sm:inline-block" />
+              )}
             </button>
 
-            {/* Unified Live Telemetry Status Capsule (Session + Auto-Refresh + Manual Sync) */}
             <div
-              className={`bd-card flex items-center gap-1 rounded-lg border px-2 py-1 text-xs ${
+              className={`bd-card flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2 text-xs ${
                 inTradingSession && !autoRefresh ? 'border-amber-400/40 bg-amber-500/10' : ''
               }`}
             >
@@ -1598,41 +2190,39 @@ export default function MonitorTerminal() {
                   showCacheNotice(
                     'ok',
                     next
-                      ? '已恢复 A 股盘中 3s 自动刷新推送'
-                      : '已暂停 A 股自动刷新（7池 AI 后台巡检独立保持运行）'
+                      ? '已恢复盘中 3s 自动刷新'
+                      : '已暂停自动刷新'
                   );
                 }}
                 aria-label="切换自动刷新"
-                title={
-                  !inTradingSession
-                    ? '休市期间停止自动拉取，开盘自动恢复 3s 刷新'
-                    : autoRefresh
-                      ? '当前盘中实时 3s 自动刷新，点击暂停'
-                      : '已暂停盘中自动刷新，点击恢复'
-                }
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 font-medium text-slate-300 transition hover:bg-white/[0.05] hover:text-white"
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2 font-medium text-slate-200 transition hover:bg-white/[0.06] hover:text-white"
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
+                  className={`h-2 w-2 rounded-full ${
                     autoRefresh && inTradingSession
-                      ? 'bg-sky-400'
-                      : 'bg-slate-400'
+                      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
+                      : 'bg-slate-500'
                   }`}
                 />
                 <span className="font-mono tabular-nums text-slate-100">
                   {etfData ? formatTime(etfData.updatedAt) : '连接中'}
                 </span>
+                {syncLatencyMs !== null && (
+                  <span className="hidden font-mono text-[10px] text-emerald-300 2xl:inline">
+                    {syncLatencyMs}ms
+                  </span>
+                )}
                 <span className="hidden text-slate-500 sm:inline">·</span>
                 {!inTradingSession ? (
                   <span className="hidden text-slate-400 sm:inline">休市</span>
                 ) : autoRefresh ? (
-                  <span className="hidden items-center gap-0.5 text-amber-300 sm:inline-flex">
-                    <Pause className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span className="hidden items-center gap-1 text-amber-300 sm:inline-flex">
+                    <Pause className="h-3 w-3" aria-hidden="true" />
                     3s
                   </span>
                 ) : (
-                  <span className="hidden items-center gap-0.5 text-sky-300 sm:inline-flex">
-                    <Play className="h-2.5 w-2.5" aria-hidden="true" />
+                  <span className="hidden items-center gap-1 text-sky-300 sm:inline-flex">
+                    <Play className="h-3 w-3" aria-hidden="true" />
                     暂停
                   </span>
                 )}
@@ -1641,41 +2231,68 @@ export default function MonitorTerminal() {
                 type="button"
                 onClick={handleManualRefresh}
                 aria-label="立即刷新"
-                title="立即强制刷新实时行情、持仓估值与动态扫描池"
-                className="cursor-pointer rounded p-1 text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+                title="立即刷新最新行情与数据"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
               >
                 <RefreshCw
                   aria-hidden="true"
-                  className={`h-3 w-3 ${etfLoading ? 'animate-spin text-indigo-400' : ''}`}
+                  className={`h-3.5 w-3.5 ${etfLoading ? 'animate-spin text-sky-400' : ''}`}
                 />
               </button>
             </div>
 
-            <span className="mx-0.5 hidden h-4 w-px bg-white/[0.12] sm:inline-block" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={`切换终端配色主题（当前：${theme === 'obsidian' ? 'Obsidian Pro' : 'Bloomberg Amber'}）`}
+              className="bd-card inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-white/[0.12] text-slate-300 transition hover:border-amber-400/50 hover:text-amber-200 lg:hidden"
+              aria-label="切换终端主题"
+            >
+              <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
 
             <button
               type="button"
-              disabled={clearingCache}
-              onClick={() => {
-                setInitAck(false);
-                setInitConfirmOpen(true);
-              }}
-              aria-label="系统全盘初始化"
-              title="高危操作：重置全部持仓、盈亏流水与追加金额（7大市场恢复¥100万底仓）并清零所有前后端缓存（需弹窗勾选二次确认）"
-              className="bd-card inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/[0.06] px-2 py-1 text-xs font-medium text-rose-200/90 transition hover:border-rose-400/65 hover:bg-rose-500/15 hover:text-white disabled:cursor-wait disabled:opacity-60"
+              onClick={toggleDensity}
+              title={`切换显示密度（当前：${density === 'normal' ? '标准' : '紧凑'}）`}
+              className={`bd-card hidden h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition sm:inline-flex ${
+                density === 'compact'
+                  ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                  : 'border-white/[0.12] text-slate-300 hover:border-sky-400/50 hover:text-white'
+              }`}
+              aria-label="切换界面密度"
             >
-              {clearingCache ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin text-rose-300" aria-hidden="true" />
-              ) : (
-                <RotateCcw className="h-3.5 w-3.5 text-rose-300/85" aria-hidden="true" />
-              )}
-              <span className="hidden md:inline">{clearingCache ? '初始化中' : '系统初始化'}</span>
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setOpsModalOpen(true)}
+              aria-label="系统设置与后台守护"
+              title="管理服务端后台风控守护与系统初始化"
+              className={`bd-card inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
+                serverDaemon.running
+                  ? 'border-emerald-400/45 bg-emerald-500/12 text-emerald-200'
+                  : 'border-white/[0.12] bg-[#121722] text-slate-200 hover:border-sky-400/50 hover:text-white'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{serverDaemon.running ? '守护中' : '设置'}</span>
             </button>
           </div>
         </div>
+        <LiveTickerTape
+          marketFlow={marketFlow}
+          unusualAlerts={marketNews?.unusualAlerts}
+          onSelectAShareStock={jumpToAShareTrade}
+          onJumpGlobalMarket={() => {
+            setPaperMarketTab('US');
+            switchWorkspaceTab('trade');
+          }}
+        />
       </header>
 
-      <main className="relative mx-auto w-full max-w-[1920px] flex-1 space-y-2.5 px-3 pt-2 pb-8 sm:space-y-2.5 sm:px-4 sm:pt-2.5 sm:pb-8">
+      <main className="desk-density-target relative mx-auto w-full max-w-[1920px] flex-1 space-y-2.5 px-3 pt-2 pb-4 sm:space-y-2.5 sm:px-4 sm:pt-2.5 sm:pb-4">
         {workspaceTab === 'radar' ? (
           <>
             {/* Persistent Compact Top: 6 Benchmarks + All-A Breadth + Global Ticker Bar */}
@@ -1684,6 +2301,70 @@ export default function MonitorTerminal() {
                 marketFlow={marketFlow}
                 newsItems={marketNews?.items}
               />
+
+              {/* 2-Second Daily Market Script Strip + Tactics Encyclopedia Trigger */}
+              {(() => {
+                const breadth = marketFlow?.breadth;
+                const upCnt = breadth ? (breadth.allStocksUp ?? breadth.upCount) : 0;
+                const downCnt = breadth ? (breadth.allStocksDown ?? breadth.downCount) : 0;
+                const flatCnt = breadth ? (breadth.allStocksFlat ?? breadth.flatCount) : 0;
+                const totalBreadth = upCnt + downCnt + flatCnt;
+                const breadthAdvancePct =
+                  breadth && totalBreadth > 0 ? (upCnt / totalBreadth) * 100 : null;
+                const hs300Bench = marketFlow?.indices?.find(
+                  (b) => b.symbol.includes('000300') || b.name.includes('沪深300')
+                );
+                const script = diagnoseDailyMarketScript({
+                  breadthAdvancePct,
+                  hs300ChangePct: hs300Bench?.changePct ?? null,
+                  sealRatePct: marketFlow?.sentimentPool?.sealRatePct ?? null,
+                  nationalTeamSupport: (etfData?.resonanceScore?.totalScore ?? 0) >= 65,
+                });
+                return (
+                  <div
+                    className={`flex flex-col gap-1.5 rounded-xl border px-3 py-2 text-xs lg:flex-row lg:items-center lg:justify-between ${
+                      script.tone === 'danger'
+                        ? 'border-emerald-400/35 bg-emerald-500/[0.07]'
+                        : script.tone === 'caution'
+                          ? 'border-amber-400/35 bg-amber-500/[0.07]'
+                          : script.tone === 'trend'
+                            ? 'border-red-400/35 bg-red-500/[0.07]'
+                            : 'border-white/[0.08] bg-[#0b0f17]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.1] px-2 py-0.5 font-black text-white">
+                        今日大盘剧本 · {script.scriptTag}
+                      </span>
+                      <span className="min-w-0 truncate text-slate-200">{script.headline}</span>
+                      <span className="hidden whitespace-nowrap text-sky-200 xl:inline">
+                        宜：{script.doAction}
+                      </span>
+                      <span className="hidden whitespace-nowrap text-amber-200 2xl:inline">
+                        忌：{script.dontAction}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTacticsGuideOpen(true)}
+                        className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 text-[11px] font-bold text-amber-100 transition hover:bg-amber-500/25"
+                      >
+                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                        <span>主力8大套路图鉴</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBriefOpen(true)}
+                        className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 text-[11px] font-bold text-sky-100 transition hover:bg-sky-500/25"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                        <span>业绩 & 利好利空</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <CapitalSignalBar
                 etfItems={effectiveEtfItems}
@@ -1700,52 +2381,53 @@ export default function MonitorTerminal() {
                 onOpenArchive={jumpToDetailTable}
               />
 
-              <WatchlistBar
-                watchedCodes={watchedCodes}
-                quotes={watchQuotes}
-                onSelectStock={openDeepStock}
-                onRemoveWatch={removeWatchCode}
-              />
+              {watchedCodes.length > 0 && (
+                <WatchlistBar
+                  watchedCodes={watchedCodes}
+                  quotes={watchQuotes}
+                  onSelectStock={openDeepStock}
+                  onRemoveWatch={removeWatchCode}
+                />
+              )}
             </div>
 
-            {/* Streamlined Radar Sub-View Switcher (Eliminates 4000px vertical marathon) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0b0f17] px-3 py-1.5">
-              <div className="flex flex-wrap items-center gap-1 text-xs">
+            {/* Clean 3-Tab Radar Sub-View Switcher (Heatmap unified into StarMap toggle) */}
+            <div className="holo-glass flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 sm:flex-nowrap">
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-xs">
                 {(
                   [
-                    { id: 'flow', label: '全景资金流向 & 暗盘潜伏' },
-                    { id: 'heatmap', label: '全市场面积热力图' },
-                    { id: 'rotation', label: '连板天梯 · 5日轮动 & 全球风向' },
-                    { id: 'archive', label: '国家队季报底仓 & 12只宽基ETF' },
+                    { id: 'flow', label: '星图与榜单' },
+                    { id: 'rotation', label: '5日轮动与连板' },
+                    { id: 'archive', label: '国家队与宽基ETF' },
                   ] as const
                 ).map((sub) => (
                   <button
                     key={sub.id}
                     type="button"
                     onClick={() => setRadarSubTab(sub.id)}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                    className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 font-semibold transition ${
                       radarSubTab === sub.id
-                        ? 'bg-sky-500/20 text-white ring-1 ring-sky-400/45'
-                        : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                        ? 'bg-sky-500/24 text-white ring-1 ring-sky-400/50'
+                        : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     <span>{sub.label}</span>
                     {sub.id === 'archive' && (
-                      <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-sky-200">
-                        {holdings ? `${holdings.totalStockCount}重仓` : '--'}
+                      <span className="rounded bg-white/[0.1] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-sky-200">
+                        {holdings ? `${holdings.totalStockCount}只` : '--'}
                         {effectiveAlertCount > 0 ? ` · ${effectiveAlertCount}放量` : ''}
                       </span>
                     )}
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2.5">
                 <label
                   title="自定义宽基 ETF 盘中放量报警阈值（同步保存至本地 config.json）"
-                  className="bd-inset inline-flex items-center gap-1 rounded-lg border border-white/[0.08] px-2 py-1 text-xs text-slate-300"
+                  className="bd-inset inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/[0.1] px-2.5 text-xs text-slate-300"
                 >
-                  <SlidersHorizontal className="h-3 w-3 text-amber-300" aria-hidden="true" />
-                  <span className="text-[11px] text-slate-400">ETF放量阈值</span>
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <span className="text-slate-400">ETF放量阈值</span>
                   <select
                     value={String(activeThreshold)}
                     disabled={thresholdSaving}
@@ -1759,90 +2441,22 @@ export default function MonitorTerminal() {
                     <option value="2.5" className="bg-[#0e1420] text-slate-100">2.5x</option>
                   </select>
                 </label>
-                <span className="hidden font-mono text-[11px] text-slate-400 lg:inline">
-                  AI 引擎 {activeAiPoolsCount}/7 在线
-                </span>
               </div>
             </div>
 
-            {radarSubTab === 'heatmap' && (
-              <div className="vfx-panel-enter">
-                <MarketHeatmapCard
-                  sectors={marketFlow?.sectors ?? []}
-                  onTradeStock={(tsCode) => {
-                    setPaperMarketTab('A');
-                    setPendingTradeSymbol(tsCode);
-                    switchWorkspaceTab('trade');
-                  }}
-                  onSelectSector={(sectorName) => {
-                    setSearchTerm(sectorName);
-                    jumpToDetailTable('holdings');
-                  }}
-                />
-              </div>
-            )}
-
             {radarSubTab === 'flow' && (
               <div className="vfx-panel-enter space-y-2.5">
-                {/* Wall Street Chief Strategist: World-Order x National Team x Main Force x LHB Outlook */}
-                <WallStreetOutlookCard
-                  marketFlow={marketFlow}
-                  resonanceScore={etfData?.resonanceScore}
-                  etfShares={etfShares}
-                  lhbList={marketNews?.lhbList}
-                  holdingsIncreaseCount={holdings?.increasedCount}
-                  holdingsReduceCount={holdings?.reducedCount}
-                  holdingsNewCount={holdings?.newCount}
-                />
-
-                {/* STAGE 1: Trajectory (6 cols) + Merged Market Diagnosis (3 cols) + Intelligence Center (3 cols) */}
-                <section id="sec-decision" className="scroll-mt-16">
-                  <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
-                    <div className="h-[460px] min-h-[460px] max-h-[460px] min-w-0 overflow-hidden xl:col-span-6 xl:h-[510px] xl:min-h-[510px] xl:max-h-[510px]">
-                      <CapitalTrajectoryCard
-                        data={trajectory}
-                        longData={longTrajectory}
-                        todayMainNetYi={marketFlow?.totalSectorMainNetYi ?? null}
-                        threshold={activeThreshold}
-                        aggregate20d={aggData.aggregate20d}
-                        cacheResetSeq={cacheResetSeq}
-                      />
-                    </div>
-                    <div
-                      id="sec-diagnosis"
-                      className="h-[460px] min-h-[460px] max-h-[460px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[510px] xl:min-h-[510px] xl:max-h-[510px]"
-                    >
-                      <MarketDiagnosisCard
-                        etfItems={effectiveEtfItems}
-                        alertCount={effectiveAlertCount}
-                        resonanceScore={etfData?.resonanceScore}
-                        etfShares={etfShares}
-                        longData={longTrajectory}
-                        dailyTrajectory={trajectory?.dailyTrajectory}
-                        marketFlow={marketFlow}
-                        unusualAlerts={marketNews?.unusualAlerts}
-                      />
-                    </div>
-                    <div className="h-[440px] min-h-[440px] max-h-[440px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[510px] xl:min-h-[510px] xl:max-h-[510px]">
-                      <IntelligenceRadarDeck
-                        ipoData={ipoData}
-                        marketNews={marketNews}
-                        onSelectStock={openDeepStock}
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                {/* STAGE 2: 48-Sector Capital Migration Sankey (8 cols) + Smart-Money Boards (4 cols) */}
+                {/* HERO STAGE: Polar 48-Sector Capital Radar (8 cols) + Smart-Money Boards (4 cols) */}
                 <section id="sec-radar" className="scroll-mt-16">
                   <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
-                    <div className="min-w-0 overflow-hidden xl:col-span-8 xl:h-[750px] xl:min-h-[750px] xl:max-h-[750px]">
+                    <div className="min-h-[680px] min-w-0 overflow-hidden xl:col-span-8 xl:h-[740px]">
                       <SectorParticleFlowCard
                         marketFlow={marketFlow}
                         isLiveSession={inTradingSession && autoRefresh}
                         paused={Boolean(deepStockCode || selectedEtfCode)}
                         cacheResetSeq={cacheResetSeq}
                         onSelectStock={openDeepStock}
+                        onTradeStock={jumpToAShareTrade}
                         onTraceSectorCode={(code) => {
                           setTraceSectorCode(code);
                           setRadarSubTab('rotation');
@@ -1856,60 +2470,61 @@ export default function MonitorTerminal() {
 
                     <div
                       id="sec-boards"
-                      className="hud-frame flex h-[520px] min-w-0 flex-col overflow-hidden rounded-xl border p-3.5 xl:col-span-4 xl:h-[750px] xl:min-h-[750px] xl:max-h-[750px]"
+                      className="v5-hud-panel flex h-[560px] min-w-0 flex-col overflow-hidden rounded-xl p-3.5 xl:col-span-4 xl:h-[740px]"
                     >
-                      <div className="bd-inset grid shrink-0 grid-cols-3 gap-1 rounded-lg border p-1 text-xs">
+                      <div className="bd-inset grid shrink-0 grid-cols-3 gap-1 rounded-xl border p-1 text-xs">
                         <button
                           type="button"
                           onClick={() => setBoardTab('main')}
-                          className={`flex cursor-pointer items-center justify-center gap-1 rounded px-1.5 py-1.5 font-semibold transition ${
+                          className={`flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 font-bold transition ${
                             boardTab === 'main'
                               ? 'bg-[#1a2234] text-white ring-1 ring-sky-400/50'
                               : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
                           }`}
                         >
                           <span>主力买卖</span>
-                          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-xs font-bold leading-none tabular-nums text-slate-200">
+                          <span className="shrink-0 rounded bg-[#111620] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-slate-200">
                             {marketNews?.mainBuyList?.length ?? 0}
                           </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setBoardTab('lhb')}
-                          className={`flex cursor-pointer items-center justify-center gap-1 rounded px-1.5 py-1.5 font-semibold transition ${
+                          className={`flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 font-bold transition ${
                             boardTab === 'lhb'
                               ? 'bg-[#1a2234] text-white ring-1 ring-sky-400/50'
                               : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
                           }`}
                         >
                           <span>龙虎榜</span>
-                          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-xs font-bold leading-none tabular-nums text-slate-200">
+                          <span className="shrink-0 rounded bg-[#111620] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-slate-200">
                             {marketNews?.lhbList?.length ?? 0}
                           </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setBoardTab('stealth')}
-                          title="专门扫描今日平盘微跌但量比异动、主力暗买占比极高且底部企稳的冷门连板胚子"
-                          className={`flex cursor-pointer items-center justify-center gap-1 rounded px-1.5 py-1.5 font-semibold transition ${
+                          title="低位暗买未爆发潜力股"
+                          className={`flex h-9 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1.5 font-bold transition ${
                             boardTab === 'stealth'
                               ? 'bg-[#211b10] text-amber-200 ring-1 ring-amber-400/50'
                               : 'text-amber-200/80 hover:bg-white/[0.05] hover:text-amber-100'
                           }`}
                         >
                           <span>暗盘潜伏</span>
-                          <span className="rounded bg-[#111620] px-1 py-0.5 font-mono text-xs font-bold leading-none tabular-nums text-amber-300">
+                          <span className="shrink-0 rounded bg-[#111620] px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-amber-300">
                             {stealthData?.items?.length ?? 0}
                           </span>
                         </button>
                       </div>
 
-                      <div className="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
+                      <div className="mt-2.5 flex min-h-0 flex-1 flex-col overflow-hidden">
                         {boardTab === 'main' && (
                           <MainForceBoardCard
                             compact
                             marketNews={marketNews}
                             onSelectStock={openDeepStock}
+                            onTradeStock={jumpToAShareTrade}
                           />
                         )}
                         {boardTab === 'lhb' && (
@@ -1917,20 +2532,57 @@ export default function MonitorTerminal() {
                             compact
                             marketNews={marketNews}
                             onSelectStock={openDeepStock}
-                            onTradeStock={(tsCode) => {
-                              setPaperMarketTab('A');
-                              setPendingTradeSymbol(tsCode);
-                              switchWorkspaceTab('trade');
-                            }}
+                            onTradeStock={jumpToAShareTrade}
                           />
                         )}
                         {boardTab === 'stealth' && (
                           <StealthSleeperBoardCard
                             items={stealthData?.items ?? []}
+                            loading={stealthData === null}
+                            error={stealthData?.error}
                             onSelectStock={openDeepStock}
+                            onTradeStock={jumpToAShareTrade}
                           />
                         )}
                       </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* STAGE 2: Trajectory (6 cols) + Market Diagnosis (3 cols) + Intelligence Center (3 cols) */}
+                <section id="sec-decision" className="scroll-mt-16">
+                  <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
+                    <div className="h-[460px] min-w-0 overflow-hidden xl:col-span-6 xl:h-[500px]">
+                      <CapitalTrajectoryCard
+                        data={trajectory}
+                        longData={longTrajectory}
+                        todayMainNetYi={marketFlow?.totalSectorMainNetYi ?? null}
+                        threshold={activeThreshold}
+                        aggregate20d={aggData.aggregate20d}
+                        cacheResetSeq={cacheResetSeq}
+                      />
+                    </div>
+                    <div
+                      id="sec-diagnosis"
+                      className="h-[460px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[500px]"
+                    >
+                      <MarketDiagnosisCard
+                        etfItems={effectiveEtfItems}
+                        alertCount={effectiveAlertCount}
+                        resonanceScore={etfData?.resonanceScore}
+                        etfShares={etfShares}
+                        longData={longTrajectory}
+                        dailyTrajectory={trajectory?.dailyTrajectory}
+                        marketFlow={marketFlow}
+                        unusualAlerts={marketNews?.unusualAlerts}
+                      />
+                    </div>
+                    <div className="h-[440px] min-w-0 overflow-hidden xl:col-span-3 xl:h-[500px]">
+                      <IntelligenceRadarDeck
+                        ipoData={ipoData}
+                        marketNews={marketNews}
+                        onSelectStock={openDeepStock}
+                      />
                     </div>
                   </div>
                 </section>
@@ -1974,6 +2626,7 @@ export default function MonitorTerminal() {
                   sentimentPool={marketFlow?.sentimentPool}
                   cacheResetSeq={cacheResetSeq}
                   onSelectStock={openDeepStock}
+                  onTradeStock={jumpToAShareTrade}
                   onTraceUpdated={setLadderMeta}
                 />
 
@@ -2007,8 +2660,8 @@ export default function MonitorTerminal() {
                 {/* STAGE 4: National Team Quarterly Archive */}
                 <section id="sec-archive" className="scroll-mt-16">
                   <div className="hud-frame rounded-2xl border p-3">
-                    <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-slate-800 pb-2 whitespace-nowrap">
-                      <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h2 className="shrink-0 text-[15px] font-bold text-white">
                           国家队季报重仓底仓
                         </h2>
@@ -2044,7 +2697,7 @@ export default function MonitorTerminal() {
                       </div>
 
                       {holdings && (
-                        <div className="flex shrink-0 flex-nowrap items-center divide-x divide-white/[0.08] whitespace-nowrap rounded-lg border border-white/[0.08] bg-[#101520] text-xs tabular-nums">
+                        <div className="flex flex-wrap items-center divide-x divide-white/[0.08] rounded-lg border border-white/[0.08] bg-[#101520] text-xs tabular-nums">
                           <span className="shrink-0 px-2 py-0.5">
                             <span className="text-slate-400">总持仓 </span>
                             <strong className="font-mono text-sm font-black text-white">
@@ -2110,10 +2763,10 @@ export default function MonitorTerminal() {
 
                       <div
                         id="holdings-detail-anchor"
-                        className="bd-card flex h-[430px] min-h-0 min-w-0 scroll-mt-16 flex-col rounded-xl border p-2.5 xl:h-full"
+                        className="holo-glass flex h-[430px] min-h-0 min-w-0 scroll-mt-16 flex-col rounded-2xl p-2.5 xl:h-full"
                       >
-                        <div className="mb-2 flex shrink-0 flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar whitespace-nowrap">
-                          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
+                        <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <h3 className="shrink-0 text-sm font-bold text-white">个股明细</h3>
                             {holdings && (
                               <span className="shrink-0 rounded bg-slate-800 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-200 tabular-nums">
@@ -2222,9 +2875,9 @@ export default function MonitorTerminal() {
 
                 {/* STAGE 5: 12 Broad-Based ETF Monitor */}
                 <section id="sec-etf" className="scroll-mt-16">
-                  <div id="etf-detail-anchor" className="hud-frame rounded-2xl border p-3">
-                    <div className="mb-2 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-slate-700/80 pb-2 whitespace-nowrap">
-                      <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+                  <div id="etf-detail-anchor" className="holo-glass rounded-2xl p-3">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/80 pb-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h2 className="shrink-0 text-[15px] font-bold text-white">
                           12只宽基ETF实时监测
                         </h2>
@@ -2264,8 +2917,9 @@ export default function MonitorTerminal() {
         ) : workspaceTab === 'trade' ? (
           <QuantTradingWorkspace
             activeMarketTab={paperMarketTab}
-            onMarketTabChange={setPaperMarketTab}
+            onMarketTabChange={handleMarketTabChange}
             initialSymbol={pendingTradeSymbol}
+            onConsumeInitialSymbol={() => setPendingTradeSymbol(null)}
             summary={paperSummary}
             loading={paperLoading}
             autopilotBusy={autopilotBusy}
@@ -2291,11 +2945,21 @@ export default function MonitorTerminal() {
             onResetGlobalAccount={handleGlobalReset}
             onAdjustGlobalCapital={handleGlobalAdjustCapital}
             getPreOpenPayload={getPreOpenPayload}
+            marketFlow={marketFlow}
+            marketNews={marketNews}
+            serverDaemon={serverDaemon}
+            onToggleDaemon={toggleServerDaemon}
+            onOpenOpsModal={() => setOpsModalOpen(true)}
+            onOpenAlertDrawer={(seed) => {
+              setAlertDraftSeed(seed);
+              setAlertsDrawerOpen(true);
+            }}
+            feedFailCount={feedFailCount}
           />
         ) : workspaceTab === 'strategy' ? (
           <StrategyLabWorkspace
             activeMarket={paperMarketTab}
-            onMarketChange={setPaperMarketTab}
+            onMarketChange={handleMarketTabChange}
             summaryA={paperSummary}
             globalSummaries={globalSummaries}
             globalFeeds={globalFeeds}
@@ -2311,16 +2975,90 @@ export default function MonitorTerminal() {
           />
         )}
 
-        {/* Compact Institutional Status Footer (Zero duplicate tab bar) */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-[#0b0f17] px-4 py-2 text-xs text-slate-400">
-          <span>
-            A股资金雷达 & 华尔街 7 市场自营量化终端 · Obsidian Pro · 本地模拟账本与真实市场行情直连
-          </span>
-          <span className="font-mono">
-            AI 在线：{activeAiPoolsCount}/7 · 持仓总数：{totalPaperTickets}
-          </span>
-        </footer>
+        {/* Global Institutional Cockpit Status Footer */}
+        <TerminalStatusFooter
+          activeAiPoolsCount={activeAiPoolsCount}
+          totalPositionsCount={totalPaperTickets}
+          combinedAssetsText={fmtAssetsCompact(headerCombinedAssets)}
+          netExposurePct={combinedNetExposurePct}
+          syncLatencyMs={syncLatencyMs}
+          feedFailCount={feedFailCount}
+          serverDaemonRunning={serverDaemon.running}
+          theme={theme}
+          density={density}
+          onToggleTheme={toggleTheme}
+          onToggleDensity={toggleDensity}
+          onOpenPalette={() => {
+            setPaletteSeed('');
+            setPaletteOpen(true);
+          }}
+          onOpenOpsModal={() => setOpsModalOpen(true)}
+        />
       </main>
+
+      <CommandPaletteModal
+        open={paletteOpen}
+        initialQuery={paletteSeed}
+        globalFeeds={globalFeeds}
+        theme={theme}
+        density={density}
+        onClose={() => setPaletteOpen(false)}
+        onExecute={handlePaletteExecute}
+      />
+
+      <PriceAlertDrawer
+        open={alertsDrawerOpen}
+        onClose={() => setAlertsDrawerOpen(false)}
+        rules={alertRules}
+        soundEnabled={alertSoundEnabled}
+        onToggleSound={() => {
+          setAlertSoundEnabled((prev) => {
+            const next = !prev;
+            try {
+              window.localStorage.setItem('quant-alert-sound-v1', next ? '1' : '0');
+            } catch {
+              // ignore
+            }
+            return next;
+          });
+        }}
+        draftSeed={alertDraftSeed}
+        onAddRule={(rule) => {
+          const id = `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const next = [
+            {
+              ...rule,
+              id,
+              createdAt: new Date().toISOString(),
+              triggeredAt: null,
+            },
+            ...alertRules,
+          ].slice(0, 40);
+          persistAlertRules(next);
+          showCacheNotice('ok', `已添加价格预警：${rule.name} (${rule.symbol})`);
+        }}
+        onToggleRule={(id) => {
+          const next = alertRules.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  enabled: r.triggeredAt ? true : !r.enabled,
+                  triggeredAt: r.triggeredAt ? null : r.triggeredAt,
+                }
+              : r
+          );
+          persistAlertRules(next);
+        }}
+        onDeleteRule={(id) => {
+          persistAlertRules(alertRules.filter((r) => r.id !== id));
+        }}
+        onJumpSymbol={(mkt, sym) => {
+          setPaperMarketTab(mkt as AllMarketTabId);
+          setPendingTradeSymbol(sym);
+          switchWorkspaceTab('trade');
+          setAlertsDrawerOpen(false);
+        }}
+      />
 
       <StockDeepModal
         tsCode={deepStockCode}
@@ -2329,6 +3067,7 @@ export default function MonitorTerminal() {
         marketContext={stockMarketContext}
         isWatched={deepStockCode ? watchedCodes.includes(deepStockCode) : false}
         onToggleWatch={toggleWatchCode}
+        onTradeStock={jumpToAShareTrade}
         onJumpHoldings={(q) => {
           setSearchTerm(q);
           jumpToDetailTable('holdings');
@@ -2339,13 +3078,19 @@ export default function MonitorTerminal() {
       <WallStreetBriefModal
         open={briefOpen}
         marketFlow={marketFlow}
+        marketNews={marketNews}
+        stealthItems={stealthData?.items ?? []}
         etfItems={effectiveEtfItems}
         etfShares={etfShares}
         longData={longTrajectory}
         dailyTrajectory={trajectory?.dailyTrajectory}
         resonanceScore={etfData?.resonanceScore}
+        holdings={holdings}
+        paperSummary={paperSummary}
         alertCount={effectiveAlertCount}
         unusualAlerts={marketNews?.unusualAlerts}
+        onSelectStock={openDeepStock}
+        onTradeStock={jumpToAShareTrade}
         onClose={() => setBriefOpen(false)}
       />
 
@@ -2353,8 +3098,110 @@ export default function MonitorTerminal() {
         item={selectedEtfItem}
         threshold={activeThreshold}
         cacheResetSeq={cacheResetSeq}
+        onTradeStock={jumpToAShareTrade}
         onClose={() => setSelectedEtfCode(null)}
       />
+
+      <TacticsGuideModal
+        open={tacticsGuideOpen}
+        onClose={() => setTacticsGuideOpen(false)}
+      />
+
+      {opsModalOpen && (
+        <div
+          onClick={() => setOpsModalOpen(false)}
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="运维中心与服务端风控守护"
+            onClick={(e) => e.stopPropagation()}
+            className="bd-hero-frame w-full max-w-md space-y-3.5 rounded-2xl border border-white/[0.12] bg-[#0d121d] p-5 text-xs shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+              <div className="flex items-center gap-2 text-sm font-bold text-white">
+                <SlidersHorizontal className="h-4 w-4 text-sky-300" />
+                <span>量化运维与风控守护中心</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpsModalOpen(false)}
+                className="cursor-pointer rounded-lg border border-slate-700 bg-slate-800/70 p-1 text-slate-200 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#090d14] p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-white">服务端后台独立巡检 Daemon</div>
+                  <div className="text-[11px] text-slate-400">
+                    脱离浏览器休眠锁，开市期间按 {autoIntervalSec}s 周期执行止损/TWAP/行情校验
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={daemonBusy}
+                  onClick={() => void toggleServerDaemon()}
+                  className={`shrink-0 cursor-pointer rounded-lg border px-3 py-1 font-bold transition ${
+                    serverDaemon.running
+                      ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
+                      : 'border-sky-400/45 bg-sky-500/20 text-sky-200'
+                  }`}
+                >
+                  {daemonBusy ? '切换中...' : serverDaemon.running ? '停止守护' : '启动守护'}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 font-mono text-[11px] text-slate-400">
+                <span>状态: {serverDaemon.running ? '运行中' : '待机'} (已执行 {serverDaemon.tickCount} 次)</span>
+                <span>最近心跳: {serverDaemon.lastTickAt ? formatTime(serverDaemon.lastTickAt) : '--'}</span>
+              </div>
+              {serverDaemon.lastError && (
+                <div className="rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-200">
+                  异常: {serverDaemon.lastError}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#090d14] p-3 font-mono text-[11px] text-slate-300">
+              <div className="flex items-center justify-between">
+                <span className="font-sans font-bold text-white">行情数据源连续性诊断</span>
+                <span className={feedFailCount > 0 ? 'text-amber-300' : 'text-emerald-300'}>
+                  {feedFailCount > 0 ? `连续超时 ${feedFailCount} 次` : '全源健康连通'}
+                </span>
+              </div>
+              <div className="mt-1 text-[10px] text-slate-400">
+                全 8 池总权益 {fmtAssetsCompact(headerCombinedAssets)} · 净多空敞口 {combinedNetExposurePct >= 0 ? '+' : ''}{combinedNetExposurePct}%
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.06] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-rose-200">危险区：全盘清空初始化</div>
+                  <div className="text-[11px] text-slate-400">
+                    重置 8 大市场持仓与盈亏至初始 ¥100 万底仓（不可恢复）
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={clearingCache}
+                  onClick={() => {
+                    setOpsModalOpen(false);
+                    setInitAck(false);
+                    setInitConfirmOpen(true);
+                  }}
+                  className="shrink-0 cursor-pointer rounded-lg border border-rose-400/50 bg-rose-500/20 px-3 py-1.5 font-bold text-rose-100 hover:bg-rose-500/35"
+                >
+                  系统初始化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {initConfirmOpen && (
         <div
@@ -2398,10 +3245,10 @@ export default function MonitorTerminal() {
               </p>
               <ul className="list-disc space-y-1 pl-4 leading-relaxed text-slate-200">
                 <li>
-                  清空 A 股及海外 6 市场（美/日/韩/台/期货/加密）<strong>全部当前持仓、历史订单、决策日志与盈亏战绩</strong>；
+                  清空 A 股及海外 7 市场（港/美/日/韩/台/期货/加密）<strong>全部当前持仓、历史订单、决策日志与盈亏战绩</strong>；
                 </li>
                 <li>
-                  抹除全部历史追加/减资变动，<strong>7 大账户本金与现金统一恢复初始 ¥100万 标准底仓（同步还原策略进化基线）</strong>；
+                  抹除全部历史追加/减资变动，<strong>8 大账户本金与现金统一恢复初始 ¥100万 标准底仓（同步还原策略进化基线）</strong>；
                 </li>
                 <li>
                   清空<strong>服务端全部内存缓存、行情与季报磁盘文件、以及浏览器本地存储与自选股</strong>，并按新策略重新拉取实盘。
@@ -2418,7 +3265,7 @@ export default function MonitorTerminal() {
                 className="mt-0.5 h-3.5 w-3.5 accent-rose-500"
               />
               <span className="leading-snug">
-                我已知晓并将彻底清空全部 7 个市场持仓流水、策略自调基因及本地自选股
+                我已知晓并将彻底清空全部 8 个市场持仓流水、策略自调基因及本地自选股
               </span>
             </label>
 
@@ -2519,6 +3366,7 @@ export default function MonitorTerminal() {
           <ArrowUp className="h-4 w-4" />
         </button>
       )}
+      </div>
     </div>
   );
 }

@@ -73,6 +73,7 @@ export interface BillAttributionSummary {
 
 const DEFAULT_FX_MAP: Record<ClearedCurrency, number> = {
   CNY: 1,
+  HKD: 0.92,
   USD: 7.2,
   JPY: 0.048,
   KRW: 0.0052,

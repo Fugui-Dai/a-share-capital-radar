@@ -161,7 +161,7 @@ export default function QuantLearningJournalCard() {
                 }`}
               >
                 <span
-                  className={`rounded px-1 text-[9px] font-bold ${
+                  className={`rounded px-1.5 text-[11px] font-bold ${
                     e.cadence === 'WEEKLY'
                       ? 'bg-violet-500/25 text-violet-200'
                       : 'bg-sky-500/20 text-sky-200'
@@ -266,7 +266,7 @@ export default function QuantLearningJournalCard() {
             {/* 7-Market Breakdown */}
             <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-6">
               <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 font-bold text-slate-200">
-                <span>7 市场实盘战绩拆解</span>
+                <span>8 市场实盘战绩拆解</span>
                 <span className="font-mono text-[10px] text-slate-500">平仓 / 胜率 / 盈亏 / 账户收益</span>
               </div>
               <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">

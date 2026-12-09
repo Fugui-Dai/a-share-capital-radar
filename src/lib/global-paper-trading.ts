@@ -4,6 +4,10 @@ import {
   GLOBAL_MARKET_IDS,
   GLOBAL_MARKET_META,
   INSTRUMENT_MAP,
+  resolveExchangeMaxLeverage,
+  resolveInstrumentMicrostructure,
+  roundToTickSize,
+  snapQtyToLotSize,
   type GlobalMarketId,
 } from './global-markets';
 import {
@@ -25,8 +29,10 @@ import {
 } from './quant-guardrails';
 import { appendTradeAuditLog } from './trade-audit-log';
 import {
+  appendIntradayEquityPoint,
   createDefaultRiskControls,
   createDefaultStrategySleeves,
+  DEFAULT_TWAP_INTERVAL_SEC,
   type AccountabilityPostMortem,
   type OmsOrder,
   type OmsOrderType,
@@ -91,6 +97,7 @@ export function createDefaultGlobalSubAccount(
         returnPct: 0,
       },
     ],
+    intradayEquityTrail: [{ time: nowIso, date: today, totalAssets: initialCapitalRmb }],
     strategySleeves: createDefaultStrategySleeves(),
     riskControls: createDefaultRiskControls(45),
     accountabilityScore: 100,
@@ -171,6 +178,8 @@ function mergeGlobalSleeves(
     breakout_momentum: { ...defaults.breakout_momentum, ...(raw.breakout_momentum ?? {}) },
     mean_reversion: { ...defaults.mean_reversion, ...(raw.mean_reversion ?? {}) },
     stealth_event: { ...defaults.stealth_event, ...(raw.stealth_event ?? {}) },
+    carry_basis: { ...defaults.carry_basis, ...(raw.carry_basis ?? {}) },
+    stat_arb_pairs: { ...defaults.stat_arb_pairs, ...(raw.stat_arb_pairs ?? {}) },
     manual: { ...defaults.manual, ...(raw.manual ?? {}) },
   };
 }
@@ -193,6 +202,14 @@ function mergeGlobalRiskControls(
       typeof raw.maxSingleWeightPct === 'number' && raw.maxSingleWeightPct > 0
         ? raw.maxSingleWeightPct
         : d.maxSingleWeightPct,
+    dailyLossLimitPct:
+      typeof raw.dailyLossLimitPct === 'number' && raw.dailyLossLimitPct > 0
+        ? raw.dailyLossLimitPct
+        : d.dailyLossLimitPct,
+    maxSingleOrderNotionalRmb:
+      typeof raw.maxSingleOrderNotionalRmb === 'number' && raw.maxSingleOrderNotionalRmb > 0
+        ? raw.maxSingleOrderNotionalRmb
+        : d.maxSingleOrderNotionalRmb,
     killSwitchActive: Boolean(raw.killSwitchActive),
     killSwitchReason: raw.killSwitchReason ?? null,
   };
@@ -233,6 +250,7 @@ function normalizeSubAccount(
     trades,
     decisionLogs: Array.isArray(raw.decisionLogs) ? raw.decisionLogs : [],
     equityCurve: Array.isArray(raw.equityCurve) ? raw.equityCurve : [],
+    intradayEquityTrail: Array.isArray(raw.intradayEquityTrail) ? raw.intradayEquityTrail : [],
     strategySleeves: mergeGlobalSleeves(raw.strategySleeves),
     riskControls: mergeGlobalRiskControls(raw.riskControls),
     accountabilityScore:
@@ -360,6 +378,7 @@ export function writeGlobalPaperStore(state: GlobalPaperStoreState): GlobalPaper
       trades: folded.trades,
       decisionLogs: acc.decisionLogs.slice(0, 80),
       equityCurve: acc.equityCurve.slice(-90),
+      intradayEquityTrail: (acc.intradayEquityTrail ?? []).slice(-96),
       strategySleeves: mergeGlobalSleeves(acc.strategySleeves),
       riskControls: mergeGlobalRiskControls(acc.riskControls),
       accountabilityScore: acc.accountabilityScore ?? 100,
@@ -550,6 +569,11 @@ export function repriceGlobalSubAccount(
     peakEquityRmb,
     positions: updatedPositions,
     equityCurve: nextCurve.slice(-90),
+    intradayEquityTrail: appendIntradayEquityPoint(
+      acc.intradayEquityTrail,
+      today,
+      totalEquityRmb
+    ),
     todayDate: today,
     marginLockedRmb: Number(marginLockedRmb.toFixed(2)),
     grossNotionalRmb: Number(grossNotionalRmb.toFixed(2)),
@@ -654,8 +678,12 @@ export function settleCarryAndFunding(
         const take = Math.min(pos.marginUsedRmb, share);
         pos.marginUsedRmb = Number((pos.marginUsedRmb - take).toFixed(2));
         if (pos.marginUsedRmb > 1 && pos.notionalRmb > 0) {
+          const spec = INSTRUMENT_MAP.get(pos.symbol);
+          const maxExchangeLev = spec
+            ? resolveExchangeMaxLeverage(spec)
+            : GLOBAL_MARKET_META[acc.market].maxLeverage;
           const adjLev = Number(
-            Math.max(1, Math.min(20, pos.notionalRmb / pos.marginUsedRmb)).toFixed(2)
+            Math.max(1, Math.min(maxExchangeLev, pos.notionalRmb / pos.marginUsedRmb)).toFixed(2)
           );
           pos.leverage = adjLev;
           pos.liquidationPrice = calcLiquidationPrice(
@@ -700,13 +728,15 @@ export function computeRiskBoundsForLeverage(
     Math.min(defaultMmr, 0.35 / Math.max(1, lev)).toFixed(4)
   );
   const rawStopPct = spec?.defaultStopPct ?? 5;
+  const minStopFloor = lev >= 50 ? 0.35 : lev >= 20 ? 0.55 : 0.85;
   const stopLossPct =
     lev >= 2
-      ? Number(Math.max(0.85, Math.min(rawStopPct, 42 / lev)).toFixed(2))
+      ? Number(Math.max(minStopFloor, Math.min(rawStopPct, 42 / lev)).toFixed(2))
       : rawStopPct;
+  const minTrailFloor = lev >= 50 ? 0.25 : lev >= 20 ? 0.45 : 0.65;
   const trailingDropPct =
     lev >= 2
-      ? Number(Math.max(0.65, Math.min(spec?.defaultTrailingPct ?? 3.8, 25 / lev)).toFixed(2))
+      ? Number(Math.max(minTrailFloor, Math.min(spec?.defaultTrailingPct ?? 3.8, 25 / lev)).toFixed(2))
       : (spec?.defaultTrailingPct ?? 3.8);
   return { mmr, stopLossPct, trailingDropPct };
 }
@@ -726,6 +756,8 @@ export function openGlobalMarginPosition(
     stopLossPrice?: number;
     takeProfitPrice?: number;
     trailingCallbackPct?: number;
+    pairGroupId?: string;
+    pairPartnerSymbol?: string;
   }
 ): { ok: boolean; fill?: GlobalPaperTradeFill; message: string } {
   const {
@@ -737,9 +769,11 @@ export function openGlobalMarginPosition(
     strategyId = actor === 'MANUAL' ? 'manual' : 'trend_cta',
     orderType = 'MARKET',
     slippageBps = orderType === 'LIMIT' ? 0 : 2,
-    stopLossPrice,
-    takeProfitPrice,
+    stopLossPrice: rawStopLossPrice,
+    takeProfitPrice: rawTakeProfitPrice,
     trailingCallbackPct,
+    pairGroupId,
+    pairPartnerSymbol,
   } = params;
   const meta = GLOBAL_MARKET_META[asset.market];
   if (!meta.allowShort && side === 'SHORT') {
@@ -749,29 +783,55 @@ export function openGlobalMarginPosition(
     return { ok: false, message: `${asset.symbol} 实时行情不可用，严禁盲买` };
   }
 
-  const execPrice = Number(
-    (asset.price * (side === 'LONG' ? 1 + slippageBps / 10_000 : 1 - slippageBps / 10_000)).toPrecision(8)
-  );
+  const micro = resolveInstrumentMicrostructure({
+    symbol: asset.symbol,
+    market: asset.market,
+    decimals: asset.decimals,
+    priceHint: asset.price,
+  });
 
-  const lev = Math.max(1, Math.min(meta.maxLeverage, Number(params.leverage.toFixed(2))));
+  const rawExecPrice =
+    asset.price * (side === 'LONG' ? 1 + slippageBps / 10_000 : 1 - slippageBps / 10_000);
+  const execPrice = roundToTickSize(rawExecPrice, micro.tickSize);
+  const stopLossPrice =
+    typeof rawStopLossPrice === 'number' && Number.isFinite(rawStopLossPrice) && rawStopLossPrice > 0
+      ? roundToTickSize(rawStopLossPrice, micro.tickSize)
+      : undefined;
+  const takeProfitPrice =
+    typeof rawTakeProfitPrice === 'number' && Number.isFinite(rawTakeProfitPrice) && rawTakeProfitPrice > 0
+      ? roundToTickSize(rawTakeProfitPrice, micro.tickSize)
+      : undefined;
+
+  const spec = INSTRUMENT_MAP.get(asset.symbol);
+  const exchangeMaxLev = Math.max(
+    1,
+    asset.exchangeMaxLeverage ??
+      (spec ? resolveExchangeMaxLeverage(spec) : meta.maxLeverage)
+  );
+  const lev = Math.max(1, Math.min(exchangeMaxLev, Number(params.leverage.toFixed(2))));
   const feeRate = meta.feeRate;
   const maxSafeMargin = acc.cashRmb * 0.985;
-  const marginUsedRmb = Number(Math.min(marginBudgetRmb, maxSafeMargin).toFixed(2));
-  if (marginUsedRmb < 15_000) {
+  const targetMarginRmb = Number(Math.min(marginBudgetRmb, maxSafeMargin).toFixed(2));
+  if (targetMarginRmb < 15_000) {
     return { ok: false, message: '可用保证金不足 ¥1.5万' };
   }
 
-  const notionalRmb = Number((marginUsedRmb * lev).toFixed(2));
+  const targetNotionalRmb = targetMarginRmb * lev;
+  const rawQty = targetNotionalRmb / (execPrice * asset.fxToCny);
+  const qty = snapQtyToLotSize(rawQty, micro.lotSize);
+  if (qty <= 0) {
+    return {
+      ok: false,
+      message: `${asset.symbol} 保证金不足最小成交单位 (${micro.lotSize} ${asset.market === 'FUT' ? '手' : '股/张'})`,
+    };
+  }
+
+  const notionalRmb = Number((qty * execPrice * asset.fxToCny).toFixed(2));
+  const marginUsedRmb = Number((notionalRmb / lev).toFixed(2));
   const feeRmb = Number((notionalRmb * feeRate).toFixed(2));
   const totalCashOut = Number((marginUsedRmb + feeRmb).toFixed(2));
   if (totalCashOut > acc.cashRmb) {
     return { ok: false, message: '保证金加手续费超出可用现金' };
-  }
-
-  const rawQty = notionalRmb / (execPrice * asset.fxToCny);
-  const qty = Number(rawQty.toFixed(rawQty < 10 ? 8 : 6));
-  if (qty <= 0) {
-    return { ok: false, message: '折算数量为 0' };
   }
 
   const { mmr, stopLossPct, trailingDropPct } = computeRiskBoundsForLeverage(
@@ -781,6 +841,7 @@ export function openGlobalMarginPosition(
   );
 
   const todayStr = getShanghaiDateStr();
+  const todayUnrealizedNow = acc.positions.reduce((s, p) => s + p.unrealizedPnlRmb, 0);
   const totalEquityNow =
     acc.cashRmb +
     acc.positions.reduce((s, p) => s + p.marginUsedRmb + p.unrealizedPnlRmb, 0);
@@ -795,6 +856,7 @@ export function openGlobalMarginPosition(
     orderNotionalRmb: notionalRmb,
     totalEquityRmb: totalEquityNow,
     todayRealizedPnlRmb: todayRealizedNow,
+    todayUnrealizedPnlRmb: todayUnrealizedNow,
     stopLossPct,
     stopLossPrice,
     side,
@@ -837,7 +899,7 @@ export function openGlobalMarginPosition(
     const totalNotional = Number((newQty * execPrice * asset.fxToCny).toFixed(2));
     const entryCostNotional = newQty * weightedEntry * asset.fxToCny;
     const blendedLev = Number(
-      Math.max(1, Math.min(meta.maxLeverage, entryCostNotional / Math.max(1, totalMargin))).toFixed(2)
+      Math.max(1, Math.min(exchangeMaxLev, entryCostNotional / Math.max(1, totalMargin))).toFixed(2)
     );
     const blendedBounds = computeRiskBoundsForLeverage(
       asset.symbol,
@@ -860,6 +922,8 @@ export function openGlobalMarginPosition(
     existing.trailingCallbackPct = trailingCallbackPct ?? existing.trailingCallbackPct;
     existing.owner = actor === 'MANUAL' ? 'MANUAL' : (existing.owner ?? 'AI');
     existing.strategyId = existing.strategyId ?? strategyId;
+    existing.pairGroupId = pairGroupId ?? existing.pairGroupId;
+    existing.pairPartnerSymbol = pairPartnerSymbol ?? existing.pairPartnerSymbol;
     existing.peakPrice =
       side === 'LONG' && execPrice < existing.peakPrice * 0.99
         ? Math.max(existing.avgEntryPrice, execPrice)
@@ -909,6 +973,8 @@ export function openGlobalMarginPosition(
       maePct: 0,
       owner: actor,
       strategyId,
+      pairGroupId,
+      pairPartnerSymbol,
       entryReason: reason,
       entrySnapshot: asset.factorBreakdown,
       openedAt: new Date().toISOString(),
@@ -995,18 +1061,23 @@ export function closeGlobalMarginPosition(
   if (rawPrice <= 0 || fxToCny <= 0) {
     return { ok: false, message: '无效平仓价' };
   }
-  const price = Number(
-    (
-      rawPrice *
-      (pos.side === 'LONG' ? 1 - slippageBps / 10_000 : 1 + slippageBps / 10_000)
-    ).toPrecision(8)
+  const micro = resolveInstrumentMicrostructure({
+    symbol: pos.symbol,
+    market: pos.market,
+    priceHint: rawPrice,
+  });
+  const price = roundToTickSize(
+    rawPrice * (pos.side === 'LONG' ? 1 - slippageBps / 10_000 : 1 + slippageBps / 10_000),
+    micro.tickSize
   );
 
   const rawCloseQty = frac >= 0.99 ? pos.qty : pos.qty * frac;
-  const fullClose = frac >= 0.99 || pos.qty - rawCloseQty <= 1e-7;
-  const closeQty = fullClose
-    ? pos.qty
-    : Number(rawCloseQty.toFixed(pos.qty < 10 ? 8 : 6));
+  const snappedCloseQty = frac >= 0.99 ? pos.qty : snapQtyToLotSize(rawCloseQty, micro.lotSize);
+  const fullClose =
+    frac >= 0.99 ||
+    pos.qty - snappedCloseQty < micro.lotSize - 1e-9 ||
+    snappedCloseQty <= 0;
+  const closeQty = fullClose ? pos.qty : snappedCloseQty;
   const ratio = fullClose ? 1 : closeQty / Math.max(1e-9, pos.qty);
   const releasedMargin = fullClose
     ? Number(pos.marginUsedRmb.toFixed(2))
@@ -1193,10 +1264,13 @@ export function buildAllGlobalSummaries(
 export function matchPendingGlobalOrders(
   acc: GlobalSubAccountState,
   assetMap: Map<string, GlobalMarketAssetFactor>,
-  fx: GlobalFxRates
+  fx: GlobalFxRates,
+  options?: { nowMs?: number; allowTwap?: boolean }
 ): number {
   let filledCount = 0;
-  const nowIso = new Date().toISOString();
+  const nowMs = options?.nowMs ?? Date.now();
+  const allowTwap = options?.allowTwap !== false;
+  const nowIso = new Date(nowMs).toISOString();
   const working = [...(acc.pendingOrders ?? [])];
   const stillWorking: OmsOrder[] = [];
   const nextHistory = [...(acc.orderHistory ?? [])];
@@ -1214,6 +1288,16 @@ export function matchPendingGlobalOrders(
 
     const livePx = asset.price;
     if (ord.orderType === 'TWAP') {
+      if (!allowTwap) {
+        stillWorking.push(ord);
+        continue;
+      }
+      const intervalMs = Math.max(10, ord.twapIntervalSec ?? DEFAULT_TWAP_INTERVAL_SEC) * 1000;
+      const lastSliceMs = ord.lastSliceFilledAt ? Date.parse(ord.lastSliceFilledAt) : NaN;
+      if (Number.isFinite(lastSliceMs) && nowMs - lastSliceMs < intervalMs) {
+        stillWorking.push(ord);
+        continue;
+      }
       const totalSlices = Math.max(2, ord.twapTotalSlices ?? 4);
       const filledSlices = ord.twapFilledSlices ?? 0;
       const remSlices = Math.max(1, totalSlices - filledSlices);
@@ -1239,11 +1323,15 @@ export function matchPendingGlobalOrders(
         filledPx = res.fill?.price ?? livePx;
         errMsg = res.message;
       } else {
+        const targetTotalFrac = Math.max(0.1, Math.min(1, ord.closeFraction ?? 1));
+        const stepFrac = targetTotalFrac / totalSlices;
+        const remainingInitFrac = Math.max(stepFrac, 1 - filledSlices * stepFrac);
+        const sliceFrac = Math.min(1, stepFrac / remainingInitFrac);
         const res = closeGlobalMarginPosition(acc, {
           symbol: ord.symbol,
           price: livePx,
           fxToCny: asset.fxToCny > 0 ? asset.fxToCny : getFxToCny(asset.currency, fx),
-          fraction: 1 / remSlices,
+          fraction: sliceFrac,
           reason: `[TWAP平仓拆单 ${filledSlices + 1}/${totalSlices}] ${ord.note ?? ''}`.trim(),
           actor: ord.actor,
           strategyId: ord.strategyId,
@@ -1261,6 +1349,7 @@ export function matchPendingGlobalOrders(
           nextHistory.unshift({
             ...ord,
             twapFilledSlices: nextFilled,
+            lastSliceFilledAt: nowIso,
             status: 'FILLED',
             filledPrice: filledPx,
             filledAt: nowIso,
@@ -1270,6 +1359,7 @@ export function matchPendingGlobalOrders(
           stillWorking.push({
             ...ord,
             twapFilledSlices: nextFilled,
+            lastSliceFilledAt: nowIso,
             marginBudgetRmb: ord.marginBudgetRmb
               ? Math.max(0, ord.marginBudgetRmb - sliceMargin)
               : undefined,
@@ -1434,6 +1524,9 @@ export function evaluateGlobalKillSwitch(
   const rc = acc.riskControls ?? createDefaultRiskControls(45);
   if (rc.killSwitchActive) {
     return { triggered: true, reason: rc.killSwitchReason ?? '组合回撤熔断已激活' };
+  }
+  if (rc.maxDrawdownKillPct >= 100) {
+    return { triggered: false, reason: null };
   }
   const peak = Math.max(summary.peakEquityRmb, summary.initialCapitalRmb);
   const ddPct = peak > 0 ? ((peak - summary.totalEquityRmb) / peak) * 100 : 0;

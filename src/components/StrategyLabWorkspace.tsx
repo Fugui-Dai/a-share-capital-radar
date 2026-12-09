@@ -18,13 +18,19 @@ import {
 } from 'lucide-react';
 import type { ParamSweepPayload } from '@/app/api/paper/param-sweep/route';
 import type { ASharePoolStockItem } from '@/lib/eastmoney-etf';
-import type { BacktestHorizonDays, BacktestResult } from '@/lib/backtest-engine';
+import type {
+  BacktestHorizonDays,
+  BacktestResult,
+  BacktestScreeningRules,
+  BacktestUniverseMode,
+} from '@/lib/backtest-engine';
 import {
   evaluateCrossSectionalAlpha,
   type InstitutionalAlphaReport,
 } from '@/lib/quant-alpha-engine';
 import { ALL_MARKET_TABS, GLOBAL_MARKET_META, type AllMarketTabId } from '@/lib/global-markets';
 import type { GlobalMarketFeedBundle, GlobalPaperStoreSummary } from '@/lib/global-paper-types';
+import type { QuantTrainedMarketModel } from '@/lib/quant-ml-trainer';
 import {
   createDefaultRiskControls,
   createDefaultStrategySleeves,
@@ -53,6 +59,8 @@ const SLEEVE_KEYS: StrategySleeveId[] = [
   'breakout_momentum',
   'mean_reversion',
   'stealth_event',
+  'carry_basis',
+  'stat_arb_pairs',
 ];
 
 export default function StrategyLabWorkspace({
@@ -64,6 +72,14 @@ export default function StrategyLabWorkspace({
   onRefreshA,
   onRefreshGlobal,
 }: StrategyLabWorkspaceProps) {
+  const [labTab, setLabTab] = useState<'config' | 'backtest' | 'learning'>('config');
+  const [matrixHoverCell, setMatrixHoverCell] = useState<{
+    symbol: string;
+    name: string;
+    factorLabel: string;
+    z: number;
+    netAlphaBps: number;
+  } | null>(null);
   const isA = activeMarket === 'A';
   const activeAccount = isA ? summaryA : globalSummaries?.[activeMarket] ?? null;
 
@@ -99,12 +115,17 @@ export default function StrategyLabWorkspace({
             const valid = aPoolStocks.filter((s) => s.price > 0);
             if (valid.length < 3) return [];
             const alphaMap = evaluateCrossSectionalAlpha({
-              items: valid.map((s) => {
+              items: valid.slice(0, 60).map((s) => {
                 const prevPx = s.price / (1 + (s.changePct || 0) / 100);
+                const series =
+                  Array.isArray(s.recentCloses) && s.recentCloses.length >= 15
+                    ? s.recentCloses
+                    : [prevPx > 0 ? prevPx : s.price, s.price];
                 return {
                   symbol: s.tsCode,
-                  closes: [prevPx > 0 ? prevPx : s.price, s.price],
+                  closes: series,
                   changePct: s.changePct,
+                  atr14Pct: s.atr14Pct ?? null,
                   flowSignal: s.mainNetYi,
                   sector: s.sector,
                   peTtm: s.peTtm ?? null,
@@ -174,6 +195,12 @@ export default function StrategyLabWorkspace({
     );
     const topLongs = sortedByZ.slice(0, 4);
     const topShorts = sortedByZ.slice(-4).reverse();
+    const seenSym = new Set<string>();
+    const matrixAssets = [...sortedByZ.slice(0, 6), ...sortedByZ.slice(-4).reverse()].filter((a) => {
+      if (seenSym.has(a.symbol)) return false;
+      seenSym.add(a.symbol);
+      return true;
+    });
 
     return {
       totalAssets: assets.length,
@@ -184,6 +211,7 @@ export default function StrategyLabWorkspace({
       factorRows,
       topLongs,
       topShorts,
+      matrixAssets,
     };
   }, [activeMarket, globalFeeds, aPoolStocks]);
 
@@ -198,13 +226,16 @@ export default function StrategyLabWorkspace({
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      const s = activeAccount?.strategySleeves ?? createDefaultStrategySleeves();
+      const defaults = createDefaultStrategySleeves();
+      const s = activeAccount?.strategySleeves ?? defaults;
       setSleevesDraft({
-        trend_cta: { ...s.trend_cta },
-        breakout_momentum: { ...s.breakout_momentum },
-        mean_reversion: { ...s.mean_reversion },
-        stealth_event: { ...s.stealth_event },
-        manual: { ...s.manual },
+        trend_cta: { ...defaults.trend_cta, ...s.trend_cta },
+        breakout_momentum: { ...defaults.breakout_momentum, ...s.breakout_momentum },
+        mean_reversion: { ...defaults.mean_reversion, ...s.mean_reversion },
+        stealth_event: { ...defaults.stealth_event, ...s.stealth_event },
+        carry_basis: { ...defaults.carry_basis, ...(s.carry_basis ?? defaults.carry_basis) },
+        stat_arb_pairs: { ...defaults.stat_arb_pairs, ...(s.stat_arb_pairs ?? defaults.stat_arb_pairs) },
+        manual: { ...defaults.manual, ...s.manual },
       });
       const r = activeAccount?.riskControls ?? createDefaultRiskControls(isA ? 35 : 45);
       setRiskDraft({ ...r });
@@ -245,7 +276,7 @@ export default function StrategyLabWorkspace({
       setCfgNotice({
         ok: true,
         text: applyToAllGlobal
-          ? '已同步策略权重与熔断参数至全部 6 大海外市场'
+          ? '已同步策略权重与熔断参数至全部 7 大海外市场'
           : `已更新 ${isA ? 'A股' : GLOBAL_MARKET_META[activeMarket].shortLabel} 策略矩阵与风控参数`,
       });
     } catch (err) {
@@ -255,30 +286,131 @@ export default function StrategyLabWorkspace({
     }
   };
 
-  // Backtest State
+  // Backtest State + Visual Rule Screener Builder
   const [horizon, setHorizon] = useState<BacktestHorizonDays>(180);
+  const [universeMode, setUniverseMode] = useState<BacktestUniverseMode>('FIXED_BENCHMARK');
   const [btLoading, setBtLoading] = useState(false);
   const [btResult, setBtResult] = useState<BacktestResult | null>(null);
   const [btError, setBtError] = useState<string | null>(null);
+  const [showRuleBuilder, setShowRuleBuilder] = useState(false);
+  const [ruleDraft, setRuleDraft] = useState<{
+    minRoePct: string;
+    maxPeTtm: string;
+    minMainNetYi: string;
+    minMom20dPct: string;
+    maxAtrPct: string;
+    customStopLossPct: string;
+  }>({
+    minRoePct: '',
+    maxPeTtm: '',
+    minMainNetYi: '',
+    minMom20dPct: '',
+    maxAtrPct: '',
+    customStopLossPct: '',
+  });
 
-  const runBacktest = useCallback(async (mkt: AllMarketTabId, days: BacktestHorizonDays) => {
-    setBtLoading(true);
-    setBtError(null);
+  const runBacktest = useCallback(
+    async (mkt: AllMarketTabId, days: BacktestHorizonDays) => {
+      setBtLoading(true);
+      setBtError(null);
+      try {
+        const parseOpt = (s: string): number | null => {
+          const t = s.trim();
+          if (!t) return null;
+          const n = Number(t);
+          return Number.isFinite(n) ? n : null;
+        };
+        const screeningRules: BacktestScreeningRules = {
+          minRoePct: mkt === 'A' ? parseOpt(ruleDraft.minRoePct) : null,
+          maxPeTtm: mkt === 'A' ? parseOpt(ruleDraft.maxPeTtm) : null,
+          minMainNetYi: mkt === 'A' ? parseOpt(ruleDraft.minMainNetYi) : null,
+          minMom20dPct: parseOpt(ruleDraft.minMom20dPct),
+          maxAtrPct: parseOpt(ruleDraft.maxAtrPct),
+          customStopLossPct: parseOpt(ruleDraft.customStopLossPct),
+        };
+        const hasAnyRule = Object.values(screeningRules).some((v) => v !== null);
+        const res = await fetch('/api/paper/backtest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            market: mkt,
+            horizonDays: days,
+            ...(mkt === 'A' ? { universeMode } : {}),
+            ...(hasAnyRule ? { screeningRules } : {}),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json?.ok) throw new Error(json?.error || '回测执行失败');
+        setBtResult(json.result as BacktestResult);
+      } catch (err) {
+        setBtError(err instanceof Error ? err.message : '回测请求异常');
+      } finally {
+        setBtLoading(false);
+      }
+    },
+    [ruleDraft, universeMode]
+  );
+
+  // Walk-Forward ML Training & Calibration State
+  const [trainedModels, setTrainedModels] = useState<Partial<Record<AllMarketTabId, QuantTrainedMarketModel>>>({});
+  const [snapshotCounts, setSnapshotCounts] = useState<Partial<Record<AllMarketTabId, number>>>({});
+  const [trainLoading, setTrainLoading] = useState(false);
+  const [trainAllLoading, setTrainAllLoading] = useState(false);
+  const [trainBatchSummary, setTrainBatchSummary] = useState<string | null>(null);
+  const [trainError, setTrainError] = useState<string | null>(null);
+
+  const loadTrainedModels = useCallback(async () => {
     try {
-      const res = await fetch('/api/paper/backtest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ market: mkt, horizonDays: days }),
-      });
+      const res = await fetch('/api/paper/train', { cache: 'no-store' });
       const json = await res.json();
-      if (!res.ok || !json?.ok) throw new Error(json?.error || '回测执行失败');
-      setBtResult(json.result as BacktestResult);
-    } catch (err) {
-      setBtError(err instanceof Error ? err.message : '回测请求异常');
-    } finally {
-      setBtLoading(false);
+      if (res.ok && json?.ok) {
+        setTrainedModels(json.models ?? {});
+        setSnapshotCounts(json.snapshotCounts ?? {});
+      }
+    } catch {
+      // ignore transient fetch errors
     }
   }, []);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      void loadTrainedModels();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [loadTrainedModels]);
+
+  const handleRunWalkForwardTrain = async (mkt: AllMarketTabId | 'ALL') => {
+    if (mkt === 'ALL') setTrainAllLoading(true);
+    else setTrainLoading(true);
+    setTrainError(null);
+    setTrainBatchSummary(null);
+    try {
+      const res = await fetch('/api/paper/train', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ market: mkt }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) throw new Error(json?.error || 'Walk-Forward 训练失败');
+      if (mkt === 'ALL') {
+        const resList = Array.isArray(json.results)
+          ? (json.results as { market: string; ok: boolean; validationPassed?: boolean }[])
+          : [];
+        const okCount = resList.filter((x) => x.ok).length;
+        const passCount = resList.filter((x) => x.ok && x.validationPassed).length;
+        setTrainBatchSummary(`8 市场齐训完成：${okCount}/8 已生成模型（其中 ${passCount} 个通过 OOS 严格验收并自动接管实盘权重）`);
+      } else {
+        setTrainedModels((prev) => ({ ...prev, [mkt]: json.model as QuantTrainedMarketModel }));
+        setSnapshotCounts((prev) => ({ ...prev, [mkt]: Number(json.totalSnapshots ?? 0) }));
+      }
+      await loadTrainedModels();
+    } catch (err) {
+      setTrainError(err instanceof Error ? err.message : '训练异常');
+    } finally {
+      setTrainLoading(false);
+      setTrainAllLoading(false);
+    }
+  };
 
   // Evolution State
   const [evoProfiles, setEvoProfiles] = useState<Record<AllMarketTabId, EvolvedMarketStrategyProfile> | null>(null);
@@ -334,7 +466,7 @@ export default function StrategyLabWorkspace({
     }
   }, []);
 
-  const loadCorrelation = useCallback(async (mkt: AllMarketTabId) => {
+  const loadCorrelation = useCallback(async (mkt: AllMarketTabId | 'ALL') => {
     setCorrLoading(true);
     try {
       const res = await fetch(`/api/paper/correlation?market=${encodeURIComponent(mkt)}`, { cache: 'no-store' });
@@ -410,22 +542,48 @@ export default function StrategyLabWorkspace({
 
   return (
     <section className="vfx-panel-enter space-y-3 text-[13px] tabular-nums">
-      {/* Header + 7 Market Tabs */}
-      <div className="hud-frame flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
-          <Layers className="h-4 w-4 text-sky-400" />
-          <h2 className="text-sm font-bold text-white">多策略矩阵 · 风险引擎 · 历史回测实验室</h2>
+      {/* Header + Lab Sub-Tabs + Market Tabs */}
+      <div className="nb-vault-panel flex flex-col gap-2.5 rounded-2xl px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 items-center gap-3 overflow-x-auto">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <Layers className="h-4 w-4 shrink-0 text-sky-400" />
+            <h2 className="whitespace-nowrap text-sm font-bold text-white">策略与风控</h2>
+          </div>
+
+          <div className="inline-flex shrink-0 flex-nowrap rounded-xl border border-white/[0.08] bg-[#090d14] p-1 text-xs">
+            {(
+              [
+                { id: 'config', label: '策略配权与风控' },
+                { id: 'backtest', label: '历史回测检验' },
+                { id: 'learning', label: '学习日志与模型' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setLabTab(t.id)}
+                className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 font-bold transition ${
+                  labTab === t.id
+                    ? 'bg-sky-500/25 text-white ring-1 ring-sky-400/45'
+                    : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-1 rounded-lg border border-white/[0.08] bg-[#090d14] p-0.5 text-xs">
+
+        <div className="flex shrink-0 flex-nowrap gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#090d14] p-1 text-xs">
           {ALL_MARKET_TABS.map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => onMarketChange(m)}
-              className={`rounded-md px-2.5 py-1 font-semibold transition ${
+              className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 font-semibold transition ${
                 activeMarket === m
-                  ? 'bg-sky-500/25 text-white'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-sky-500/25 text-white ring-1 ring-sky-400/45'
+                  : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
               }`}
             >
               {m === 'A' ? 'A股 现货' : GLOBAL_MARKET_META[m].shortLabel}
@@ -434,23 +592,150 @@ export default function StrategyLabWorkspace({
         </div>
       </div>
 
-      {/* Top Row: 4-Sleeve Allocation Matrix (7 cols) + Portfolio Risk Guardrails (5 cols) */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <div className="hud-frame space-y-2.5 rounded-xl border p-3.5 xl:col-span-7">
+      {/* Tab 1: 6-Sleeve Allocation Matrix + Portfolio Risk Guardrails */}
+      {labTab === 'config' && (
+      <div className="space-y-3">
+        {/* Institutional One-Click Strategy Style Presets */}
+        <div className="v4-luminous-card flex flex-col gap-2 rounded-2xl px-4 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+            <span className="shrink-0 whitespace-nowrap font-bold text-white">机构策略模板一键套用：</span>
+            <span className="hidden truncate text-slate-400 sm:inline">选中后自动重配 6 策略权重（点右侧「保存策略配置」生效）</span>
+          </div>
+          <div className="flex shrink-0 flex-nowrap gap-1.5 overflow-x-auto">
+            {(
+              [
+                {
+                  id: 'momentum',
+                  label: '高频动量突破',
+                  weights: {
+                    trend_cta: { enabled: true, weightPct: 30 },
+                    breakout_momentum: { enabled: true, weightPct: 35 },
+                    mean_reversion: { enabled: true, weightPct: 10 },
+                    stealth_event: { enabled: true, weightPct: 15 },
+                    carry_basis: { enabled: false, weightPct: 0 },
+                    stat_arb_pairs: { enabled: true, weightPct: 10 },
+                  },
+                },
+                {
+                  id: 'balanced',
+                  label: '价值质量均衡',
+                  weights: {
+                    trend_cta: { enabled: true, weightPct: 25 },
+                    breakout_momentum: { enabled: true, weightPct: 15 },
+                    mean_reversion: { enabled: true, weightPct: 25 },
+                    stealth_event: { enabled: true, weightPct: 15 },
+                    carry_basis: { enabled: true, weightPct: 10 },
+                    stat_arb_pairs: { enabled: true, weightPct: 10 },
+                  },
+                },
+                {
+                  id: 'defensive',
+                  label: '全天候低波防御',
+                  weights: {
+                    trend_cta: { enabled: true, weightPct: 15 },
+                    breakout_momentum: { enabled: false, weightPct: 0 },
+                    mean_reversion: { enabled: true, weightPct: 25 },
+                    stealth_event: { enabled: true, weightPct: 10 },
+                    carry_basis: { enabled: true, weightPct: 25 },
+                    stat_arb_pairs: { enabled: true, weightPct: 25 },
+                  },
+                },
+              ] as {
+                id: string;
+                label: string;
+                weights: Partial<Record<StrategySleeveId, { enabled: boolean; weightPct: number }>>;
+              }[]
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setSleevesDraft((prev) => {
+                    const next = { ...prev };
+                    for (const k of SLEEVE_KEYS) {
+                      const patch = preset.weights[k];
+                      if (!patch) continue;
+                      next[k] = {
+                        ...prev[k],
+                        enabled: patch.enabled,
+                        weightPct: patch.weightPct,
+                      };
+                    }
+                    return next;
+                  });
+                  setCfgNotice({
+                    ok: true,
+                    text: `已预装「${preset.label}」权重配比，请点击「保存策略配置」应用`,
+                  });
+                }}
+                className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-sky-400/35 bg-sky-500/12 px-2.5 font-semibold text-sky-200 transition hover:bg-sky-500/24 hover:text-white"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+      <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
+        <div className="nb-vault-panel space-y-2.5 rounded-xl p-3.5 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
             <div>
-              <h3 className="text-xs font-bold text-white">4 大量化策略簇仓位与开关矩阵</h3>
-              <p className="text-[11px] text-slate-400">
-                可独立启停子策略或调整信号配权，AI 自动巡检时将按策略权重与波动率目标定仓
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-white">策略开关与权重配比</h3>
+                {(() => {
+                  const enabledWeightSum = SLEEVE_KEYS.reduce(
+                    (s, k) => s + (sleevesDraft[k]?.enabled ? sleevesDraft[k]?.weightPct ?? 0 : 0),
+                    0
+                  );
+                  return (
+                    <span
+                      className={`rounded px-2 py-0.5 font-mono text-xs font-bold ${
+                        enabledWeightSum === 100
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/20 text-amber-200'
+                      }`}
+                    >
+                      启用合计 {enabledWeightSum}%
+                    </span>
+                  );
+                })()}
+              </div>
+              <p className="mt-0.5 text-xs text-slate-400">
+                可独立启停子策略或调整信号配权，AI 自动交易时按权重分配仓位
               </p>
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const activeKeys = SLEEVE_KEYS.filter((k) => sleevesDraft[k]?.enabled);
+                  const total = activeKeys.reduce((s, k) => s + (sleevesDraft[k]?.weightPct ?? 0), 0);
+                  if (activeKeys.length === 0 || total <= 0) return;
+                  setSleevesDraft((prev) => {
+                    const next = { ...prev };
+                    let acc = 0;
+                    activeKeys.forEach((k, idx) => {
+                      const val =
+                        idx === activeKeys.length - 1
+                          ? Math.max(5, 100 - acc)
+                          : Math.max(5, Math.round(((prev[k].weightPct / total) * 100) / 5) * 5);
+                      acc += val;
+                      next[k] = { ...prev[k], weightPct: val };
+                    });
+                    return next;
+                  });
+                }}
+                className="h-8 cursor-pointer rounded-lg border border-white/[0.12] bg-[#131924] px-3 text-xs font-medium text-slate-200 hover:border-amber-400/50"
+              >
+                归一化至100%
+              </button>
               {!isA && (
                 <button
                   type="button"
                   disabled={savingCfg}
                   onClick={() => handleSaveConfig(true)}
-                  className="rounded-lg border border-white/[0.12] bg-[#131924] px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-sky-400/50"
+                  className="h-8 cursor-pointer rounded-lg border border-white/[0.12] bg-[#131924] px-3 text-xs font-medium text-slate-200 hover:border-sky-400/50"
                 >
                   同步到全部海外池
                 </button>
@@ -459,9 +744,9 @@ export default function StrategyLabWorkspace({
                 type="button"
                 disabled={savingCfg}
                 onClick={() => handleSaveConfig(false)}
-                className="rounded-lg bg-sky-600 px-3 py-1 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="h-8 cursor-pointer rounded-lg bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
               >
-                {savingCfg ? '保存中...' : '应用策略配置'}
+                {savingCfg ? '保存中...' : '保存策略配置'}
               </button>
             </div>
           </div>
@@ -488,13 +773,13 @@ export default function StrategyLabWorkspace({
                           [key]: { ...prev[key], enabled: !prev[key].enabled },
                         }))
                       }
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      className={`h-7 cursor-pointer rounded-full px-3 text-xs font-bold transition ${
                         s.enabled
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-slate-800 text-slate-400'
+                          ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                          : 'bg-slate-800 text-slate-400 hover:text-white'
                       }`}
                     >
-                      {s.enabled ? '运行中' : '已停用'}
+                      {s.enabled ? '已开启' : '已停用'}
                     </button>
                   </div>
                   <p className="mt-1 text-[11px] leading-snug text-slate-400">{s.desc}</p>
@@ -538,12 +823,12 @@ export default function StrategyLabWorkspace({
         </div>
 
         {/* Portfolio Risk Guardrails & Kill-Switch */}
-        <div className="hud-frame flex flex-col justify-between space-y-2.5 rounded-xl border p-3.5 xl:col-span-5">
+        <div className="holo-glass flex flex-col justify-between space-y-2.5 rounded-xl border p-3.5 xl:col-span-5">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-amber-300" />
-                <h3 className="text-xs font-bold text-white">组合风控护栏与 Kill-Switch 熔断</h3>
+                <h3 className="text-xs font-bold text-white">组合风控护栏与熔断总闸</h3>
               </div>
               <span
                 className={`rounded px-2 py-0.5 text-[11px] font-bold ${
@@ -559,15 +844,15 @@ export default function StrategyLabWorkspace({
             <div className="space-y-2 rounded-xl border border-white/[0.07] bg-[#090d14] p-3 text-xs">
               <div>
                 <div className="mb-1 flex justify-between">
-                  <span className="text-slate-300">净值峰值最大回撤熔断线</span>
+                  <span className="text-slate-300">最大回撤熔断线</span>
                   <span className="font-mono font-bold text-amber-300">
-                    -{riskDraft.maxDrawdownKillPct}%
+                    {riskDraft.maxDrawdownKillPct >= 100 ? '不限制' : `-${riskDraft.maxDrawdownKillPct}%`}
                   </span>
                 </div>
                 <input
                   type="range"
                   min={5}
-                  max={35}
+                  max={100}
                   step={1}
                   value={riskDraft.maxDrawdownKillPct}
                   onChange={(e) =>
@@ -582,15 +867,15 @@ export default function StrategyLabWorkspace({
 
               <div>
                 <div className="mb-1 flex justify-between">
-                  <span className="text-slate-300">组合年化目标波动率 (Vol-Target)</span>
+                  <span className="text-slate-300">年化波动率调控</span>
                   <span className="font-mono font-bold text-sky-300">
-                    {riskDraft.volTargetPct}%
+                    {riskDraft.volTargetPct >= 100 ? '不限制' : `${riskDraft.volTargetPct}%`}
                   </span>
                 </div>
                 <input
                   type="range"
                   min={8}
-                  max={40}
+                  max={100}
                   step={1}
                   value={riskDraft.volTargetPct}
                   onChange={(e) =>
@@ -607,13 +892,13 @@ export default function StrategyLabWorkspace({
                 <div className="mb-1 flex justify-between">
                   <span className="text-slate-300">单标的最大仓位硬顶</span>
                   <span className="font-mono font-bold text-slate-100">
-                    {riskDraft.maxSingleWeightPct}%
+                    {riskDraft.maxSingleWeightPct >= 100 ? '100% (不限)' : `${riskDraft.maxSingleWeightPct}%`}
                   </span>
                 </div>
                 <input
                   type="range"
                   min={10}
-                  max={55}
+                  max={100}
                   step={5}
                   value={riskDraft.maxSingleWeightPct}
                   onChange={(e) =>
@@ -630,14 +915,16 @@ export default function StrategyLabWorkspace({
                 <div className="mb-1 flex justify-between">
                   <span className="text-slate-300">日内最大亏损熔断线 (Daily Loss)</span>
                   <span className="font-mono font-bold text-rose-300">
-                    -{riskDraft.dailyLossLimitPct ?? 8}%
+                    {(riskDraft.dailyLossLimitPct ?? 8) >= 100
+                      ? '不限制'
+                      : `-${riskDraft.dailyLossLimitPct ?? 8}%`}
                   </span>
                 </div>
                 <input
                   type="range"
                   min={2}
-                  max={20}
-                  step={0.5}
+                  max={100}
+                  step={1}
                   value={riskDraft.dailyLossLimitPct ?? 8}
                   onChange={(e) =>
                     setRiskDraft((prev) => ({
@@ -653,14 +940,16 @@ export default function StrategyLabWorkspace({
                 <div className="mb-1 flex justify-between">
                   <span className="text-slate-300">单笔委托名义上限 (Notional Cap)</span>
                   <span className="font-mono font-bold text-indigo-300">
-                    ¥{Math.round((riskDraft.maxSingleOrderNotionalRmb ?? 1_500_000) / 10_000)}万
+                    {(riskDraft.maxSingleOrderNotionalRmb ?? 1_500_000) >= 100_000_000
+                      ? '不限制'
+                      : `¥${Math.round((riskDraft.maxSingleOrderNotionalRmb ?? 1_500_000) / 10_000)}万`}
                   </span>
                 </div>
                 <input
                   type="range"
                   min={200_000}
-                  max={5_000_000}
-                  step={100_000}
+                  max={100_000_000}
+                  step={200_000}
                   value={riskDraft.maxSingleOrderNotionalRmb ?? 1_500_000}
                   onChange={(e) =>
                     setRiskDraft((prev) => ({
@@ -680,61 +969,242 @@ export default function StrategyLabWorkspace({
                 ? riskDraft.killSwitchReason ?? '已触发组合回撤熔断，AI 已停止新开仓'
                 : '当账户自高点回撤触及阈值时自动冻结 AI 开新仓'}
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                setRiskDraft((prev) => ({
-                  ...prev,
-                  killSwitchActive: !prev.killSwitchActive,
-                  killSwitchReason: !prev.killSwitchActive ? '交易员手动触发紧急熔断' : null,
-                }))
-              }
-              className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-bold ${
-                riskDraft.killSwitchActive
-                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
-                  : 'border-red-400/40 bg-red-500/15 text-red-200'
-              }`}
-            >
-              {riskDraft.killSwitchActive ? '解除熔断' : '手动熔断'}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setRiskDraft((prev) => ({
+                    ...prev,
+                    killSwitchActive: !prev.killSwitchActive,
+                    killSwitchReason: !prev.killSwitchActive ? '交易员手动触发紧急熔断' : null,
+                  }))
+                }
+                className={`h-8 shrink-0 cursor-pointer rounded-lg border px-3 text-xs font-bold ${
+                  riskDraft.killSwitchActive
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                    : 'border-red-400/40 bg-red-500/15 text-red-200'
+                }`}
+              >
+                {riskDraft.killSwitchActive ? '解除熔断' : '手动熔断'}
+              </button>
+              <button
+                type="button"
+                disabled={savingCfg}
+                onClick={() => handleSaveConfig(false)}
+                className="h-8 shrink-0 cursor-pointer rounded-lg bg-amber-500/25 px-3 text-xs font-bold text-amber-100 ring-1 ring-amber-400/45 transition hover:bg-amber-500/35 disabled:opacity-50"
+              >
+                {savingCfg ? '保存中...' : '保存风控'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+      </div>
+      )}
 
-      {/* Bottom Row: Historical Backtest Engine (7 cols) + Self-Evolution Factor IC (5 cols) */}
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <div className="hud-frame space-y-2.5 rounded-xl border p-3.5 xl:col-span-7">
+      {/* Tab 2: Historical Backtest Engine & Parameter Sweep */}
+      {labTab === 'backtest' && (
+      <div className="space-y-3">
+      <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
+        <div className="nb-vault-panel space-y-2.5 rounded-xl p-3.5 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
             <div className="flex items-center gap-2">
               <FlaskConical className="h-4 w-4 text-sky-400" />
-              <h3 className="text-xs font-bold text-white">无未来函数历史回测引擎</h3>
+              <h3 className="text-sm font-bold text-white">历史实盘回测检验</h3>
             </div>
-            <div className="flex items-center gap-1.5">
-              {([90, 180, 250] as BacktestHorizonDays[]).map((d) => (
+            <div className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto">
+              {activeMarket === 'A' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setUniverseMode((m) => (m === 'FIXED_BENCHMARK' ? 'LIVE_POOL' : 'FIXED_BENCHMARK'))
+                  }
+                  title="固定基准池杜绝用今日ROE/主力净流倒推历史的选股前视偏差"
+                  className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition ${
+                    universeMode === 'FIXED_BENCHMARK'
+                      ? 'border-emerald-400/55 bg-emerald-500/18 text-emerald-200'
+                      : 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                  }`}
+                >
+                  {universeMode === 'FIXED_BENCHMARK' ? '无前视基准池' : '实时池对照'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowRuleBuilder((v) => !v)}
+                className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition ${
+                  showRuleBuilder
+                    ? 'border-amber-400/55 bg-amber-500/20 text-amber-200'
+                    : 'border-white/[0.1] bg-[#090d14] text-slate-300 hover:text-white'
+                }`}
+              >
+                条件构造器
+              </button>
+              {([90, 180, 250, 500, 750] as BacktestHorizonDays[]).map((d) => (
                 <button
                   key={d}
                   type="button"
                   onClick={() => setHorizon(d)}
-                  className={`rounded-md border px-2 py-0.5 font-mono text-xs ${
+                  className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border px-2.5 font-mono text-xs font-semibold ${
                     horizon === d
                       ? 'border-sky-400/60 bg-sky-500/20 text-white'
-                      : 'border-white/[0.08] bg-[#090d14] text-slate-400'
+                      : 'border-white/[0.08] bg-[#090d14] text-slate-300 hover:text-white'
                   }`}
                 >
-                  {d}D
+                  {d}日
                 </button>
               ))}
               <button
                 type="button"
                 disabled={btLoading}
                 onClick={() => runBacktest(activeMarket, horizon)}
-                className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="inline-flex h-8 min-w-[112px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-sky-600 px-3 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
               >
-                {btLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
-                <span>{btLoading ? '回测中...' : '运行真实历史回测'}</span>
+                {btLoading ? <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
+                <span>{btLoading ? '计算中...' : '运行回测'}</span>
               </button>
             </div>
           </div>
+
+          {/* Visual Rule Screener Backtest Builder */}
+          {showRuleBuilder && (
+            <div className="space-y-2 rounded-xl border border-amber-400/25 bg-[#080c14] p-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="font-bold text-amber-200">
+                  可视化选股条件与风控公式（留空则使用默认多因子）
+                </span>
+                <div className="flex flex-wrap gap-1">
+                  {isA && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRuleDraft({
+                            minRoePct: '15',
+                            maxPeTtm: '25',
+                            minMainNetYi: '0',
+                            minMom20dPct: '0',
+                            maxAtrPct: '5.5',
+                            customStopLossPct: '6',
+                          })
+                        }
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] text-sky-200 hover:bg-sky-500/20"
+                      >
+                        蓝筹价值 (ROE≥15·PE≤25)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRuleDraft({
+                            minRoePct: '10',
+                            maxPeTtm: '',
+                            minMainNetYi: '0.5',
+                            minMom20dPct: '3',
+                            maxAtrPct: '6.5',
+                            customStopLossPct: '7',
+                          })
+                        }
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] text-red-200 hover:bg-red-500/20"
+                      >
+                        主力强动量 (净入≥0.5亿)
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRuleDraft({
+                        minRoePct: '',
+                        maxPeTtm: '',
+                        minMainNetYi: '',
+                        minMom20dPct: '',
+                        maxAtrPct: '',
+                        customStopLossPct: '',
+                      })
+                    }
+                    className="rounded border border-white/[0.1] px-2 py-0.5 text-[10px] text-slate-400 hover:text-white"
+                  >
+                    清空重置
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {isA && (
+                  <>
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400">ROE ≥ (%)</span>
+                      <input
+                        type="number"
+                        step="1"
+                        value={ruleDraft.minRoePct}
+                        onChange={(e) => setRuleDraft((p) => ({ ...p, minRoePct: e.target.value }))}
+                        placeholder="如 15"
+                        className="w-full rounded border border-white/[0.1] bg-[#0b0f17] px-2 py-1 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400">PE(TTM) ≤</span>
+                      <input
+                        type="number"
+                        step="1"
+                        value={ruleDraft.maxPeTtm}
+                        onChange={(e) => setRuleDraft((p) => ({ ...p, maxPeTtm: e.target.value }))}
+                        placeholder="如 25"
+                        className="w-full rounded border border-white/[0.1] bg-[#0b0f17] px-2 py-1 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400">主力净入 ≥ (亿)</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={ruleDraft.minMainNetYi}
+                        onChange={(e) => setRuleDraft((p) => ({ ...p, minMainNetYi: e.target.value }))}
+                        placeholder="如 0.3"
+                        className="w-full rounded border border-white/[0.1] bg-[#0b0f17] px-2 py-1 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                      />
+                    </label>
+                  </>
+                )}
+                <label className="space-y-0.5">
+                  <span className="text-[10px] text-slate-400">20日动量 ≥ (%)</span>
+                  <input
+                    type="number"
+                    step="1"
+                    value={ruleDraft.minMom20dPct}
+                    onChange={(e) => setRuleDraft((p) => ({ ...p, minMom20dPct: e.target.value }))}
+                    placeholder="如 0"
+                    className="w-full rounded border border-white/[0.1] bg-[#0b0f17] px-2 py-1 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="text-[10px] text-slate-400">日均ATR ≤ (%)</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={ruleDraft.maxAtrPct}
+                    onChange={(e) => setRuleDraft((p) => ({ ...p, maxAtrPct: e.target.value }))}
+                    placeholder="如 5.5"
+                    className="w-full rounded border border-white/[0.1] bg-[#0b0f17] px-2 py-1 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                  />
+                </label>
+                <label className="space-y-0.5">
+                  <span className="text-[10px] text-slate-400">硬止损幅度 (%)</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={ruleDraft.customStopLossPct}
+                    onChange={(e) =>
+                      setRuleDraft((p) => ({ ...p, customStopLossPct: e.target.value }))
+                    }
+                    placeholder="默认ATR"
+                    className="w-full rounded border border-white/[0.1] bg-[#0b0f17] px-2 py-1 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
 
           {btError && (
             <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-2 text-xs text-red-200">
@@ -892,17 +1362,93 @@ export default function StrategyLabWorkspace({
                 }))}
                 height={96}
               />
+
+              {/* Tier 3: Monthly Return Calendar Heatmap Matrix */}
+              {btResult.monthlyMatrix && btResult.monthlyMatrix.length > 0 && (
+                <div className="space-y-1.5 rounded-lg border border-white/[0.07] bg-[#080c13] p-2.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-slate-200">
+                      月度收益日历热力矩阵 (Monthly Return %)
+                    </span>
+                    {btResult.screeningSummary && (
+                      <span className="font-mono text-[10px] text-amber-200">
+                        筛选条件: {btResult.screeningSummary}
+                      </span>
+                    )}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse font-mono text-[10px] tabular-nums">
+                      <thead>
+                        <tr className="text-slate-400">
+                          <th className="p-1 text-left font-semibold">年份</th>
+                          {['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'].map(
+                            (m) => (
+                              <th key={m} className="p-1 text-center font-medium">
+                                {m}
+                              </th>
+                            )
+                          )}
+                          <th className="p-1 text-right font-bold text-slate-200">年度</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {btResult.monthlyMatrix.map((row) => (
+                          <tr key={row.year} className="border-t border-white/[0.05]">
+                            <td className="p-1 font-bold text-slate-300">{row.year}</td>
+                            {row.months.map((val, idx) => {
+                              const cls =
+                                val === null
+                                  ? 'bg-white/[0.02] text-slate-600'
+                                  : val >= 5
+                                    ? 'bg-red-500/35 text-red-100 font-bold'
+                                    : val > 0
+                                      ? 'bg-red-500/18 text-red-200'
+                                      : val <= -5
+                                        ? 'bg-emerald-500/32 text-emerald-100 font-bold'
+                                        : val < 0
+                                          ? 'bg-emerald-500/16 text-emerald-200'
+                                          : 'bg-slate-800/40 text-slate-300';
+                              return (
+                                <td key={`${row.year}-${idx}`} className="p-0.5 text-center">
+                                  <div className={`rounded px-1 py-1 ${cls}`}>
+                                    {val === null ? '--' : `${val > 0 ? '+' : ''}${val.toFixed(1)}`}
+                                  </div>
+                                </td>
+                              );
+                            })}
+                            <td className="p-1 text-right font-bold">
+                              <span
+                                className={
+                                  row.yearReturnPct === null
+                                    ? 'text-slate-500'
+                                    : row.yearReturnPct >= 0
+                                      ? 'text-red-300'
+                                      : 'text-emerald-300'
+                                }
+                              >
+                                {row.yearReturnPct === null
+                                  ? '--'
+                                  : `${row.yearReturnPct >= 0 ? '+' : ''}${row.yearReturnPct.toFixed(1)}%`}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex h-[270px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.1] bg-[#090d14] text-xs text-slate-400">
               <Activity className="h-5 w-5 text-slate-500" />
-              <span>点击右上角「运行真实历史回测」，在真实日 K 上检验策略夏普、回撤与 Alpha</span>
+              <span>点击右上角「运行历史回测」，在真实日 K 上检验策略夏普、回撤与 Alpha</span>
             </div>
           )}
         </div>
 
         {/* Self-Evolution Factor IC & Shadow Promotion */}
-        <div className="hud-frame flex flex-col justify-between space-y-2.5 rounded-xl border p-3.5 xl:col-span-5">
+        <div className="holo-glass flex flex-col justify-between space-y-2.5 rounded-xl border p-3.5 xl:col-span-5">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
               <div className="flex items-center gap-1.5">
@@ -914,7 +1460,7 @@ export default function StrategyLabWorkspace({
                   type="button"
                   disabled={evoBusy}
                   onClick={handleShadowPromote}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/15 px-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>90日影子晋级</span>
@@ -923,7 +1469,7 @@ export default function StrategyLabWorkspace({
                   type="button"
                   disabled={evoBusy}
                   onClick={handleRollback}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-[#131924] px-2 py-1 text-xs text-slate-300 hover:text-white disabled:opacity-50"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-white/[0.12] bg-[#131924] px-2.5 text-xs text-slate-300 hover:text-white disabled:opacity-50"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>回滚基线</span>
@@ -983,9 +1529,14 @@ export default function StrategyLabWorkspace({
           )}
         </div>
       </div>
+      </div>
+      )}
 
+      {/* Tab 3: Learning Journal, Correlation & Model Calibration */}
+      {labTab === 'learning' && (
+      <div className="space-y-3">
       {/* Portfolio Correlation Heatmap & Diversification Guard */}
-      <div className="hud-frame space-y-2.5 rounded-xl border p-3.5">
+      <div className="holo-glass space-y-2.5 rounded-xl border p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
           <div className="flex items-center gap-2">
             <Network className="h-4 w-4 text-sky-400" />
@@ -1018,11 +1569,19 @@ export default function StrategyLabWorkspace({
             <button
               type="button"
               disabled={corrLoading}
+              onClick={() => void loadCorrelation('ALL')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 text-xs text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
+            >
+              <span>跨8池矩阵</span>
+            </button>
+            <button
+              type="button"
+              disabled={corrLoading}
               onClick={() => void loadCorrelation(activeMarket)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0b1019] px-2.5 py-1 text-xs text-slate-200 hover:border-sky-400/40 hover:text-white disabled:opacity-50"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0b1019] px-2.5 text-xs text-slate-200 hover:border-sky-400/40 hover:text-white disabled:opacity-50"
             >
               <RefreshCw className={`h-3 w-3 ${corrLoading ? 'animate-spin' : ''}`} />
-              <span>刷新矩阵</span>
+              <span>刷新当前</span>
             </button>
           </div>
         </div>
@@ -1050,14 +1609,15 @@ export default function StrategyLabWorkspace({
                     {corrData.symbols.map((colSym, c) => {
                       const val = corrData.matrix[r]?.[c] ?? 0;
                       const isDiag = r === c;
+                      // Only high POSITIVE correlation duplicates Beta risk; negative correlation is a natural portfolio hedge (sky blue)
                       const cellCls = isDiag
                         ? 'bg-slate-800/70 text-slate-400'
-                        : Math.abs(val) >= 0.72
+                        : val >= 0.72
                           ? 'bg-red-500/25 text-red-200 font-bold'
-                          : Math.abs(val) >= 0.45
+                          : val >= 0.45
                             ? 'bg-amber-500/20 text-amber-200'
                             : val <= -0.15
-                              ? 'bg-sky-500/20 text-sky-200'
+                              ? 'bg-sky-500/20 text-sky-200 font-semibold'
                               : 'bg-emerald-500/15 text-emerald-200';
                       return (
                         <td key={colSym} className="p-1 text-center">
@@ -1082,7 +1642,7 @@ export default function StrategyLabWorkspace({
       </div>
 
       {/* VectorBT-Style 2D Parameter Plateau Heatmap (MA Window x Stop-Loss %) */}
-      <div className="hud-frame space-y-2.5 rounded-xl border p-3.5">
+      <div className="holo-glass space-y-2.5 rounded-xl border p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
           <div className="flex items-center gap-2">
             <FlaskConical className="h-4 w-4 text-amber-300" />
@@ -1117,7 +1677,7 @@ export default function StrategyLabWorkspace({
               type="button"
               disabled={sweepLoading}
               onClick={() => void runParamSweep(activeMarket)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-200 ring-1 ring-amber-400/40 transition hover:bg-amber-500/30 disabled:opacity-50"
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-amber-500/20 px-3 text-xs font-bold text-amber-200 ring-1 ring-amber-400/40 transition hover:bg-amber-500/30 disabled:opacity-50"
             >
               {sweepLoading ? (
                 <RefreshCw className="h-3 w-3 animate-spin" />
@@ -1203,7 +1763,7 @@ export default function StrategyLabWorkspace({
       </div>
 
       {/* High-Flyer Style Real 12-Factor Cross-Sectional Diagnostics & TCA Leaders */}
-      <div className="hud-frame rounded-xl border p-3.5">
+      <div className="holo-glass rounded-2xl p-3.5">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-sky-400" />
@@ -1356,17 +1916,353 @@ export default function StrategyLabWorkspace({
                 </div>
               </div>
             </div>
+
+            {/* 12-Factor Neural Activation Matrix Heatmap (Video 2 Bottom-Right — 100% Real Cross-Sectional Z-Scores) */}
+            {crossSectionalAlpha.matrixAssets.length > 0 && crossSectionalAlpha.factorRows.length > 0 && (
+              <div
+                onMouseLeave={() => setMatrixHoverCell(null)}
+                className="rounded-lg border border-white/[0.07] bg-[#070b13] p-3 xl:col-span-12"
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                    <span className="font-bold text-white">12因子神经激活发光矩阵</span>
+                    <span className="font-mono text-[10px] text-slate-400">
+                      NEURAL ACTIVATION MATRIX · {crossSectionalAlpha.matrixAssets.length} 标的 × {Math.min(12, crossSectionalAlpha.factorRows.length)} 因子
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 font-mono text-[10px] text-slate-300">
+                    {matrixHoverCell ? (
+                      <span className="rounded border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-sky-100">
+                        {matrixHoverCell.name} ({matrixHoverCell.symbol}) · {matrixHoverCell.factorLabel}:{' '}
+                        <strong className={matrixHoverCell.z >= 0 ? 'text-red-300' : 'text-emerald-300'}>
+                          {matrixHoverCell.z >= 0 ? '+' : ''}
+                          {matrixHoverCell.z.toFixed(2)}σ
+                        </strong>{' '}
+                        (净Alpha {matrixHoverCell.netAlphaBps >= 0 ? '+' : ''}
+                        {matrixHoverCell.netAlphaBps}bps)
+                      </span>
+                    ) : (
+                      <>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-[2px] bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+                          <span>强多 Z≥+1.2</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-[2px] bg-amber-400/80" />
+                          <span>微多</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-[2px] bg-slate-700/70" />
+                          <span>中性</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
+                          <span>空头 Z≤-1.2</span>
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <div className="min-w-[640px] space-y-1 font-mono text-[10px]">
+                    <div
+                      className="grid items-center gap-1 text-slate-400"
+                      style={{
+                        gridTemplateColumns: `112px repeat(${Math.min(12, crossSectionalAlpha.factorRows.length)}, minmax(0, 1fr))`,
+                      }}
+                    >
+                      <span>标的 / 因子</span>
+                      {crossSectionalAlpha.factorRows.slice(0, 12).map((fr) => (
+                        <span key={`hdr-${fr.key}`} className="truncate text-center" title={fr.label}>
+                          {fr.label.slice(0, 4)}
+                        </span>
+                      ))}
+                    </div>
+                    {crossSectionalAlpha.matrixAssets.map((asset) => {
+                      const rep = asset.alphaReport!;
+                      const fMap = new Map<string, number>(rep.factors.map((f) => [f.key, f.zScore]));
+                      return (
+                        <div
+                          key={`mat-${asset.symbol}`}
+                          className="grid items-center gap-1"
+                          style={{
+                            gridTemplateColumns: `112px repeat(${Math.min(12, crossSectionalAlpha.factorRows.length)}, minmax(0, 1fr))`,
+                          }}
+                        >
+                          <span className="truncate font-sans text-[11px] font-semibold text-slate-200" title={`${asset.name} (${asset.symbol})`}>
+                            {asset.name}
+                          </span>
+                          {crossSectionalAlpha.factorRows.slice(0, 12).map((fr) => {
+                            const z = fMap.get(fr.key) ?? 0;
+                            const absZ = Math.abs(z);
+                            const cellBg =
+                              z >= 1.2
+                                ? 'bg-red-500/85 text-white shadow-[0_0_10px_-2px_rgba(239,68,68,0.8)]'
+                                : z >= 0.45
+                                  ? 'bg-amber-400/65 text-slate-950'
+                                  : z <= -1.2
+                                    ? 'bg-emerald-400/80 text-slate-950 shadow-[0_0_10px_-2px_rgba(52,211,153,0.75)]'
+                                    : z <= -0.45
+                                      ? 'bg-sky-500/45 text-sky-100'
+                                      : 'bg-slate-800/75 text-slate-400';
+                            const isHotCell =
+                              matrixHoverCell?.symbol === asset.symbol &&
+                              matrixHoverCell?.factorLabel === fr.label;
+                            return (
+                              <div
+                                key={`cell-${asset.symbol}-${fr.key}`}
+                                onMouseEnter={() =>
+                                  setMatrixHoverCell({
+                                    symbol: asset.symbol,
+                                    name: asset.name,
+                                    factorLabel: fr.label,
+                                    z,
+                                    netAlphaBps: rep.netAlphaBps,
+                                  })
+                                }
+                                title={`${asset.name} · ${fr.label}: ${z >= 0 ? '+' : ''}${z.toFixed(2)}σ`}
+                                className={`flex h-5 cursor-crosshair items-center justify-center rounded-[3px] font-bold transition ${cellBg} ${
+                                  isHotCell ? 'ring-1 ring-white' : absZ < 0.25 ? 'opacity-70' : ''
+                                }`}
+                              >
+                                {absZ >= 0.35 ? `${z >= 0 ? '+' : ''}${z.toFixed(1)}` : '·'}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex h-20 items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#090d14] text-xs text-slate-400">
             {isA
-              ? 'A 股截面多因子在「量化交易台」实时拉取 500 标的行情后展示，或切换上方美股 / 日股 / 韩股 / 台股 / 期货 / 加密查看全市场实时 12 因子截面诊断'
+              ? '正在同步 A 股 18 因子实时横截面快照，或切换上方海外市场查看全球实时截面诊断'
               : '正在等待该市场实时行情因子采样（严禁展示模拟兜底数）'}
           </div>
         )}
       </div>
+      {/* Walk-Forward Ridge Alpha + Triple-Barrier Meta-Labeling ML Training Panel */}
+      {(() => {
+        const mlModel = trainedModels[activeMarket];
+        const snapCount = snapshotCounts[activeMarket] ?? mlModel?.sampleCount ?? 0;
+        const sortedWeights = mlModel
+          ? Object.entries(mlModel.ridge.weights).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+          : [];
+        const maxAbsW = Math.max(
+          0.5,
+          ...sortedWeights.map(([, w]) => Math.abs(w))
+        );
+        return (
+          <div className="holo-glass space-y-3 rounded-xl border p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="h-4 w-4 text-sky-400" />
+                <h3 className="text-xs font-bold text-white">
+                  Purged Walk-Forward ML 训练与因子正交验证（{isA ? 'A股' : GLOBAL_MARKET_META[activeMarket].shortLabel}）
+                </h3>
+                <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                  特征库样本 {snapCount} 条
+                </span>
+                {mlModel?.selectedLambda && (
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-sky-200">
+                    CV调优 λ={mlModel.selectedLambda}
+                  </span>
+                )}
+                {typeof mlModel?.psiDriftScore === 'number' && (
+                  <span
+                    className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+                      mlModel.driftWarning
+                        ? 'bg-red-500/20 font-bold text-red-200'
+                        : 'bg-white/[0.06] text-slate-300'
+                    }`}
+                  >
+                    PSI 漂移 {mlModel.psiDriftScore.toFixed(3)}
+                    {mlModel.driftWarning ? ' · 建议重训' : ''}
+                  </span>
+                )}
+                {mlModel && (
+                  <span
+                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      mlModel.validationPassed
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-amber-500/20 text-amber-200'
+                    }`}
+                  >
+                    {mlModel.validationPassed ? 'OOS 验证通过 · 已接管打分权重' : 'OOS 偏弱 · 保持基线保守权重'}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                  全局已落盘 {Object.keys(trainedModels).length}/8 市场
+                </span>
+                <button
+                  type="button"
+                  disabled={trainLoading || trainAllLoading}
+                  onClick={() => void handleRunWalkForwardTrain('ALL')}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-indigo-400/40 bg-indigo-500/20 px-2.5 text-xs font-bold text-indigo-100 transition hover:bg-indigo-500/30 disabled:opacity-50"
+                >
+                  {trainAllLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                  <span>{trainAllLoading ? '8市场齐训中...' : '一键齐训全部 8 市场'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={trainLoading || trainAllLoading}
+                  onClick={() => void handleRunWalkForwardTrain(activeMarket)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-sky-600 px-3 text-xs font-bold text-white transition hover:bg-sky-500 disabled:opacity-50"
+                >
+                  {trainLoading ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+                  <span>{trainLoading ? 'Walk-Forward 训练中...' : '采集当前市场并训练'}</span>
+                </button>
+              </div>
+            </div>
+
+            {trainBatchSummary && (
+              <div className="rounded-lg border border-indigo-400/35 bg-indigo-500/10 p-2 text-xs text-indigo-100">
+                {trainBatchSummary}
+              </div>
+            )}
+
+            {trainError && (
+              <div className="rounded-lg border border-red-500/35 bg-red-500/10 p-2 text-xs text-red-200">
+                {trainError}
+              </div>
+            )}
+
+            {mlModel ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                  <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
+                    <div className="text-[10px] text-slate-400">IS / OOS RankIC</div>
+                    <div className={`font-mono text-sm font-bold ${mlModel.ridge.oosIC >= 0.02 ? 'text-red-400' : 'text-amber-300'}`}>
+                      {mlModel.ridge.inSampleIC} / {mlModel.ridge.oosIC >= 0 ? '+' : ''}
+                      {mlModel.ridge.oosIC}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
+                    <div className="text-[10px] text-slate-400">IC 期限衰变 (1D / 3D / 5D)</div>
+                    <div className="mt-1 flex items-end gap-1.5 font-mono text-[10px]">
+                      {(
+                        [
+                          { label: '1D', val: mlModel.ridge.icDecay.horizon1d },
+                          { label: '3D', val: mlModel.ridge.icDecay.horizon3d },
+                          { label: '5D', val: mlModel.ridge.icDecay.horizon5d },
+                        ] as const
+                      ).map((h) => (
+                        <div key={h.label} className="flex-1 text-center">
+                          <div
+                            className={`rounded-sm ${h.val >= 0 ? 'bg-red-400/75' : 'bg-emerald-400/75'}`}
+                            style={{ height: `${Math.max(3, Math.min(18, Math.abs(h.val) * 90))}px` }}
+                          />
+                          <span className="text-[11px] text-slate-300">{h.label}:{h.val}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
+                    <div className="text-[10px] text-slate-400">OOF ROC-AUC</div>
+                    <div className="font-mono text-sm font-bold text-sky-300">{mlModel.metaLabeler.aucProxy}</div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
+                    <div className="text-[10px] text-slate-400">OOF Brier 误差</div>
+                    <div className="font-mono text-sm font-bold text-slate-200">{mlModel.metaLabeler.brierScore}</div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
+                    <div className="text-[10px] text-slate-400">Deflated Sharpe</div>
+                    <div className={`font-mono text-sm font-bold ${mlModel.deflatedSharpe >= 0.3 ? 'text-red-400' : 'text-amber-300'}`}>
+                      {mlModel.deflatedSharpe}
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
+                    <div className="text-[10px] text-slate-400">PBO 过拟合概率</div>
+                    <div className={`font-mono text-sm font-bold ${mlModel.pboProxy <= 0.45 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                      {(mlModel.pboProxy * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+                  {/* Full 18-Factor Ridge Importance Horizontal Bar Chart */}
+                  <div className="space-y-1 rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-8">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
+                      <span>全部 {sortedWeights.length} 维 Ridge 模型学习权重分布（天蓝正向 · 紫曜负向）</span>
+                      <span>{mlModel.validationSummary}</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+                      {sortedWeights.map(([fk, fw]) => {
+                        const pct = Math.min(50, Math.round((Math.abs(fw) / maxAbsW) * 50));
+                        const pos = fw >= 0;
+                        return (
+                          <div key={fk} className="grid grid-cols-[100px_1fr_48px] items-center gap-2 text-[11px]">
+                            <span className="truncate font-mono text-slate-300">{fk}</span>
+                            <div className="relative h-2 overflow-hidden rounded bg-slate-800/80">
+                              <div className="absolute left-1/2 top-0 h-full w-px bg-slate-600" />
+                              <div
+                                className={`absolute top-0 h-full ${pos ? 'bg-sky-400/80' : 'bg-purple-400/80'}`}
+                                style={{
+                                  left: pos ? '50%' : `${50 - pct}%`,
+                                  width: `${Math.max(2, pct)}%`,
+                                }}
+                              />
+                            </div>
+                            <span className={`text-right font-mono font-bold ${pos ? 'text-sky-300' : 'text-purple-300'}`}>
+                              {pos ? '+' : ''}
+                              {fw.toFixed(2)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Multi-Fold Purged Walk-Forward Breakdown */}
+                  <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-4">
+                    <div className="font-mono text-[10px] font-semibold text-slate-400">
+                      Purged Walk-Forward 多折切片 OOS 稳定性
+                    </div>
+                    {(mlModel.foldSummaries ?? []).length > 0 ? (
+                      <div className="space-y-1.5">
+                        {mlModel.foldSummaries!.map((f) => (
+                          <div
+                            key={f.fold}
+                            className="flex items-center justify-between rounded border border-white/[0.06] bg-[#0d121c] px-2 py-1 font-mono text-[11px]"
+                          >
+                            <span className="text-slate-300">
+                              Fold {f.fold} <span className="text-[10px] text-slate-500">({f.oosStartDate}·{f.oosSamples}条)</span>
+                            </span>
+                            <span className={f.oosIC >= 0.01 ? 'font-bold text-red-400' : 'text-amber-300'}>
+                              IC {f.oosIC >= 0 ? '+' : ''}
+                              {f.oosIC}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="py-6 text-center text-[11px] text-slate-500">
+                        随跨日样本累积，将展示 3 折扩展窗口 OOS IC 走势
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#090d14] text-xs text-slate-400">
+                点击右上角「采集当前市场并训练」，将基于真实历史 K 线生成 Point-in-Time 无未来函数特征矩阵并跑 Purged Walk-Forward 训练。
+              </div>
+            )}
+          </div>
+        );
+      })()}
       {/* Continuous Quant Learning & Daily/Weekly Review Journal */}
       <QuantLearningJournalCard />
+      </div>
+      )}
     </section>
   );
 }

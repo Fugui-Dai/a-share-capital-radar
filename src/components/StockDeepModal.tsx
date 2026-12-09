@@ -15,6 +15,7 @@ import {
   Star,
   TrendingUp,
   X,
+  Zap,
 } from 'lucide-react';
 import type {
   LhbSeatDetail,
@@ -143,6 +144,7 @@ interface StockDeepModalProps {
   allRecords: HoldingRecord[];
   cacheResetSeq?: number;
   onJumpHoldings?: (q: string) => void;
+  onTradeStock?: (tsCode: string) => void;
   isWatched?: boolean;
   onToggleWatch?: (tsCode: string) => void;
   marketContext?: {
@@ -170,6 +172,7 @@ function StockDeepModalInner({
   tsCode,
   allRecords,
   onJumpHoldings,
+  onTradeStock,
   isWatched,
   onToggleWatch,
   marketContext,
@@ -682,6 +685,19 @@ function StockDeepModalInner({
           </div>
 
           <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+            {onTradeStock && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onTradeStock(tsCode);
+                }}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-sky-400/50 bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/35"
+              >
+                <Zap className="h-3 w-3 shrink-0" />
+                <span>去交易</span>
+              </button>
+            )}
             {onToggleWatch && (
               <button
                 type="button"

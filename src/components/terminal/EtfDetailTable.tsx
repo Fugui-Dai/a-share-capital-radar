@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, LayoutGrid, Table2 } from 'lucide-react';
 import type { EtfShareSnapshot } from '@/app/api/etf/shares/route';
-import EtfSparkline from '@/components/EtfSparkline';
+import { MiniSparkline } from '@/components/MiniSparkline';
 import { formatArrowPct, formatArrowYiSmart } from '@/lib/market-utils';
 import type { EtfRealtimeItem } from '@/lib/types';
 
@@ -42,7 +42,6 @@ const TIER_OPTIONS: { value: string; label: string }[] = [
 export default function EtfDetailTable({
   items,
   etfLoading,
-  elapsedMins,
   tierFilter,
   onTierFilterChange,
   onlyAlerts,
@@ -303,12 +302,12 @@ export default function EtfDetailTable({
                     </span>
                   </div>
 
-                  <div className="w-[82px] shrink-0 overflow-hidden [&>svg]:h-7 [&>svg]:w-full">
-                    <EtfSparkline
-                      points={item.sparkline}
-                      prevClose={item.prevClose}
-                      currentPrice={item.price}
-                      elapsedRatio={elapsedMins / 240}
+                  <div className="w-[82px] shrink-0 overflow-hidden">
+                    <MiniSparkline
+                      values={item.sparkline}
+                      positive={item.changePct >= 0}
+                      width={82}
+                      height={28}
                     />
                   </div>
                 </div>
@@ -479,11 +478,11 @@ export default function EtfDetailTable({
                     </div>
                   </td>
                   <td className="px-3 py-2">
-                    <EtfSparkline
-                      points={item.sparkline}
-                      prevClose={item.prevClose}
-                      currentPrice={item.price}
-                      elapsedRatio={elapsedMins / 240}
+                    <MiniSparkline
+                      values={item.sparkline}
+                      positive={item.changePct >= 0}
+                      width={82}
+                      height={28}
                     />
                   </td>
                   <td className="px-3 py-3">

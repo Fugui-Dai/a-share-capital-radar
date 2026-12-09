@@ -1,5 +1,7 @@
 export type PaperRiskProfile = 'conservative' | 'balanced' | 'aggressive';
 export type PaperAssetType = 'etf' | 'stock';
+export type AShareMarginMode = 'CASH' | 'FINANCING' | 'SHORT_LENDING';
+export type AShareOrderSide = 'BUY' | 'SELL' | 'SHORT_OPEN' | 'COVER_SHORT';
 export type PaperDecisionTag = 'MACRO' | 'SCAN' | 'ORDER' | 'RISK' | 'HOLD';
 export type PaperDecisionTone = 'rose' | 'emerald' | 'amber' | 'indigo' | 'slate';
 export type StrategySleeveId =
@@ -7,6 +9,8 @@ export type StrategySleeveId =
   | 'mean_reversion'
   | 'breakout_momentum'
   | 'stealth_event'
+  | 'carry_basis'
+  | 'stat_arb_pairs'
   | 'manual';
 export type OmsOrderType = 'MARKET' | 'LIMIT' | 'BRACKET' | 'TRAILING_STOP' | 'TWAP';
 export type OmsOrderStatus = 'WORKING' | 'FILLED' | 'CANCELLED' | 'REJECTED';
@@ -36,6 +40,8 @@ export interface PortfolioRiskControls {
   killSwitchReason: string | null;
 }
 
+export const DEFAULT_TWAP_INTERVAL_SEC = 30;
+
 export interface OmsOrder {
   id: string;
   clientOrderId?: string;
@@ -52,6 +58,7 @@ export interface OmsOrder {
   budgetYuan?: number;
   marginBudgetRmb?: number;
   closeFraction?: number;
+  marginMode?: AShareMarginMode;
   leverage?: number;
   limitPrice?: number;
   stopLossPrice?: number;
@@ -59,6 +66,8 @@ export interface OmsOrder {
   trailingCallbackPct?: number;
   twapTotalSlices?: number;
   twapFilledSlices?: number;
+  twapIntervalSec?: number;
+  lastSliceFilledAt?: string;
   status: OmsOrderStatus;
   filledPrice?: number;
   filledAt?: string;
@@ -72,28 +81,42 @@ export function createDefaultStrategySleeves(): Record<StrategySleeveId, Strateg
       label: '趋势跟踪 CTA',
       desc: '均线多空排列、主浪顺势推进与移动回撤止盈',
       enabled: true,
-      weightPct: 35,
+      weightPct: 30,
     },
     breakout_momentum: {
       id: 'breakout_momentum',
       label: '动量突破',
       desc: '高量比放量突破、热点异动脉冲与 SS 级集中狙击',
       enabled: true,
-      weightPct: 30,
+      weightPct: 25,
     },
     mean_reversion: {
       id: 'mean_reversion',
       label: '均值回归做 T',
       desc: 'RSI 偏离修复、MA20 回踩低吸与日内正 T 降本',
       enabled: true,
-      weightPct: 20,
+      weightPct: 15,
     },
     stealth_event: {
       id: 'stealth_event',
       label: '暗盘潜伏 & 宏观事件',
       desc: '窄幅压缩暗买吸筹、快讯催化与极端情绪反转',
       enabled: true,
-      weightPct: 15,
+      weightPct: 12,
+    },
+    carry_basis: {
+      id: 'carry_basis',
+      label: '资金费率 / 基差 Carry',
+      desc: '震荡期捕获极值资金费率贴水与期现基差套利收益',
+      enabled: true,
+      weightPct: 9,
+    },
+    stat_arb_pairs: {
+      id: 'stat_arb_pairs',
+      label: '协整配对统计套利',
+      desc: '对强相关跨品种对执行等Beta价差偏离多空回归对冲',
+      enabled: true,
+      weightPct: 9,
     },
     manual: {
       id: 'manual',
@@ -144,6 +167,7 @@ export interface TradeFactorSnapshot {
   momentumScore?: number;
   flowOrVolScore?: number;
   macroOrNewsScore?: number;
+  mlWinProbability?: number | null;
   rsi14?: number | null;
   atr14Pct?: number | null;
   ret5dPct?: number | null;
@@ -157,6 +181,12 @@ export interface PaperPosition {
   name: string;
   assetType: PaperAssetType;
   sector: string;
+  positionSide?: 'LONG' | 'SHORT';
+  marginMode?: AShareMarginMode;
+  leverage?: number;
+  marginUsedRmb?: number;
+  borrowedRmb?: number;
+  financingRateAnnual?: number;
   shares: number;
   todayBoughtShares: number;
   lastBuyDate: string;
@@ -189,7 +219,10 @@ export interface PaperTradeFill {
   holdMinutes?: number | null;
   mfePct?: number | null;
   maePct?: number | null;
-  side: 'BUY' | 'SELL';
+  side: AShareOrderSide;
+  marginMode?: AShareMarginMode;
+  leverage?: number;
+  marginInterestRmb?: number;
   tsCode: string;
   name: string;
   assetType: PaperAssetType;
@@ -223,6 +256,41 @@ export interface PaperEquityPoint {
   returnPct: number;
 }
 
+export interface IntradayEquityPoint {
+  time: string;
+  date: string;
+  totalAssets: number;
+}
+
+export function appendIntradayEquityPoint(
+  trail: IntradayEquityPoint[] | undefined,
+  date: string,
+  totalAssets: number,
+  nowMs = Date.now(),
+  minIntervalMs = 60_000,
+  maxPoints = 96
+): IntradayEquityPoint[] {
+  const safeVal = Number((Number.isFinite(totalAssets) ? totalAssets : 0).toFixed(2));
+  const next = Array.isArray(trail) ? trail.slice() : [];
+  const pt: IntradayEquityPoint = {
+    time: new Date(nowMs).toISOString(),
+    date,
+    totalAssets: safeVal,
+  };
+  const last = next[next.length - 1];
+  if (!last) {
+    next.push(pt);
+  } else {
+    const lastMs = Date.parse(last.time);
+    if (Number.isFinite(lastMs) && nowMs - lastMs < minIntervalMs) {
+      next[next.length - 1] = { ...last, date, totalAssets: safeVal };
+    } else {
+      next.push(pt);
+    }
+  }
+  return next.slice(-maxPoints);
+}
+
 export interface PaperAccountState {
   version: number;
   initialCapital: number;
@@ -237,6 +305,7 @@ export interface PaperAccountState {
   trades: PaperTradeFill[];
   decisionLogs: PaperDecisionLog[];
   equityCurve: PaperEquityPoint[];
+  intradayEquityTrail?: IntradayEquityPoint[];
   strategySleeves?: Record<StrategySleeveId, StrategySleeveConfig>;
   riskControls?: PortfolioRiskControls;
   accountabilityScore?: number;
@@ -262,6 +331,10 @@ export interface PaperAccountSummary extends PaperAccountState {
   winTrades: number;
   closedTrades: number;
   winRatePct: number | null;
+  financingDebtRmb?: number;
+  shortLiabilityRmb?: number;
+  totalMarginDebtRmb?: number;
+  collateralRatioPct?: number | null;
 }
 
 export function getSellableShares(pos: PaperPosition, today: string): number {

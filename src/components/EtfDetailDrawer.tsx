@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Activity, X } from 'lucide-react';
+import { Activity, X, Zap } from 'lucide-react';
 import { TRADING_AXIS_TICKS, timeToTradingProgress } from '@/lib/ashare-time';
 import { EtfDailyBar, EtfRealtimeItem } from '@/lib/types';
 
@@ -10,6 +10,7 @@ interface EtfDetailDrawerProps {
   threshold: number;
   cacheResetSeq?: number;
   onClose: () => void;
+  onTradeStock?: (tsCode: string) => void;
 }
 
 interface DetailPayload {
@@ -29,6 +30,7 @@ export default function EtfDetailDrawer({
   threshold,
   cacheResetSeq = 0,
   onClose,
+  onTradeStock,
 }: EtfDetailDrawerProps) {
   const [loadedDetail, setLoadedDetail] = useState<{
     symbol: string;
@@ -165,6 +167,19 @@ export default function EtfDetailDrawer({
             </span>
           </div>
           <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+            {onTradeStock && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTradeStock(item.tsCode);
+                  onClose();
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/45 bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/35"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                <span>去交易</span>
+              </button>
+            )}
             <button
               type="button"
               aria-label="关闭宽基ETF详情"
