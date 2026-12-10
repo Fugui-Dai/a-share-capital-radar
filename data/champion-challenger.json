@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T05:53:17.282Z",
+  "updatedAt": "2026-12-10T07:26:42.608Z",
   "markets": {
     "JP": {
       "market": "JP",
@@ -118,8 +118,8 @@
     },
     "A": {
       "market": "A",
-      "stage": "SHADOW",
-      "canaryAllocationPct": 0,
+      "stage": "CANARY_15",
+      "canaryAllocationPct": 15,
       "champion": {
         "id": "chal-A-mxh31xd1",
         "label": "候选挑战者 (12-10 04:54)",
@@ -141,21 +141,21 @@
         }
       },
       "challenger": {
-        "id": "chal-A-mxh55ale",
-        "label": "候选挑战者 (12-10 05:53)",
-        "createdAt": "2026-12-10T05:53:17.282Z",
+        "id": "chal-A-mxh8hfoc",
+        "label": "自动进化模型 (12-10 07:26)",
+        "createdAt": "2026-12-10T07:26:42.588Z",
         "multipliers": {
           "trendScale": 1,
           "momentumScale": 1,
           "flowOrVolScale": 1,
           "macroOrNewsScale": 1
         },
-        "oosSharpe": -0.86,
-        "oosIc": 0.079,
+        "oosSharpe": -0.84,
+        "oosIc": 0.095,
         "metrics": {
           "trades": 0,
           "winRatePct": null,
-          "sharpeProxy": -0.86,
+          "sharpeProxy": -0.84,
           "maxDrawdownPct": 0,
           "netPnlRmb": 0
         }
@@ -181,6 +181,16 @@
         }
       },
       "history": [
+        {
+          "time": "2026-12-10T07:26:42.608Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：自动进化模型 (12-10 07:26)"
+        },
+        {
+          "time": "2026-12-10T07:26:42.588Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 自动进化模型 (12-10 07:26) (OOS Sharpe -0.84, IC 0.095)"
+        },
         {
           "time": "2026-12-10T05:53:17.282Z",
           "action": "REGISTER_SHADOW",
@@ -267,7 +277,7 @@
           "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
         }
       ],
-      "updatedAt": "2026-12-10T05:53:17.282Z"
+      "updatedAt": "2026-12-10T07:26:42.608Z"
     }
   }
 }

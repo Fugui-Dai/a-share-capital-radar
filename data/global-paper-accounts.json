@@ -8,7 +8,7 @@
       "autoPilotEnabled": true,
       "peakEquityRmb": 1013539.28,
       "circuitLockedReason": null,
-      "lastAutopilotAt": "2026-12-10T07:05:22.308Z",
+      "lastAutopilotAt": "2026-12-10T07:26:38.330Z",
       "positions": [
         {
           "symbol": "0005.HK",
@@ -20,14 +20,14 @@
           "leverage": 1.5,
           "qty": 4800,
           "avgEntryPrice": 127.9625,
-          "lastPrice": 128.2,
-          "fxToCny": 0.8519846984,
-          "changePct": 0.55,
+          "lastPrice": 128,
+          "fxToCny": 0.8518468039,
+          "changePct": 0.39,
           "marginUsedRmb": 348900.91,
           "entryFeeRmb": 418.68,
-          "notionalRmb": 524277.3,
-          "unrealizedPnlRmb": -1389.94,
-          "unrealizedPctOnMargin": -0.4,
+          "notionalRmb": 523374.68,
+          "unrealizedPnlRmb": -572.01,
+          "unrealizedPctOnMargin": -0.16,
           "liquidationPrice": 190.238,
           "maintenanceMarginRate": 0.18,
           "peakPrice": 128.2,
@@ -62,14 +62,14 @@
           "leverage": 1.8,
           "qty": 33600,
           "avgEntryPrice": 16.98,
-          "lastPrice": 16.98,
-          "fxToCny": 0.8519846984,
-          "changePct": -0.99,
+          "lastPrice": 16.95,
+          "fxToCny": 0.8518468039,
+          "changePct": -1.17,
           "marginUsedRmb": 270058.47,
           "entryFeeRmb": 388.88,
-          "notionalRmb": 486081.13,
-          "unrealizedPnlRmb": -388.88,
-          "unrealizedPctOnMargin": -0.14,
+          "notionalRmb": 485143.79,
+          "unrealizedPnlRmb": 469.78,
+          "unrealizedPctOnMargin": 0.17,
           "liquidationPrice": 23.8663,
           "maintenanceMarginRate": 0.15,
           "peakPrice": 16.99,
@@ -104,14 +104,14 @@
           "leverage": 1.8,
           "qty": 6600,
           "avgEntryPrice": 17.6,
-          "lastPrice": 17.61,
-          "fxToCny": 0.8519846984,
-          "changePct": 1.38,
+          "lastPrice": 17.63,
+          "fxToCny": 0.8518468039,
+          "changePct": 1.5,
           "marginUsedRmb": 54985.63,
           "entryFeeRmb": 79.18,
-          "notionalRmb": 99022.77,
-          "unrealizedPnlRmb": -22.95,
-          "unrealizedPctOnMargin": -0.04,
+          "notionalRmb": 99119.19,
+          "unrealizedPnlRmb": 89.49,
+          "unrealizedPctOnMargin": 0.16,
           "liquidationPrice": 10.4622,
           "maintenanceMarginRate": 0.15,
           "peakPrice": 17.64,
@@ -146,14 +146,14 @@
           "leverage": 1.8,
           "qty": 5200,
           "avgEntryPrice": 22.88,
-          "lastPrice": 22.88,
-          "fxToCny": 0.8519846984,
-          "changePct": 0.7,
+          "lastPrice": 22.86,
+          "fxToCny": 0.8518468039,
+          "changePct": 0.62,
           "marginUsedRmb": 56318.61,
           "entryFeeRmb": 81.1,
-          "notionalRmb": 101365.73,
-          "unrealizedPnlRmb": -81.1,
-          "unrealizedPctOnMargin": -0.14,
+          "notionalRmb": 101260.73,
+          "unrealizedPnlRmb": -169.69,
+          "unrealizedPctOnMargin": -0.3,
           "liquidationPrice": 13.6009,
           "maintenanceMarginRate": 0.15,
           "peakPrice": 22.88,
@@ -2224,29 +2224,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.535Z",
-          "totalAssets": 944599.86,
+          "time": "2026-12-10T07:26:39.382Z",
+          "totalAssets": 946300.29,
           "cash": 215251.27,
-          "marketValue": 729348.59,
-          "returnPct": -5.54
+          "marketValue": 731049.02,
+          "returnPct": -5.37
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:40:26.958Z",
-          "date": "2026-12-09",
-          "totalAssets": 948200.92
-        },
-        {
-          "time": "2026-12-09T15:57:22.240Z",
-          "date": "2026-12-09",
-          "totalAssets": 948200.91
-        },
-        {
-          "time": "2026-12-10T01:28:09.496Z",
-          "date": "2026-12-10",
-          "totalAssets": 943857.1
-        },
         {
           "time": "2026-12-10T01:30:05.225Z",
           "date": "2026-12-10",
@@ -2711,6 +2696,21 @@
           "time": "2026-12-10T07:05:25.535Z",
           "date": "2026-12-10",
           "totalAssets": 944599.86
+        },
+        {
+          "time": "2026-12-10T07:22:29.499Z",
+          "date": "2026-12-10",
+          "totalAssets": 945463.77
+        },
+        {
+          "time": "2026-12-10T07:25:16.779Z",
+          "date": "2026-12-10",
+          "totalAssets": 945605.19
+        },
+        {
+          "time": "2026-12-10T07:26:38.114Z",
+          "date": "2026-12-10",
+          "totalAssets": 946300.29
         }
       ],
       "strategySleeves": {
@@ -2952,7 +2952,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     },
     "US": {
       "market": "US",
@@ -2974,13 +2974,13 @@
           "qty": 20237.724789,
           "avgEntryPrice": 7.2765444,
           "lastPrice": 7.87,
-          "fxToCny": 6.6717,
+          "fxToCny": 6.6705,
           "changePct": 10.53,
           "marginUsedRmb": 196407.49,
           "entryFeeRmb": 491.02,
-          "notionalRmb": 1062607.62,
-          "unrealizedPnlRmb": -80619.41,
-          "unrealizedPctOnMargin": -41.05,
+          "notionalRmb": 1062416.5,
+          "unrealizedPnlRmb": -80605,
+          "unrealizedPctOnMargin": -41.04,
           "liquidationPrice": 8.2225,
           "maintenanceMarginRate": 0.07,
           "peakPrice": 8.045,
@@ -3016,13 +3016,13 @@
           "qty": 5960,
           "avgEntryPrice": 89.78,
           "lastPrice": 93.42,
-          "fxToCny": 6.6717,
+          "fxToCny": 6.6705,
           "changePct": 4.26,
           "marginUsedRmb": 714557.58,
           "entryFeeRmb": 1786.39,
-          "notionalRmb": 3714690.48,
-          "unrealizedPnlRmb": 142952.14,
-          "unrealizedPctOnMargin": 20.01,
+          "notionalRmb": 3714022.34,
+          "unrealizedPnlRmb": 142926.11,
+          "unrealizedPctOnMargin": 20,
           "liquidationPrice": 78.1086,
           "maintenanceMarginRate": 0.07,
           "peakPrice": 94.2001,
@@ -7946,29 +7946,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.535Z",
-          "totalAssets": 1158553.64,
+          "time": "2026-12-10T07:26:39.383Z",
+          "totalAssets": 1158542.02,
           "cash": 182978.43,
-          "marketValue": 975575.21,
-          "returnPct": 15.86
+          "marketValue": 975563.59,
+          "returnPct": 15.85
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:40:26.958Z",
-          "date": "2026-12-09",
-          "totalAssets": 1143306.16
-        },
-        {
-          "time": "2026-12-09T15:57:22.241Z",
-          "date": "2026-12-09",
-          "totalAssets": 1164193.42
-        },
-        {
-          "time": "2026-12-10T01:28:09.497Z",
-          "date": "2026-12-10",
-          "totalAssets": 1158542.98
-        },
         {
           "time": "2026-12-10T01:30:05.227Z",
           "date": "2026-12-10",
@@ -8433,6 +8418,21 @@
           "time": "2026-12-10T07:05:25.535Z",
           "date": "2026-12-10",
           "totalAssets": 1158553.64
+        },
+        {
+          "time": "2026-12-10T07:22:29.500Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158552.67
+        },
+        {
+          "time": "2026-12-10T07:25:16.780Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158542.98
+        },
+        {
+          "time": "2026-12-10T07:26:38.114Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158542.02
         }
       ],
       "strategySleeves": {
@@ -9066,7 +9066,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     },
     "JP": {
       "market": "JP",
@@ -12118,7 +12118,7 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.536Z",
+          "time": "2026-12-10T07:26:39.383Z",
           "totalAssets": 1025517.93,
           "cash": 1025517.93,
           "marketValue": 0,
@@ -12126,21 +12126,6 @@
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:40:26.958Z",
-          "date": "2026-12-09",
-          "totalAssets": 1025098.42
-        },
-        {
-          "time": "2026-12-09T15:57:22.241Z",
-          "date": "2026-12-09",
-          "totalAssets": 1025098.47
-        },
-        {
-          "time": "2026-12-10T01:28:09.498Z",
-          "date": "2026-12-10",
-          "totalAssets": 1025098.29
-        },
         {
           "time": "2026-12-10T01:30:05.228Z",
           "date": "2026-12-10",
@@ -12603,6 +12588,21 @@
         },
         {
           "time": "2026-12-10T07:05:25.536Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T07:22:29.501Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T07:25:16.781Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T07:26:38.115Z",
           "date": "2026-12-10",
           "totalAssets": 1025517.93
         }
@@ -13196,7 +13196,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     },
     "KR": {
       "market": "KR",
@@ -15509,7 +15509,7 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.541Z",
+          "time": "2026-12-10T07:26:39.384Z",
           "totalAssets": 959676.81,
           "cash": 959676.81,
           "marketValue": 0,
@@ -15517,21 +15517,6 @@
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:40:26.959Z",
-          "date": "2026-12-09",
-          "totalAssets": 962405.32
-        },
-        {
-          "time": "2026-12-09T15:57:22.241Z",
-          "date": "2026-12-09",
-          "totalAssets": 962406.71
-        },
-        {
-          "time": "2026-12-10T01:28:09.498Z",
-          "date": "2026-12-10",
-          "totalAssets": 962404.15
-        },
         {
           "time": "2026-12-10T01:30:05.228Z",
           "date": "2026-12-10",
@@ -15996,6 +15981,21 @@
           "time": "2026-12-10T07:05:25.541Z",
           "date": "2026-12-10",
           "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T07:22:29.501Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T07:25:16.781Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T07:26:38.115Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
         }
       ],
       "strategySleeves": {
@@ -16335,7 +16335,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     },
     "TW": {
       "market": "TW",
@@ -18005,7 +18005,7 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.542Z",
+          "time": "2026-12-10T07:26:39.384Z",
           "totalAssets": 998407.53,
           "cash": 998407.53,
           "marketValue": 0,
@@ -18013,21 +18013,6 @@
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:40:26.959Z",
-          "date": "2026-12-09",
-          "totalAssets": 998059.57
-        },
-        {
-          "time": "2026-12-09T15:57:22.242Z",
-          "date": "2026-12-09",
-          "totalAssets": 998058.84
-        },
-        {
-          "time": "2026-12-10T01:28:09.498Z",
-          "date": "2026-12-10",
-          "totalAssets": 998059.36
-        },
         {
           "time": "2026-12-10T01:30:05.230Z",
           "date": "2026-12-10",
@@ -18492,6 +18477,21 @@
           "time": "2026-12-10T07:05:25.542Z",
           "date": "2026-12-10",
           "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T07:22:29.502Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T07:25:16.782Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T07:26:38.116Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
         }
       ],
       "strategySleeves": {
@@ -18733,7 +18733,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     },
     "FUT": {
       "market": "FUT",
@@ -18742,7 +18742,7 @@
       "autoPilotEnabled": true,
       "peakEquityRmb": 1000000,
       "circuitLockedReason": null,
-      "lastAutopilotAt": "2026-12-10T07:05:22.328Z",
+      "lastAutopilotAt": "2026-12-10T07:26:38.347Z",
       "positions": [
         {
           "symbol": "ZL=F",
@@ -18754,21 +18754,21 @@
           "leverage": 2,
           "qty": 2071,
           "avgEntryPrice": 58.143622,
-          "lastPrice": 58.05,
-          "fxToCny": 6.6717,
-          "changePct": 0.71,
+          "lastPrice": 57.87,
+          "fxToCny": 6.6705,
+          "changePct": 0.4,
           "marginUsedRmb": 401783.6,
           "entryFeeRmb": 241.06,
-          "notionalRmb": 802082.12,
-          "unrealizedPnlRmb": 1052.52,
-          "unrealizedPctOnMargin": 0.26,
+          "notionalRmb": 799451.22,
+          "unrealizedPnlRmb": 3538.92,
+          "unrealizedPctOnMargin": 0.88,
           "liquidationPrice": 82.5639,
           "maintenanceMarginRate": 0.08,
           "peakPrice": 58.39,
           "troughPrice": 57.84,
           "stopLossPct": 5,
           "trailingDropPct": 3.8,
-          "mfePct": 0.75,
+          "mfePct": 0.88,
           "maePct": -0.88,
           "owner": "AI",
           "strategyId": "stealth_event",
@@ -23191,6 +23191,14 @@
       ],
       "decisionLogs": [
         {
+          "id": "glog-FUT-1796887349925-rhpn",
+          "time": "2026-12-10T07:22:29.925Z",
+          "tag": "SCAN",
+          "title": "全球期货全品种巡检维持持仓（保证金 41% · 净杠杆 0.82x）",
+          "detail": "最强信号 NQ=F(SHORT 94分)，当前持仓 1/6 只（谨慎控仓体制≤42%），不勉强开单。",
+          "tone": "indigo"
+        },
+        {
           "id": "glog-FUT-1796886241942-wrkt",
           "time": "2026-12-10T07:04:01.942Z",
           "tag": "SCAN",
@@ -23821,14 +23829,6 @@
           "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
           "detail": "股指期货(-1.16%) vs 黄金(-0.03%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
           "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796882002519-os7c",
-          "time": "2026-12-10T05:53:22.519Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.2%) vs 黄金(-0.02%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
         }
       ],
       "equityCurve": [
@@ -23858,29 +23858,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.542Z",
-          "totalAssets": 969565.96,
+          "time": "2026-12-10T07:26:39.384Z",
+          "totalAssets": 972052.36,
           "cash": 566488.78,
-          "marketValue": 403077.18,
-          "returnPct": -3.04
+          "marketValue": 405563.58,
+          "returnPct": -2.79
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:40:26.959Z",
-          "date": "2026-12-09",
-          "totalAssets": 978743.54
-        },
-        {
-          "time": "2026-12-09T15:57:22.242Z",
-          "date": "2026-12-09",
-          "totalAssets": 978743.58
-        },
-        {
-          "time": "2026-12-10T01:28:09.499Z",
-          "date": "2026-12-10",
-          "totalAssets": 978744.65
-        },
         {
           "time": "2026-12-10T01:30:05.230Z",
           "date": "2026-12-10",
@@ -24345,6 +24330,21 @@
           "time": "2026-12-10T07:05:25.542Z",
           "date": "2026-12-10",
           "totalAssets": 969565.96
+        },
+        {
+          "time": "2026-12-10T07:22:29.502Z",
+          "date": "2026-12-10",
+          "totalAssets": 971500.31
+        },
+        {
+          "time": "2026-12-10T07:25:16.783Z",
+          "date": "2026-12-10",
+          "totalAssets": 972052.42
+        },
+        {
+          "time": "2026-12-10T07:26:38.116Z",
+          "date": "2026-12-10",
+          "totalAssets": 972052.36
         }
       ],
       "strategySleeves": {
@@ -24973,21 +24973,21 @@
           "reflection": "微幅反转/轮动切换平仓（-0.9% / ¥-338），属正常微调，不影响凯利置信乘数(0.9x)。"
         }
       ],
-      "lastCarrySettledAt": "2026-12-10T07:05:25.318Z",
+      "lastCarrySettledAt": "2026-12-10T07:26:44.049Z",
       "cumulativeCarryRmb": 0,
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     },
     "CRYPTO": {
       "market": "CRYPTO",
       "initialCapitalRmb": 1000000,
-      "cashRmb": 1280868.09,
+      "cashRmb": 1075107.43,
       "autoPilotEnabled": true,
       "peakEquityRmb": 1927124.82,
       "circuitLockedReason": null,
-      "lastAutopilotAt": "2026-12-10T07:05:22.340Z",
+      "lastAutopilotAt": "2026-12-10T07:26:38.359Z",
       "positions": [
         {
           "symbol": "IOTX-USDT",
@@ -25000,12 +25000,12 @@
           "qty": 7567400,
           "avgEntryPrice": 0.00411,
           "lastPrice": 0.004212,
-          "fxToCny": 6.6717,
+          "fxToCny": 6.6705,
           "changePct": 0,
           "marginUsedRmb": 103765.65,
           "entryFeeRmb": 103.76,
-          "notionalRmb": 212653.02,
-          "unrealizedPnlRmb": 5045.96,
+          "notionalRmb": 212614.78,
+          "unrealizedPnlRmb": 5045.03,
           "unrealizedPctOnMargin": 4.86,
           "liquidationPrice": 0.0023838,
           "maintenanceMarginRate": 0.08,
@@ -25041,14 +25041,14 @@
           "leverage": 1.1,
           "qty": 763.945,
           "avgEntryPrice": 108.54901,
-          "lastPrice": 108.68,
-          "fxToCny": 6.6717,
-          "changePct": 1.32,
+          "lastPrice": 108.64,
+          "fxToCny": 6.6705,
+          "changePct": 1.33,
           "marginUsedRmb": 502969.38,
           "entryFeeRmb": 276.63,
-          "notionalRmb": 553921.51,
-          "unrealizedPnlRmb": 391,
-          "unrealizedPctOnMargin": 0.08,
+          "notionalRmb": 553618.05,
+          "unrealizedPnlRmb": 187.05,
+          "unrealizedPctOnMargin": 0.04,
           "liquidationPrice": 18.552,
           "maintenanceMarginRate": 0.08,
           "peakPrice": 108.81,
@@ -25083,21 +25083,21 @@
           "leverage": 1,
           "qty": 2217,
           "avgEntryPrice": 2.251,
-          "lastPrice": 2.253,
-          "fxToCny": 6.6717,
-          "changePct": 1.67,
+          "lastPrice": 2.247,
+          "fxToCny": 6.6705,
+          "changePct": 0.36,
           "marginUsedRmb": 33288.91,
           "entryFeeRmb": 16.64,
-          "notionalRmb": 33324.48,
-          "unrealizedPnlRmb": -46.22,
-          "unrealizedPctOnMargin": -0.14,
+          "notionalRmb": 33229.76,
+          "unrealizedPnlRmb": 42.51,
+          "unrealizedPctOnMargin": 0.13,
           "liquidationPrice": 4.32192,
           "maintenanceMarginRate": 0.08,
           "peakPrice": 2.253,
-          "troughPrice": 2.251,
+          "troughPrice": 2.245,
           "stopLossPct": 5,
           "trailingDropPct": 3.8,
-          "mfePct": 0,
+          "mfePct": 0.22,
           "maePct": -0.14,
           "owner": "AI",
           "strategyId": "breakout_momentum",
@@ -25114,11 +25114,94 @@
             "scoreTotal": 73
           },
           "openedAt": "2026-12-10T06:57:04.374Z"
+        },
+        {
+          "symbol": "BZ-USDT",
+          "name": "BZ 热点永续",
+          "market": "CRYPTO",
+          "category": "全网24H异动",
+          "currency": "USDT",
+          "side": "SHORT",
+          "leverage": 1.5,
+          "qty": 521.87,
+          "avgEntryPrice": 88.58,
+          "lastPrice": 88.52,
+          "fxToCny": 6.6705,
+          "changePct": -1.49,
+          "marginUsedRmb": 205606.46,
+          "entryFeeRmb": 154.2,
+          "notionalRmb": 308149.97,
+          "unrealizedPnlRmb": 54.67,
+          "unrealizedPctOnMargin": 0.03,
+          "liquidationPrice": 140.547,
+          "maintenanceMarginRate": 0.08,
+          "peakPrice": 88.58,
+          "troughPrice": 88.5,
+          "stopLossPct": 5,
+          "trailingDropPct": 3.8,
+          "mfePct": 0.06,
+          "maePct": -0.01,
+          "owner": "AI",
+          "strategyId": "breakout_momentum",
+          "entryReason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:TWAP] 89分｜Bandit路由1.20x(TREND)｜重仓比例26.4%(ATR 2.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥49,346｜空头趋势共振 (STRONG_DOWN, RSI 40.4, 5D -3.14%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 40.4,
+            "atr14Pct": 2.53,
+            "ret5dPct": -3.14,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 89
+          },
+          "openedAt": "2026-12-10T07:22:29.942Z"
         }
       ],
       "pendingOrders": [],
       "orderHistory": [],
       "trades": [
+        {
+          "id": "gfill-CRYPTO-1796887349942-p5fh",
+          "time": "2026-12-10T07:22:29.942Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "breakout_momentum",
+          "orderType": "TWAP",
+          "slippageBps": 1.24,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "BZ-USDT",
+          "name": "BZ 热点永续",
+          "currency": "USDT",
+          "qty": 521.87,
+          "price": 88.58,
+          "leverage": 1.5,
+          "marginDeltaRmb": 205606.46,
+          "notionalRmb": 308409.69,
+          "feeRmb": 154.2,
+          "realizedPnlRmb": null,
+          "reason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:TWAP] 89分｜Bandit路由1.20x(TREND)｜重仓比例26.4%(ATR 2.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥49,346｜空头趋势共振 (STRONG_DOWN, RSI 40.4, 5D -3.14%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 40.4,
+            "atr14Pct": 2.53,
+            "ret5dPct": -3.14,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 89
+          },
+          "arrivalPrice": 88.59,
+          "executionAlgo": "TWAP",
+          "implementationShortfallBps": 1.13,
+          "makerSavedRmb": 77.1
+        },
         {
           "id": "gfill-CRYPTO-1796885824374-cvi9",
           "time": "2026-12-10T06:57:04.374Z",
@@ -29218,6 +29301,22 @@
       ],
       "decisionLogs": [
         {
+          "id": "glog-CRYPTO-1796887426935-g767",
+          "time": "2026-12-10T07:23:46.935Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 44% · 净杠杆 0.57x）",
+          "detail": "最强信号 UNITREE-USDT(LONG 94分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796887349943-nwxp",
+          "time": "2026-12-10T07:22:29.943Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·SS级重仓狙击] 做空 BZ-USDT (BZ 热点永续) · 1.5x",
+          "detail": "保证金 ¥205,606 (26.4%)｜名义 ¥308,410｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "emerald"
+        },
+        {
           "id": "glog-CRYPTO-1796886322349-53l5",
           "time": "2026-12-10T07:05:22.349Z",
           "tag": "SCAN",
@@ -29840,22 +29939,6 @@
           "title": "虚拟币全币种永续震荡观望 · 体制[趋势0% · 震荡99% · 危机1%]（0%趋势新仓）",
           "detail": "全网均值资金费率 -0.0131% · 24H多空情绪监控；有效趋势占比仅 0%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥11,061,262。",
           "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875797658-68u2",
-          "time": "2026-12-10T04:09:57.658Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续震荡观望 · 体制[趋势0% · 震荡99% · 危机1%]（0%趋势新仓）",
-          "detail": "全网均值资金费率 -0.0124% · 24H多空情绪监控；有效趋势占比仅 0%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥11,061,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875694682-61c3",
-          "time": "2026-12-10T04:08:14.682Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
-          "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
-          "tone": "slate"
         }
       ],
       "equityCurve": [
@@ -29885,29 +29968,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T07:05:25.542Z",
-          "totalAssets": 1926679.8,
-          "cash": 1280868.09,
-          "marketValue": 645811.71,
-          "returnPct": 92.67
+          "time": "2026-12-10T07:26:39.385Z",
+          "totalAssets": 1926618.32,
+          "cash": 1075107.43,
+          "marketValue": 851510.89,
+          "returnPct": 92.66
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T14:36:38.615Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887404.02
-        },
-        {
-          "time": "2026-12-09T14:38:18.485Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887477.08
-        },
-        {
-          "time": "2026-12-09T14:40:16.086Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887493.31
-        },
         {
           "time": "2026-12-09T14:41:42.043Z",
           "date": "2026-12-09",
@@ -30372,6 +30440,21 @@
           "time": "2026-12-10T07:05:25.542Z",
           "date": "2026-12-10",
           "totalAssets": 1926679.8
+        },
+        {
+          "time": "2026-12-10T07:22:29.505Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926411.68
+        },
+        {
+          "time": "2026-12-10T07:25:16.784Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926731.24
+        },
+        {
+          "time": "2026-12-10T07:26:38.116Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926618.32
         }
       ],
       "strategySleeves": {
@@ -31005,8 +31088,8 @@
       "archivedRealizedPnlRmb": -232.93,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 6,
-      "updatedAt": "2026-12-10T07:05:25.543Z"
+      "updatedAt": "2026-12-10T07:26:44.051Z"
     }
   },
-  "updatedAt": "2026-12-10T07:05:25.543Z"
+  "updatedAt": "2026-12-10T07:26:44.051Z"
 }

@@ -1152,7 +1152,7 @@
     },
     {
       "date": "2026-12-10",
-      "time": "2026-12-10T07:05:53.878Z",
+      "time": "2026-12-10T07:21:34.599Z",
       "totalAssets": 1040414.25,
       "cash": 452689.65,
       "marketValue": 587724.6,
@@ -1160,11 +1160,6 @@
     }
   ],
   "intradayEquityTrail": [
-    {
-      "time": "2026-12-10T05:07:24.526Z",
-      "date": "2026-12-10",
-      "totalAssets": 1053213.59
-    },
     {
       "time": "2026-12-10T05:08:50.943Z",
       "date": "2026-12-10",
@@ -1639,6 +1634,11 @@
       "time": "2026-12-10T07:05:25.458Z",
       "date": "2026-12-10",
       "totalAssets": 1040414.25
+    },
+    {
+      "time": "2026-12-10T07:21:27.697Z",
+      "date": "2026-12-10",
+      "totalAssets": 1040414.25
     }
   ],
   "strategySleeves": {
@@ -1736,5 +1736,5 @@
   "archivedRealizedPnl": 0,
   "archivedWinTrades": 0,
   "archivedClosedTrades": 0,
-  "updatedAt": "2026-12-10T07:05:53.879Z"
+  "updatedAt": "2026-12-10T07:21:34.600Z"
 }
