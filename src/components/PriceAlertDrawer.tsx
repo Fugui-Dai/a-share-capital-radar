@@ -101,7 +101,7 @@ export default function PriceAlertDrawer({
             </div>
             <div>
               <h3 className="text-sm font-bold text-white">跨市场价格预警雷达</h3>
-              <p className="text-[10px] text-slate-400">每次行情轮询自动监测（本地持久化保存）</p>
+              <p className="text-[11px] text-slate-400">每次行情轮询自动监测（本地持久化保存）</p>
             </div>
           </div>
 
@@ -218,18 +218,18 @@ export default function PriceAlertDrawer({
                     className="min-w-0 flex-1 cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                      <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-200">
                         {r.market}
                       </span>
                       <strong className="truncate text-slate-100">{r.name}</strong>
-                      <span className="font-mono text-[10px] text-slate-400">{r.symbol}</span>
+                      <span className="font-mono text-[11px] text-slate-400">{r.symbol}</span>
                     </div>
                     <div className="mt-1 flex items-center gap-2 font-mono text-[11px]">
                       <span className={fired ? 'font-bold text-amber-200' : 'text-sky-300'}>
                         {condText}
                       </span>
                       {fired && (
-                        <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] text-amber-100">
+                        <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[11px] text-amber-100">
                           已触发 @ {r.lastTriggeredPrice ?? '--'}
                         </span>
                       )}

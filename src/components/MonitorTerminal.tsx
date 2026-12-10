@@ -2052,7 +2052,7 @@ export default function MonitorTerminal() {
                 <span className="font-mono text-xs font-black tracking-tight text-white sm:text-sm">
                   QUANTUM RADAR
                 </span>
-                <span className="rounded bg-sky-500/18 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300 ring-1 ring-sky-400/35 sm:text-[11px]">
+                <span className="rounded bg-sky-500/18 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-300 ring-1 ring-sky-400/35 sm:text-[11px]">
                   v6.0
                 </span>
               </div>
@@ -2076,7 +2076,7 @@ export default function MonitorTerminal() {
             >
               <Command className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
               <span>指令</span>
-              <kbd className="rounded border border-white/[0.14] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              <kbd className="rounded border border-white/[0.14] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-slate-400">
                 Ctrl+K
               </kbd>
             </button>
@@ -2097,7 +2097,7 @@ export default function MonitorTerminal() {
               <Bell className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
               <span className="hidden sm:inline">预警</span>
               {(activeAlertsCount > 0 || triggeredAlertsCount > 0) && (
-                <span className="rounded bg-amber-500/25 px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums text-amber-200">
+                <span className="rounded bg-amber-500/25 px-1.5 py-0.2 font-mono text-[11px] font-bold tabular-nums text-amber-200">
                   {triggeredAlertsCount > 0 ? `${triggeredAlertsCount}触发` : activeAlertsCount}
                 </span>
               )}
@@ -2147,7 +2147,7 @@ export default function MonitorTerminal() {
                   {etfData ? formatTime(etfData.updatedAt) : '连接中'}
                 </span>
                 {syncLatencyMs !== null && (
-                  <span className="hidden font-mono text-[10px] text-emerald-300 2xl:inline">
+                  <span className="hidden font-mono text-[11px] text-emerald-300 2xl:inline">
                     {syncLatencyMs}ms
                   </span>
                 )}
@@ -3112,7 +3112,7 @@ export default function MonitorTerminal() {
                   {feedFailCount > 0 ? `连续超时 ${feedFailCount} 次` : '全源健康连通'}
                 </span>
               </div>
-              <div className="mt-1 text-[10px] text-slate-400">
+              <div className="mt-1 text-[11px] text-slate-400">
                 全 8 池总权益 {fmtAssetsCompact(headerCombinedAssets)} · 净多空敞口 {combinedNetExposurePct >= 0 ? '+' : ''}{combinedNetExposurePct}%
               </div>
             </div>
@@ -3371,7 +3371,7 @@ export default function MonitorTerminal() {
               <div className="relative">
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 {tab.badge !== null && (
-                  <span className="absolute -right-2.5 -top-1 rounded-full bg-amber-500 px-1 py-0.2 font-mono text-[9px] font-black leading-tight text-slate-950">
+                  <span className="absolute -right-2.5 -top-1 rounded-full bg-amber-500 px-1 py-0.2 font-mono text-[11px] font-black leading-tight text-slate-950">
                     {tab.badge}
                   </span>
                 )}

@@ -212,7 +212,7 @@ export default function TerminalStatusFooter({
             type="button"
             onClick={onOpenPalette}
             title="呼出键盘精灵与全局命令面板 (Ctrl+K / 任意代码)"
-            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-sky-400/35 bg-sky-500/12 px-2 font-mono text-[10px] font-bold text-sky-200 transition hover:bg-sky-500/25"
+            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-sky-400/35 bg-sky-500/12 px-2 font-mono text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
           >
             <Command className="h-3 w-3" />
             <span>Ctrl+K 精灵</span>
@@ -222,7 +222,7 @@ export default function TerminalStatusFooter({
             type="button"
             onClick={onToggleTheme}
             title="切换 Obsidian 深曜 / Bloomberg 琥珀主题"
-            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-white/[0.1] bg-white/[0.04] px-2 text-[10px] font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white"
+            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-white/[0.1] bg-white/[0.04] px-2 text-[11px] font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-white"
           >
             <Palette className="h-3 w-3 text-amber-300" />
             <span className="hidden sm:inline">
@@ -234,7 +234,7 @@ export default function TerminalStatusFooter({
             type="button"
             onClick={onToggleDensity}
             title="切换 标准 / 紧凑 专业看盘密度"
-            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-white/[0.1] bg-white/[0.04] px-2 text-[10px] font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-white"
+            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded border border-white/[0.1] bg-white/[0.04] px-2 text-[11px] font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-white"
           >
             <LayoutGrid className="h-3 w-3 text-sky-300" />
             <span className="hidden sm:inline">
@@ -291,7 +291,7 @@ export default function TerminalStatusFooter({
                   key={item.key}
                   className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#080c13] px-2.5 py-2"
                 >
-                  <kbd className="rounded border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-200">
+                  <kbd className="rounded border border-sky-400/30 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-200">
                     {item.key}
                   </kbd>
                   <span className="text-right text-[11px] text-slate-300">{item.desc}</span>

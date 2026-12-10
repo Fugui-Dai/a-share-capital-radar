@@ -217,7 +217,7 @@ export default function GlobalPerformanceOverview({
                           #{idx + 1}
                         </span>
                         <span className="whitespace-nowrap font-semibold text-white">{r.label}</span>
-                        <span className="rounded bg-white/[0.06] px-1 py-0 text-[10px] font-mono text-slate-400">
+                        <span className="rounded bg-white/[0.06] px-1 py-0 text-[11px] font-mono text-slate-400">
                           {MARKET_CURRENCY_META[r.id].shortLabel}
                         </span>
                         <span className="shrink-0 whitespace-nowrap rounded bg-slate-800 px-1 py-0 text-xs text-cyan-300">
@@ -231,7 +231,7 @@ export default function GlobalPerformanceOverview({
                           <div className="font-semibold text-slate-100">
                             {formatRmbAsMarketNative(r.equityRmb, r.id, fx, { compact: true })}
                             {r.id !== 'A' && (
-                              <span className="ml-1 text-[10px] text-slate-500">
+                              <span className="ml-1 text-[11px] text-slate-500">
                                 ({fmtRmb(r.equityRmb)})
                               </span>
                             )}

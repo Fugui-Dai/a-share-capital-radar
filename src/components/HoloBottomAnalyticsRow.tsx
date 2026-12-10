@@ -20,6 +20,8 @@ import {
 } from '@/lib/paper-types';
 import type { InstitutionalAlphaReport } from '@/lib/quant-alpha-engine';
 import type { ASharePreOpenPlan } from '@/lib/quant-trader';
+import { ShimmerBlock } from './TelemetryLoader';
+import { AnimatedNumber } from './LiveTickerValue';
 
 interface HoloBottomAnalyticsRowProps {
   isA: boolean;
@@ -124,7 +126,7 @@ export default function HoloBottomAnalyticsRow({
     : (summaryG?.decisionLogs ?? []).slice(0, 24);
 
   return (
-    <div className="v5-hud-panel flex min-h-[220px] flex-col justify-between rounded-2xl p-3.5">
+    <div className="v5-hud-panel flex min-h-[260px] flex-col justify-between rounded-2xl p-3.5">
       {/* Header Bar */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 xl:flex-nowrap">
         <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl bg-white/[0.04] p-1 text-xs">
@@ -150,7 +152,7 @@ export default function HoloBottomAnalyticsRow({
 
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
           {dockTab === 'positions' && posCount > 0 && (
-            <div className="inline-flex shrink-0 flex-nowrap rounded-lg border border-white/[0.08] bg-[#080c13] p-0.5 text-[11px]">
+            <div className="inline-flex shrink-0 flex-nowrap rounded-lg border border-white/[0.08] bg-[#080c13] p-0.5 text-[13px]">
               <button
                 type="button"
                 onClick={() => setPosViewMode('cards')}
@@ -173,30 +175,40 @@ export default function HoloBottomAnalyticsRow({
               </button>
             </div>
           )}
-          {hasAccountReady && (
-            <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-500/[0.06] px-3 font-mono text-xs text-slate-300">
+          {hasAccountReady ? (
+            <div className="v6-data-reveal inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-500/[0.06] px-3 font-mono text-xs text-slate-300">
               <span className="font-sans text-amber-200/80">可用余额</span>
-              <strong className="text-amber-300">{formatRmb(availableCashRmb)}</strong>
+              <strong className="text-amber-300">
+                <AnimatedNumber value={availableCashRmb} format={formatRmb} />
+              </strong>
               {posCount > 0 && (
                 <>
                   <span className="text-slate-600">|</span>
                   <span className="font-sans text-slate-400">
                     {isA ? '持仓金额' : '名义持仓'}
                   </span>
-                  <strong className="text-sky-200">{formatRmb(totalHoldAmountRmb)}</strong>
+                  <strong className="text-sky-200">
+                    <AnimatedNumber value={totalHoldAmountRmb} format={formatRmb} />
+                  </strong>
                   {!isA && totalMarginRmb > 0 && (
                     <>
                       <span className="text-slate-600">|</span>
                       <span className="font-sans text-slate-400">保证金</span>
-                      <strong className="text-amber-200">{formatRmb(totalMarginRmb)}</strong>
+                      <strong className="text-amber-200">
+                        <AnimatedNumber value={totalMarginRmb} format={formatRmb} />
+                      </strong>
                     </>
                   )}
                   <span className="text-slate-600">|</span>
                   <span className="font-sans text-slate-400">仓位</span>
-                  <strong className="text-slate-200">{usedCapitalPct.toFixed(1)}%</strong>
+                  <strong className="text-slate-200">
+                    <AnimatedNumber value={usedCapitalPct} format={(v) => `${v.toFixed(1)}%`} />
+                  </strong>
                 </>
               )}
             </div>
+          ) : (
+            <ShimmerBlock className="h-8 w-52 shrink-0 rounded-lg" />
           )}
 
           {(posCount > 0 || pendingOrders.length > 0) && (
@@ -216,14 +228,37 @@ export default function HoloBottomAnalyticsRow({
       <div className="min-h-0 flex-1 overflow-y-auto pr-1 text-xs">
         {dockTab === 'positions' && (
           <>
-            {posCount === 0 ? (
-              <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-white/[0.08] text-slate-400">
+            {!hasAccountReady ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={`pos-sk-${idx}`}
+                    className="flex h-[156px] flex-col justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <ShimmerBlock className="h-4 w-24" delayMs={idx * 50} />
+                      <ShimmerBlock className="h-4 w-16" delayMs={idx * 50 + 25} />
+                    </div>
+                    <div className="space-y-2">
+                      <ShimmerBlock className="h-3.5 w-full" delayMs={idx * 50 + 50} />
+                      <ShimmerBlock className="h-3.5 w-3/4" delayMs={idx * 50 + 75} />
+                    </div>
+                    <div className="flex items-center justify-between gap-1.5 pt-1">
+                      <ShimmerBlock className="h-7 flex-1 rounded-lg" delayMs={idx * 50 + 100} />
+                      <ShimmerBlock className="h-7 flex-1 rounded-lg" delayMs={idx * 50 + 125} />
+                      <ShimmerBlock className="h-7 flex-1 rounded-lg" delayMs={idx * 50 + 150} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : posCount === 0 ? (
+              <div className="v6-data-reveal flex h-[156px] items-center justify-center rounded-xl border border-dashed border-white/[0.08] text-slate-400">
                 当前市场暂无持仓，可在上方右侧快捷下单或开启 AI 自动托管
               </div>
             ) : posViewMode === 'table' ? (
-              <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#080c13]/90">
+              <div className="v6-data-reveal overflow-x-auto rounded-xl border border-white/[0.08] bg-[#080c13]/90">
                 <table className="w-full min-w-[920px] border-collapse text-left text-xs tabular-nums">
-                  <thead className="border-b border-white/[0.08] bg-[#0b101b] text-[11px] text-slate-400">
+                  <thead className="border-b border-white/[0.08] bg-[#0b101b] text-[13px] text-slate-400">
                     <tr>
                       <th className="px-3 py-2 font-semibold">标的 · 方向/托管</th>
                       <th className="px-3 py-2 font-semibold">组合权重 %</th>
@@ -272,7 +307,7 @@ export default function HoloBottomAnalyticsRow({
                                       e.stopPropagation();
                                       onToggleOwner(pos.tsCode, isMan ? 'AI' : 'MANUAL');
                                     }}
-                                    className={`inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-[11px] font-bold ${
+                                    className={`inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-[13px] font-bold ${
                                       isMan
                                         ? 'bg-amber-500/20 text-amber-200'
                                         : 'bg-sky-500/20 text-sky-200'
@@ -281,16 +316,16 @@ export default function HoloBottomAnalyticsRow({
                                     {isMan ? '人工' : 'AI'}
                                   </button>
                                   {isShort ? (
-                                    <span className="rounded bg-purple-500/25 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
+                                    <span className="rounded bg-purple-500/25 px-1.5 py-0.5 text-xs font-bold text-purple-200">
                                       融券空
                                     </span>
                                   ) : hasDebt ? (
-                                    <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                                    <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-xs font-bold text-amber-200">
                                       融资{pos.leverage ?? 2}x
                                     </span>
                                   ) : null}
                                   <span className="font-bold text-white">{pos.name}</span>
-                                  <span className="font-mono text-[11px] text-slate-400">{pos.tsCode}</span>
+                                  <span className="font-mono text-[13px] text-slate-400">{pos.tsCode}</span>
                                 </div>
                               </td>
                               <td className="px-3 py-2.5">
@@ -312,13 +347,13 @@ export default function HoloBottomAnalyticsRow({
                                 <div className="font-bold text-white">
                                   {pos.shares.toLocaleString('zh-CN')}股
                                 </div>
-                                <div className="text-[11px] text-sky-200">{formatRmb(marketVal)}</div>
+                                <div className="text-[13px] text-sky-200">{formatRmb(marketVal)}</div>
                               </td>
                               <td className="px-3 py-2.5 text-right font-mono text-slate-200">
                                 {pos.avgCost.toFixed(dec)} → <strong>{pos.lastPrice.toFixed(dec)}</strong>
                               </td>
                               <td className="px-3 py-2.5">
-                                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[13px]">
                                   <span className="rounded bg-amber-500/18 px-1.5 py-0.5 text-amber-200">
                                     SL {sl.toFixed(dec)}
                                   </span>
@@ -336,7 +371,7 @@ export default function HoloBottomAnalyticsRow({
                                   {formatSignedRmb(pnl)}
                                 </div>
                                 <div
-                                  className={`text-[11px] font-bold ${
+                                  className={`text-[13px] font-bold ${
                                     pnlPct >= 0 ? 'text-red-300' : 'text-emerald-300'
                                   }`}
                                 >
@@ -355,7 +390,7 @@ export default function HoloBottomAnalyticsRow({
                                         ? '交由 AI 托管（启用自动止损、移动止盈与换仓）'
                                         : '收回人工保护（AI 将不再自动操作该仓位）'
                                     }
-                                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 text-[11px] font-bold transition ${
+                                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 text-[13px] font-bold transition ${
                                       isMan
                                         ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40 hover:bg-indigo-500/38'
                                         : 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/35 hover:bg-amber-500/32'
@@ -368,7 +403,7 @@ export default function HoloBottomAnalyticsRow({
                                     <button
                                       type="button"
                                       onClick={() => onAddPosition(pos.tsCode, isShort ? 'SHORT' : 'LONG')}
-                                      className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded bg-sky-500/20 px-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/32"
+                                      className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded bg-sky-500/20 px-2 text-[13px] font-bold text-sky-200 hover:bg-sky-500/32"
                                     >
                                       加仓
                                     </button>
@@ -378,7 +413,7 @@ export default function HoloBottomAnalyticsRow({
                                       type="button"
                                       disabled={orderBusy}
                                       onClick={() => onClosePosition(pos.tsCode, 0.5, pos.positionSide)}
-                                      className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.16]"
+                                      className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[13px] font-semibold text-slate-200 hover:bg-white/[0.16]"
                                     >
                                       减半
                                     </button>
@@ -394,7 +429,7 @@ export default function HoloBottomAnalyticsRow({
                                         trail: pos.trailingCallbackPct ? String(pos.trailingCallbackPct) : '',
                                       })
                                     }
-                                    className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.16]"
+                                    className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[13px] font-semibold text-slate-200 hover:bg-white/[0.16]"
                                   >
                                     风控
                                   </button>
@@ -406,7 +441,7 @@ export default function HoloBottomAnalyticsRow({
                                         onClosePosition(pos.tsCode, 1, pos.positionSide)
                                       )
                                     }
-                                    className={`h-7 cursor-pointer rounded px-2.5 text-[11px] font-bold disabled:opacity-35 ${
+                                    className={`h-7 cursor-pointer rounded px-2.5 text-[13px] font-bold disabled:opacity-35 ${
                                       armedClose
                                         ? 'bg-red-500 text-white'
                                         : 'bg-red-500/20 text-red-200 hover:bg-red-500/35'
@@ -435,7 +470,7 @@ export default function HoloBottomAnalyticsRow({
                               <td className="px-3 py-2.5">
                                 <div className="flex items-center gap-2">
                                   <span
-                                    className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                                    className={`rounded px-1.5 py-0.5 text-[13px] font-bold ${
                                       pos.side === 'LONG'
                                         ? 'bg-sky-500/20 text-sky-200'
                                         : 'bg-purple-500/20 text-purple-200'
@@ -449,7 +484,7 @@ export default function HoloBottomAnalyticsRow({
                                       e.stopPropagation();
                                       onToggleOwner(pos.symbol, isMan ? 'AI' : 'MANUAL');
                                     }}
-                                    className="h-6 cursor-pointer rounded bg-white/[0.08] px-1.5 text-[11px] font-semibold text-amber-200"
+                                    className="h-6 cursor-pointer rounded bg-white/[0.08] px-1.5 text-[13px] font-semibold text-amber-200"
                                   >
                                     {isMan ? '人工' : 'AI'}
                                   </button>
@@ -473,13 +508,13 @@ export default function HoloBottomAnalyticsRow({
                               </td>
                               <td className="px-3 py-2.5 text-right font-mono">
                                 <div className="font-bold text-white">{fmtHoldQty(pos.qty)}</div>
-                                <div className="text-[11px] text-sky-200">{formatRmb(pos.notionalRmb)}</div>
+                                <div className="text-[13px] text-sky-200">{formatRmb(pos.notionalRmb)}</div>
                               </td>
                               <td className="px-3 py-2.5 text-right font-mono text-slate-200">
                                 {formatPrice(pos.avgEntryPrice)} → <strong>{formatPrice(pos.lastPrice)}</strong>
                               </td>
                               <td className="px-3 py-2.5">
-                                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[13px]">
                                   {pos.stopLossPrice ? (
                                     <span className="rounded bg-amber-500/18 px-1.5 py-0.5 text-amber-200">
                                       SL {formatPrice(pos.stopLossPrice)}
@@ -507,7 +542,7 @@ export default function HoloBottomAnalyticsRow({
                                   {formatSignedRmb(pos.unrealizedPnlRmb)}
                                 </div>
                                 <div
-                                  className={`text-[11px] font-bold ${
+                                  className={`text-[13px] font-bold ${
                                     pos.unrealizedPctOnMargin >= 0 ? 'text-red-300' : 'text-emerald-300'
                                   }`}
                                 >
@@ -526,7 +561,7 @@ export default function HoloBottomAnalyticsRow({
                                         ? '交由 AI 托管（启用自动止损、移动止盈与换仓）'
                                         : '收回人工保护（AI 将不再自动操作该仓位）'
                                     }
-                                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 text-[11px] font-bold transition ${
+                                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 text-[13px] font-bold transition ${
                                       isMan
                                         ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40 hover:bg-indigo-500/38'
                                         : 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/35 hover:bg-amber-500/32'
@@ -539,7 +574,7 @@ export default function HoloBottomAnalyticsRow({
                                     <button
                                       type="button"
                                       onClick={() => onAddPosition(pos.symbol, pos.side)}
-                                      className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded bg-sky-500/20 px-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/32"
+                                      className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded bg-sky-500/20 px-2 text-[13px] font-bold text-sky-200 hover:bg-sky-500/32"
                                     >
                                       加仓
                                     </button>
@@ -548,7 +583,7 @@ export default function HoloBottomAnalyticsRow({
                                     type="button"
                                     disabled={orderBusy}
                                     onClick={() => onClosePosition(pos.symbol, 0.5)}
-                                    className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.16]"
+                                    className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[13px] font-semibold text-slate-200 hover:bg-white/[0.16]"
                                   >
                                     减半
                                   </button>
@@ -563,7 +598,7 @@ export default function HoloBottomAnalyticsRow({
                                         trail: pos.trailingCallbackPct ? String(pos.trailingCallbackPct) : '',
                                       })
                                     }
-                                    className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.16]"
+                                    className="h-7 cursor-pointer rounded bg-white/[0.08] px-2 text-[13px] font-semibold text-slate-200 hover:bg-white/[0.16]"
                                   >
                                     风控
                                   </button>
@@ -575,7 +610,7 @@ export default function HoloBottomAnalyticsRow({
                                         onClosePosition(pos.symbol, 1)
                                       )
                                     }
-                                    className={`h-7 cursor-pointer rounded px-2.5 text-[11px] font-bold ${
+                                    className={`h-7 cursor-pointer rounded px-2.5 text-[13px] font-bold ${
                                       armedClose
                                         ? 'bg-red-500 text-white'
                                         : 'bg-red-500/20 text-red-200 hover:bg-red-500/35'
@@ -594,7 +629,7 @@ export default function HoloBottomAnalyticsRow({
             ) : (
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {isA
-                  ? aPositions.map((pos) => {
+                  ? aPositions.map((pos, idx) => {
                       const isMan = isManualOwnedPosition(pos);
                       const isShort = pos.positionSide === 'SHORT';
                       const hasDebt = (pos.borrowedRmb ?? 0) > 0;
@@ -618,7 +653,8 @@ export default function HoloBottomAnalyticsRow({
                         <div
                           key={`${pos.tsCode}-${pos.positionSide ?? 'LONG'}`}
                           onClick={() => onSelectSymbol(pos.tsCode)}
-                          className={`relative min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 transition ${
+                          style={{ '--stagger': Math.min(idx, 6) } as React.CSSProperties}
+                          className={`v6-stagger-item relative min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 transition ${
                             activeSymbol === pos.tsCode
                               ? 'border-sky-400/60 bg-sky-500/12 shadow-[0_0_20px_-10px_rgba(56,189,248,0.5)]'
                               : 'border-white/[0.08] bg-[#0a0f18]/90 hover:border-white/[0.18]'
@@ -655,16 +691,16 @@ export default function HoloBottomAnalyticsRow({
                                 <span>{isMan ? '人工' : 'AI'}</span>
                               </button>
                               {isShort ? (
-                                <span className="shrink-0 rounded bg-purple-500/25 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
+                                <span className="shrink-0 rounded bg-purple-500/25 px-1.5 py-0.5 text-xs font-bold text-purple-200">
                                   融券空
                                 </span>
                               ) : hasDebt ? (
-                                <span className="shrink-0 rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                                <span className="shrink-0 rounded bg-amber-500/25 px-1.5 py-0.5 text-xs font-bold text-amber-200">
                                   融资{pos.leverage ?? 2}x
                                 </span>
                               ) : null}
                               <strong className="truncate text-sm text-white">{pos.name}</strong>
-                              <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                              <span className="shrink-0 font-mono text-[13px] text-slate-400">
                                 {pos.tsCode}
                               </span>
                             </div>
@@ -689,22 +725,22 @@ export default function HoloBottomAnalyticsRow({
 
                           <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-lg border border-white/[0.06] bg-[#080c13]/85 px-2.5 py-2">
                             <div>
-                              <div className="text-[11px] text-slate-400">持仓金额</div>
+                              <div className="text-[13px] text-slate-400">持仓金额</div>
                               <div className="mt-0.5 font-mono text-xs font-bold text-sky-200">
                                 {formatRmb(marketVal)}
                               </div>
-                              <div className="font-mono text-[10px] text-slate-400">
+                              <div className="font-mono text-xs text-slate-400">
                                 {weightPct !== null
                                   ? `仓位 ${weightPct.toFixed(1)}%`
                                   : `成本 ${formatRmb(costVal)}`}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[11px] text-slate-400">持股数量</div>
+                              <div className="text-[13px] text-slate-400">持股数量</div>
                               <div className="mt-0.5 font-mono text-xs font-bold text-white">
                                 {pos.shares.toLocaleString('zh-CN')}股
                               </div>
-                              <div className="font-mono text-[10px] text-slate-400">
+                              <div className="font-mono text-xs text-slate-400">
                                 {isShort
                                   ? '融券实时可还'
                                   : sellable < pos.shares
@@ -713,11 +749,11 @@ export default function HoloBottomAnalyticsRow({
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="text-[11px] text-slate-400">成本 / 现价</div>
+                              <div className="text-[13px] text-slate-400">成本 / 现价</div>
                               <div className="mt-0.5 font-mono text-xs font-semibold text-slate-200">
                                 {pos.avgCost.toFixed(dec)} → {pos.lastPrice.toFixed(dec)}
                               </div>
-                              <div className="font-mono text-[10px] text-slate-400">
+                              <div className="font-mono text-xs text-slate-400">
                                 止损 {sl.toFixed(dec)}
                               </div>
                             </div>
@@ -797,7 +833,7 @@ export default function HoloBottomAnalyticsRow({
                         </div>
                       );
                     })
-                  : gPositions.map((pos) => {
+                  : gPositions.map((pos, idx) => {
                       const isMan = pos.owner === 'MANUAL';
                       const armedClose = confirmQuickKey === `close-${pos.symbol}-1`;
                       const weightPct =
@@ -806,7 +842,8 @@ export default function HoloBottomAnalyticsRow({
                         <div
                           key={`${pos.symbol}-${pos.side}`}
                           onClick={() => onSelectSymbol(pos.symbol)}
-                          className={`relative min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 transition ${
+                          style={{ '--stagger': Math.min(idx, 6) } as React.CSSProperties}
+                          className={`v6-stagger-item relative min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 transition ${
                             activeSymbol === pos.symbol
                               ? 'border-sky-400/60 bg-sky-500/12 shadow-[0_0_20px_-10px_rgba(56,189,248,0.5)]'
                               : 'border-white/[0.08] bg-[#0a0f18]/90 hover:border-white/[0.18]'
@@ -815,7 +852,7 @@ export default function HoloBottomAnalyticsRow({
                           {weightPct !== null && (
                             <div className="absolute inset-x-0 top-0 h-[2px] bg-white/[0.04]">
                               <div
-                                className={`h-full ${
+                                className={`vfx-bar-fill h-full ${
                                   pos.side === 'LONG'
                                     ? 'bg-gradient-to-r from-sky-400 to-cyan-300'
                                     : 'bg-gradient-to-r from-purple-400 to-fuchsia-400'
@@ -868,30 +905,30 @@ export default function HoloBottomAnalyticsRow({
 
                           <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-lg border border-white/[0.06] bg-[#080c13]/85 px-2.5 py-2">
                             <div>
-                              <div className="text-[11px] text-slate-400">持仓金额</div>
+                              <div className="text-[13px] text-slate-400">持仓金额</div>
                               <div className="mt-0.5 font-mono text-xs font-bold text-sky-200">
                                 {formatRmb(pos.notionalRmb)}
                               </div>
-                              <div className="font-mono text-[10px] text-slate-400">
+                              <div className="font-mono text-xs text-slate-400">
                                 保证金 {formatRmb(pos.marginUsedRmb)}
                                 {weightPct !== null ? ` (${weightPct.toFixed(1)}%)` : ''}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[11px] text-slate-400">持仓数量</div>
+                              <div className="text-[13px] text-slate-400">持仓数量</div>
                               <div className="mt-0.5 font-mono text-xs font-bold text-white">
                                 {fmtHoldQty(pos.qty)}
                               </div>
-                              <div className="font-mono text-[10px] text-slate-400">
+                              <div className="font-mono text-xs text-slate-400">
                                 {pos.currency} · {pos.leverage}x
                               </div>
                             </div>
                             <div className="text-right">
-                              <div className="text-[11px] text-slate-400">开仓 / 现价</div>
+                              <div className="text-[13px] text-slate-400">开仓 / 现价</div>
                               <div className="mt-0.5 font-mono text-xs font-semibold text-slate-200">
                                 {formatPrice(pos.avgEntryPrice)} → {formatPrice(pos.lastPrice)}
                               </div>
-                              <div className="font-mono text-[10px] text-slate-400">
+                              <div className="font-mono text-xs text-slate-400">
                                 {pos.liquidationPrice > 0
                                   ? `强平 ${formatPrice(pos.liquidationPrice)}`
                                   : `止损 ${pos.stopLossPrice ? formatPrice(pos.stopLossPrice) : '--'}`}

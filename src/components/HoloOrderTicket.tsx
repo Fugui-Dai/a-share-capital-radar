@@ -437,7 +437,7 @@ export default function HoloOrderTicket({
                           ? `融资买(${effLev}x)`
                           : '买入做多'}
                     </span>
-                    <kbd className="shrink-0 rounded border border-white/[0.18] px-1 font-mono text-[10px] opacity-80">
+                    <kbd className="shrink-0 rounded border border-white/[0.18] px-1 font-mono text-[11px] opacity-80">
                       B
                     </kbd>
                   </button>
@@ -458,7 +458,7 @@ export default function HoloOrderTicket({
                           ? '卖券还款'
                           : '卖出平仓'}
                     </span>
-                    <kbd className="shrink-0 rounded border border-white/[0.18] px-1 font-mono text-[10px] opacity-80">
+                    <kbd className="shrink-0 rounded border border-white/[0.18] px-1 font-mono text-[11px] opacity-80">
                       S
                     </kbd>
                   </button>
@@ -768,7 +768,7 @@ export default function HoloOrderTicket({
                   )}
                 </div>
                 {ticker && ticker.price > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                     <div className="flex items-center gap-1">
                       {[3, 5, 8].map((pct) => (
                         <button
@@ -845,11 +845,11 @@ export default function HoloOrderTicket({
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-slate-200">当前标的持仓</span>
                     {activePositionA?.positionSide === 'SHORT' ? (
-                      <span className="rounded bg-purple-500/25 px-1.5 py-0.5 text-[10px] font-bold text-purple-200">
+                      <span className="rounded bg-purple-500/25 px-1.5 py-0.5 text-[11px] font-bold text-purple-200">
                         融券空
                       </span>
                     ) : (activePositionA?.borrowedRmb ?? 0) > 0 ? (
-                      <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                      <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">
                         融资{activePositionA?.leverage ?? 2}x
                       </span>
                     ) : null}
@@ -885,7 +885,7 @@ export default function HoloOrderTicket({
                         </strong>
                         {activePositionA.positionSide !== 'SHORT' &&
                           aSellable < activePositionA.shares && (
-                            <span className="ml-1 text-[10px] text-amber-300">
+                            <span className="ml-1 text-[11px] text-amber-300">
                               (可卖{aSellable.toLocaleString('zh-CN')})
                             </span>
                           )}
@@ -914,7 +914,7 @@ export default function HoloOrderTicket({
                               ? Math.round(activePositionGlobal.qty).toLocaleString('zh-CN')
                               : Number(activePositionGlobal.qty.toFixed(4)).toString()}
                           </strong>
-                          <span className="ml-1 text-[10px] text-slate-400">
+                          <span className="ml-1 text-[11px] text-slate-400">
                             ({activePositionGlobal.leverage}x)
                           </span>
                         </div>

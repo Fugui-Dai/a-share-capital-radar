@@ -17,6 +17,7 @@ import {
   fetchMarketSentimentPool,
 } from './market-sentiment';
 import { fetchMarketUnlockAlerts } from './market-unlocks';
+import { maybeRunScheduledAutoLearning } from './auto-learning-orchestrator';
 import { getCachedNewsHeadlines } from './news-catalyst';
 import { OWNER_TENANT_ID, runWithTenant } from './tenant-context';
 import type { CautionLevel } from './caution-signal';
@@ -343,7 +344,11 @@ async function runAuthoritativeServerTickForOwner(): Promise<{
     st.lastError = null;
     st.tickCount += 1;
     st.lastExecutedCount = totalExecuted;
-    if (!process.env.VITEST) savePersistedDaemonState(snapshotDaemonStatus(st));
+    if (!process.env.VITEST) {
+      savePersistedDaemonState(snapshotDaemonStatus(st));
+      // Fire-and-forget 6-hour autonomous full-market ML training + governance + journal cycle
+      void maybeRunScheduledAutoLearning().catch(() => undefined);
+    }
     return { ok: true, executedCount: totalExecuted, error: null };
   } catch (err) {
     const msg = err instanceof Error ? err.message : '服务端守护巡检异常';

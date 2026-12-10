@@ -184,7 +184,7 @@ export default function CapitalResonancePanel({
                   >
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                        className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-black ${
                           item.resonanceLevel === 3
                             ? 'bg-red-500/25 text-red-200'
                             : 'bg-sky-500/20 text-sky-200'
@@ -196,7 +196,7 @@ export default function CapitalResonancePanel({
                         {item.name}
                       </span>
                     </div>
-                    <div className="mt-0.5 font-mono text-[10px] text-slate-400">
+                    <div className="mt-0.5 font-mono text-[11px] text-slate-400">
                       {item.tsCode} · {item.sector}
                     </div>
                   </button>
@@ -204,7 +204,7 @@ export default function CapitalResonancePanel({
                     type="button"
                     onClick={() => onTradeStock(item.tsCode)}
                     title="直达量化交易台看K线与挂单"
-                    className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 transition hover:bg-sky-500/25"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-bold text-sky-200 transition hover:bg-sky-500/25"
                   >
                     <span>交易</span>
                     <ArrowUpRight className="h-3 w-3" />
@@ -215,14 +215,14 @@ export default function CapitalResonancePanel({
                   {item.tags.map((tg) => (
                     <span
                       key={tg}
-                      className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-200"
+                      className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-slate-200"
                     >
                       {tg}
                     </span>
                   ))}
                 </div>
 
-                <div className="mt-1.5 flex items-center justify-between border-t border-white/[0.05] pt-1 font-mono text-[10px] text-slate-400">
+                <div className="mt-1.5 flex items-center justify-between border-t border-white/[0.05] pt-1 font-mono text-[11px] text-slate-400">
                   <span>国家队 {item.nationalTeamValueYi}亿</span>
                   <span className="font-bold text-amber-300">共振 {item.score}分</span>
                 </div>

@@ -782,10 +782,10 @@
         "macroOrNewsScale": 1
       },
       "HK": {
-        "trendScale": 0.88,
-        "momentumScale": 0.88,
-        "flowOrVolScale": 0.94,
-        "macroOrNewsScale": 1.1
+        "trendScale": 0.82,
+        "momentumScale": 0.82,
+        "flowOrVolScale": 0.91,
+        "macroOrNewsScale": 1.15
       },
       "US": {
         "trendScale": 0.65,
@@ -992,21 +992,21 @@
         "stopLossAdjustPct": 0,
         "sellTooEarlyCount": 0,
         "goodEscapeCount": 0,
-        "updatedAt": "2026-12-09T10:43:42.971Z"
+        "updatedAt": "2026-12-10T04:55:25.753Z"
       },
       "HK": {
         "trailingDropAdjustPct": 0,
         "stopLossAdjustPct": 0,
         "sellTooEarlyCount": 0,
         "goodEscapeCount": 0,
-        "updatedAt": null
+        "updatedAt": "2026-12-10T04:56:03.636Z"
       },
       "US": {
         "trailingDropAdjustPct": 0,
         "stopLossAdjustPct": 0,
         "sellTooEarlyCount": 0,
         "goodEscapeCount": 0,
-        "updatedAt": null
+        "updatedAt": "2026-12-10T04:56:20.047Z"
       },
       "JP": {
         "trailingDropAdjustPct": 0,
@@ -1076,7 +1076,7 @@
           "avgPnlRmb": 0,
           "icScore": 0
         },
-        "updatedAt": "2026-12-10T02:26:51.194Z"
+        "updatedAt": "2026-12-10T06:01:13.970Z"
       },
       "HK": {
         "trend": {
@@ -1109,20 +1109,20 @@
           "avgPnlRmb": -1196.04,
           "icScore": -1
         },
-        "updatedAt": "2026-12-10T02:11:16.554Z"
+        "updatedAt": "2026-12-10T04:56:03.636Z"
       },
       "US": {
         "trend": {
           "samples": 60,
-          "winRatePct": 5,
-          "avgPnlRmb": 1829.49,
-          "icScore": 0.06
+          "winRatePct": 20,
+          "avgPnlRmb": 1831.49,
+          "icScore": 0.1
         },
         "momentum": {
           "samples": 60,
-          "winRatePct": 5,
-          "avgPnlRmb": 1829.49,
-          "icScore": -0.37
+          "winRatePct": 20,
+          "avgPnlRmb": 1831.49,
+          "icScore": 0.15
         },
         "flowOrVol": {
           "samples": 0,
@@ -1137,12 +1137,12 @@
           "icScore": 0
         },
         "highAtr": {
-          "samples": 28,
-          "winRatePct": 3.6,
-          "avgPnlRmb": 3930.09,
-          "icScore": 0.48
+          "samples": 20,
+          "winRatePct": 5,
+          "avgPnlRmb": 5504.05,
+          "icScore": 0.55
         },
-        "updatedAt": "2026-12-08T15:03:36.354Z"
+        "updatedAt": "2026-12-10T04:56:20.047Z"
       },
       "JP": {
         "trend": {
@@ -1312,22 +1312,22 @@
     },
     "shadowValidations": {
       "A": {
-        "lastCheckedAt": "2026-12-09T10:43:51.133Z",
+        "lastCheckedAt": "2026-12-10T04:55:28.055Z",
         "horizonDays": 90,
         "promoted": false,
-        "baselineSharpe": -1.26,
-        "candidateSharpe": -1.26,
-        "baselineReturnPct": -2.45,
-        "candidateReturnPct": -2.45,
-        "baselineMaxDD": 6.21,
-        "candidateMaxDD": 6.21,
+        "baselineSharpe": -3.25,
+        "candidateSharpe": -3.25,
+        "baselineReturnPct": -4.66,
+        "candidateReturnPct": -4.66,
+        "baselineMaxDD": 6.45,
+        "candidateMaxDD": 6.45,
         "candidateMultipliers": {
           "trendScale": 1,
           "momentumScale": 1,
           "flowOrVolScale": 1,
           "macroOrNewsScale": 1
         },
-        "verdictNote": "[质疑拦截·REJECT] 质疑体检拦截（REJECT）：存在 1 项硬缺陷，建议先修复策略/样本后再晋级（候选夏普 -1.26 / 回撤 6.21%），硬拦截晋级。"
+        "verdictNote": "[质疑拦截·REJECT] 质疑体检拦截（REJECT）：存在 1 项硬缺陷，建议先修复策略/样本后再晋级（候选夏普 -3.25 / 回撤 6.45%），硬拦截晋级。"
       },
       "HK": null,
       "US": null,
@@ -1338,5 +1338,5 @@
       "CRYPTO": null
     }
   },
-  "updatedAt": "2026-12-10T04:29:52.878Z"
+  "updatedAt": "2026-12-10T06:01:13.971Z"
 }

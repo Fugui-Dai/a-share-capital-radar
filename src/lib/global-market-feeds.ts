@@ -16,6 +16,7 @@ import {
   type GlobalMarketFeedBundle,
 } from './global-paper-types';
 import { readGlobalPaperStore } from './global-paper-trading';
+import { getGlobalKlineDiskCache } from './disk-cache';
 import { isCurrentTenantOwner, OWNER_TENANT_ID, runWithTenant } from './tenant-context';
 import {
   ALPHA_FACTOR_KEYS,
@@ -232,19 +233,22 @@ async function fetchYahooBars(
             : metaPrice;
 
     if (bars.length > 0) {
-      cache.set(`yahoo:${symbol}`, {
+      const entry: CachedKlines = {
         expiresAt: Date.now() + KLINE_TTL_MS,
         bars,
         latestPrice: metaPrice ?? undefined,
         prevClose: prevClose ?? undefined,
-      });
+      };
+      cache.set(`yahoo:${symbol}`, entry);
+      getGlobalKlineDiskCache<CachedKlines>().set(`yahoo:${symbol}`, entry);
     }
     return { bars, price: metaPrice, prevClose };
   } catch {
+    const diskHit = cached ?? getGlobalKlineDiskCache<CachedKlines>().get(`yahoo:${symbol}`);
     return {
-      bars: cached?.bars ?? [],
-      price: cached?.latestPrice ?? null,
-      prevClose: cached?.prevClose ?? null,
+      bars: diskHit?.bars ?? [],
+      price: diskHit?.latestPrice ?? null,
+      prevClose: diskHit?.prevClose ?? null,
     };
   }
 }
@@ -261,6 +265,9 @@ async function fetchYahooSparkBatch(
   const out = new Map<string, { bars: DailyBar[]; price: number | null; prevClose: number | null }>();
   const toFetch: string[] = [];
 
+  const diskCache = getGlobalKlineDiskCache<CachedKlines>();
+  const SPARK_DISK_FRESH_MS = 20 * 60_000;
+
   for (const sym of symbols) {
     const cached = cache.get(`spark:${sym}`);
     if (!forceRefresh && cached && Date.now() < cached.expiresAt && cached.bars.length > 0) {
@@ -270,11 +277,40 @@ async function fetchYahooSparkBatch(
         prevClose: cached.prevClose ?? null,
       });
     } else {
-      toFetch.push(sym);
+      const diskMeta = !forceRefresh ? diskCache.getMeta(`spark:${sym}`) : null;
+      if (
+        diskMeta &&
+        diskMeta.value.bars.length > 0 &&
+        (Date.now() - diskMeta.savedAt < SPARK_DISK_FRESH_MS || isYahooBlocked())
+      ) {
+        out.set(sym, {
+          bars: diskMeta.value.bars,
+          price: diskMeta.value.latestPrice ?? null,
+          prevClose: diskMeta.value.prevClose ?? null,
+        });
+        cache.set(`spark:${sym}`, {
+          ...diskMeta.value,
+          expiresAt: Date.now() + 90_000,
+        });
+      } else {
+        toFetch.push(sym);
+      }
     }
   }
 
-  if (isYahooBlocked()) return out;
+  if (isYahooBlocked()) {
+    for (const sym of toFetch) {
+      const diskHit = diskCache.get(`spark:${sym}`);
+      if (diskHit && diskHit.bars.length > 0) {
+        out.set(sym, {
+          bars: diskHit.bars,
+          price: diskHit.latestPrice ?? null,
+          prevClose: diskHit.prevClose ?? null,
+        });
+      }
+    }
+    return out;
+  }
 
   for (let i = 0; i < toFetch.length; i += 80) {
     if (isYahooBlocked()) break;
@@ -329,12 +365,14 @@ async function fetchYahooSparkBatch(
                     : price;
               const entry = { bars, price, prevClose };
               out.set(sym, entry);
-              cache.set(`spark:${sym}`, {
+              const cachedObj: CachedKlines = {
                 expiresAt: Date.now() + 180_000,
                 bars,
                 latestPrice: price,
                 prevClose,
-              });
+              };
+              cache.set(`spark:${sym}`, cachedObj);
+              diskCache.set(`spark:${sym}`, cachedObj);
             }
           } catch {
             // fallback to stale spark cache if any
@@ -962,6 +1000,50 @@ const okxDiscoveryCacheKey = '__globalOkxDiscoveryCache__' as const;
 const prevDynamicSymbolsKey = '__globalPrevDynamicSymbols_v2__' as const;
 const DISCOVERY_TTL_MS = 90_000;
 
+/**
+ * Quota-protected multi-channel candidate merger:
+ * Guarantees stealth breakout / low-PE high-ROE sleepers are never crowded out
+ * by high-volatility day gainers, while strictly deduplicating by symbol.
+ */
+export function mergeMultiChannelCandidates<T extends { spec: GlobalInstrumentSpec; score: number }>(
+  primary: T[],
+  stealth: T[],
+  totalCap: number,
+  minStealthQuota: number
+): GlobalInstrumentSpec[] {
+  const sortedPrimary = [...primary].sort((a, b) => b.score - a.score);
+  const sortedStealth = [...stealth].sort((a, b) => b.score - a.score);
+  const out: GlobalInstrumentSpec[] = [];
+  const seen = new Set<string>();
+
+  const stealthQuota = Math.min(minStealthQuota, sortedStealth.length, totalCap);
+  const primaryQuota = Math.max(0, totalCap - stealthQuota);
+
+  for (const item of sortedPrimary) {
+    if (out.length >= primaryQuota) break;
+    if (seen.has(item.spec.symbol)) continue;
+    seen.add(item.spec.symbol);
+    out.push(item.spec);
+  }
+
+  for (const item of sortedStealth) {
+    if (out.length >= totalCap) break;
+    if (seen.has(item.spec.symbol)) continue;
+    seen.add(item.spec.symbol);
+    out.push(item.spec);
+  }
+
+  // Backfill any remaining capacity from primary if stealth had duplicates
+  for (const item of sortedPrimary) {
+    if (out.length >= totalCap) break;
+    if (seen.has(item.spec.symbol)) continue;
+    seen.add(item.spec.symbol);
+    out.push(item.spec);
+  }
+
+  return out;
+}
+
 async function fetchYahooDynamicHotSpecs(
   anchorSet: Set<string>,
   forceRefresh = false
@@ -1061,6 +1143,12 @@ async function fetchYahooDynamicHotSpecs(
       jpTvRes,
       hkTvRes,
       futTvRes,
+      usTvBreakoutRes,
+      usTvValueGrowthRes,
+      hkTvStealthRes,
+      jpTvStealthRes,
+      krTvStealthRes,
+      twTvStealthRes,
     ] = await Promise.all([
       yf('most_actives', 100),
       yf('growth_technology_stocks', 100),
@@ -1107,6 +1195,75 @@ async function fetchYahooDynamicHotSpecs(
         columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc'],
         sort: { sortBy: 'volume', sortOrder: 'desc' },
         range: [0, 200],
+      }),
+      // Stealth Breakout & Value-Growth Full-Market Channels (eliminates quiet-sleeper blind spots)
+      tvScan('america', {
+        filter: [
+          { left: 'close', operation: 'greater', right: 5 },
+          { left: 'Value.Traded', operation: 'greater', right: 15_000_000 },
+          { left: 'relative_volume_10d_calc', operation: 'greater', right: 1.5 },
+          { left: 'change', operation: 'in_range', right: [-2, 12] },
+          { left: 'close', operation: 'egreater', right: 'SMA20' },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'relative_volume_10d_calc', sortOrder: 'desc' },
+        range: [0, 90],
+      }),
+      tvScan('america', {
+        filter: [
+          { left: 'close', operation: 'greater', right: 8 },
+          { left: 'Value.Traded', operation: 'greater', right: 10_000_000 },
+          { left: 'price_earnings_ttm', operation: 'in_range', right: [3, 28] },
+          { left: 'return_on_equity', operation: 'greater', right: 12 },
+          { left: 'close', operation: 'egreater', right: 'SMA20' },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'return_on_equity', sortOrder: 'desc' },
+        range: [0, 70],
+      }),
+      tvScan('hongkong', {
+        filter: [
+          { left: 'close', operation: 'greater', right: 1.2 },
+          { left: 'Value.Traded', operation: 'greater', right: 10_000_000 },
+          { left: 'relative_volume_10d_calc', operation: 'greater', right: 1.4 },
+          { left: 'close', operation: 'egreater', right: 'SMA20' },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'relative_volume_10d_calc', sortOrder: 'desc' },
+        range: [0, 90],
+      }),
+      tvScan('japan', {
+        filter: [
+          { left: 'close', operation: 'greater', right: 100 },
+          { left: 'Value.Traded', operation: 'greater', right: 200_000_000 },
+          { left: 'relative_volume_10d_calc', operation: 'greater', right: 1.4 },
+          { left: 'close', operation: 'egreater', right: 'SMA20' },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'relative_volume_10d_calc', sortOrder: 'desc' },
+        range: [0, 90],
+      }),
+      tvScan('korea', {
+        filter: [
+          { left: 'close', operation: 'greater', right: 2000 },
+          { left: 'Value.Traded', operation: 'greater', right: 3_000_000_000 },
+          { left: 'relative_volume_10d_calc', operation: 'greater', right: 1.4 },
+          { left: 'close', operation: 'egreater', right: 'SMA20' },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'relative_volume_10d_calc', sortOrder: 'desc' },
+        range: [0, 80],
+      }),
+      tvScan('taiwan', {
+        filter: [
+          { left: 'close', operation: 'greater', right: 15 },
+          { left: 'Value.Traded', operation: 'greater', right: 40_000_000 },
+          { left: 'relative_volume_10d_calc', operation: 'greater', right: 1.4 },
+          { left: 'close', operation: 'egreater', right: 'SMA20' },
+        ],
+        columns: ['name', 'description', 'close', 'change', 'volume', 'relative_volume_10d_calc', 'Value.Traded'],
+        sort: { sortBy: 'relative_volume_10d_calc', sortOrder: 'desc' },
+        range: [0, 80],
       }),
     ]);
 
@@ -1163,18 +1320,53 @@ async function fetchYahooDynamicHotSpecs(
         });
       }
     }
-    specs.push(
-      ...[...usBestMap.values()]
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 115)
-        .map((x) => x.spec)
-    );
-
-    // 2. JP Discovery: TradingView Tokyo Stock Exchange Full-Market Dynamic Radar (4,391+ universe) -> Top 115
     type TvScanRes = {
       totalCount?: number;
       data?: { s?: string; d?: (string | number | null)[] }[];
     } | null;
+
+    // 1. US Discovery: Yahoo 6 Screeners + TradingView Full-Market Stealth Breakout & Value-Growth -> Top 220 (50 stealth quota)
+    const usStealthScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenUsStealth = new Set<string>();
+    const ingestUsTvStealth = (raw: unknown, category: string) => {
+      const tv = raw as TvScanRes;
+      for (const row of tv?.data ?? []) {
+        const full = String(row.s ?? '');
+        const d = row.d ?? [];
+        const sym = String(d[0] ?? full.split(':')[1] ?? '').trim().toUpperCase();
+        if (!/^[A-Z]{2,5}(-[A-Z])?$/.test(sym) || anchorSet.has(sym) || seenUsStealth.has(sym)) continue;
+        const close = Number(d[2] ?? 0);
+        const relVol = Number(d[5] ?? 1);
+        const valTraded = Number(d[6] ?? 0);
+        if (!Number.isFinite(close) || close < 5) continue;
+        seenUsStealth.add(sym);
+        usStealthScored.push({
+          score: Math.min(5, Math.max(0.5, relVol)) * 2.2 + Math.log10(Math.max(1e6, valTraded)) * 1.1,
+          spec: {
+            symbol: sym,
+            name: String(d[1] || sym).slice(0, 14),
+            market: 'US',
+            category,
+            currency: 'USD',
+            source: 'yahoo',
+            sourceSymbol: sym,
+            decimals: 2,
+            maintenanceMarginRate: 0.2,
+            defaultStopPct: 6.0,
+            defaultTrailingPct: 4.0,
+          },
+        });
+      }
+      if ((tv?.totalCount ?? 0) > rawUsCount) rawUsCount = tv?.totalCount ?? rawUsCount;
+    };
+    ingestUsTvStealth(usTvBreakoutRes, '美股潜伏放量突破');
+    ingestUsTvStealth(usTvValueGrowthRes, '美股低估高ROE潜伏');
+
+    specs.push(
+      ...mergeMultiChannelCandidates([...usBestMap.values()], usStealthScored, 220, 50)
+    );
+
+    // 2. JP Discovery: TradingView Tokyo Stock Exchange Full-Market Dynamic Radar + Stealth Breakout -> Top 220 (45 stealth quota)
     const jpTv = jpTvRes as TvScanRes;
     const jpRows = jpTv?.data ?? [];
     rawJpCount = jpTv?.totalCount ?? jpRows.length;
@@ -1225,12 +1417,39 @@ async function fetchYahooDynamicHotSpecs(
       }
       rawJpCount = jpScored.length;
     }
-    specs.push(
-      ...jpScored
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 115)
-        .map((x) => x.spec)
-    );
+    const jpStealthScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenJpStealth = new Set<string>();
+    for (const row of ((jpTvStealthRes as TvScanRes)?.data ?? [])) {
+      const full = String(row.s ?? '');
+      const d = row.d ?? [];
+      const code = String(d[0] ?? full.split(':')[1] ?? '').trim();
+      if (!/^[0-9A-Z]{4}$/.test(code)) continue;
+      const sym = `${code}.T`;
+      if (anchorSet.has(sym) || seenJpStealth.has(sym)) continue;
+      const close = Number(d[2] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const valTraded = Number(d[6] ?? 0);
+      if (!Number.isFinite(close) || close < 100) continue;
+      seenJpStealth.add(sym);
+      const desc = String(d[1] ?? code).slice(0, 14);
+      jpStealthScored.push({
+        score: Math.min(5, Math.max(0.5, relVol)) * 2.1 + Math.log10(Math.max(1e6, valTraded)) * 1.1,
+        spec: {
+          symbol: sym,
+          name: `${desc} (${code})`.slice(0, 16),
+          market: 'JP',
+          category: '日股潜伏放量突破',
+          currency: 'JPY',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: 0,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.0,
+          defaultTrailingPct: 4.0,
+        },
+      });
+    }
+    specs.push(...mergeMultiChannelCandidates(jpScored, jpStealthScored, 220, 45));
 
     // 2.5 HK Discovery: TradingView HKEX Full-Market Dynamic Radar (3,000+ universe) -> Top 115
     const hkTv = hkTvRes as TvScanRes;
@@ -1283,12 +1502,40 @@ async function fetchYahooDynamicHotSpecs(
       }
       rawHkCount = hkScored.length;
     }
-    specs.push(
-      ...hkScored
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 115)
-        .map((x) => x.spec)
-    );
+    const hkStealthScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenHkStealth = new Set<string>();
+    for (const row of ((hkTvStealthRes as TvScanRes)?.data ?? [])) {
+      const full = String(row.s ?? '');
+      const d = row.d ?? [];
+      const rawCode = String(d[0] ?? full.split(':')[1] ?? '').trim();
+      if (!/^\d{1,5}$/.test(rawCode)) continue;
+      const padded = rawCode.length <= 4 ? rawCode.padStart(4, '0') : rawCode;
+      const sym = `${padded}.HK`;
+      if (anchorSet.has(sym) || seenHkStealth.has(sym)) continue;
+      const close = Number(d[2] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const valTraded = Number(d[6] ?? 0);
+      if (!Number.isFinite(close) || close < 1.2) continue;
+      seenHkStealth.add(sym);
+      const desc = String(d[1] ?? padded).slice(0, 14);
+      hkStealthScored.push({
+        score: Math.min(5, Math.max(0.5, relVol)) * 2.1 + Math.log10(Math.max(1e6, valTraded)) * 1.1,
+        spec: {
+          symbol: sym,
+          name: `${desc} (${padded})`.slice(0, 16),
+          market: 'HK',
+          category: '港股潜伏放量突破',
+          currency: 'HKD',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: close < 10 ? 3 : 2,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.2,
+          defaultTrailingPct: 4.2,
+        },
+      });
+    }
+    specs.push(...mergeMultiChannelCandidates(hkScored, hkStealthScored, 220, 45));
 
     // 3. TW Discovery: Merge TWSE Full-Exchange Dual-Dimension (Intraday Move × Turnover) + Yahoo Trending TW -> Top 110
     type TwseAllRow = {
@@ -1354,12 +1601,39 @@ async function fetchYahooDynamicHotSpecs(
         },
       });
     }
-    specs.push(
-      ...[...twBestMap.values()]
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 110)
-        .map((x) => x.spec)
-    );
+    const twStealthScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenTwStealth = new Set<string>();
+    for (const row of ((twTvStealthRes as TvScanRes)?.data ?? [])) {
+      const full = String(row.s ?? '');
+      const d = row.d ?? [];
+      const code = String(d[0] ?? full.split(':')[1] ?? '').trim();
+      if (!/^\d{4}$/.test(code)) continue;
+      const sym = `${code}.TW`;
+      if (anchorSet.has(sym) || seenTwStealth.has(sym)) continue;
+      const close = Number(d[2] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const valTraded = Number(d[6] ?? 0);
+      if (!Number.isFinite(close) || close < 15) continue;
+      seenTwStealth.add(sym);
+      const desc = String(d[1] ?? code).slice(0, 10);
+      twStealthScored.push({
+        score: Math.min(5, Math.max(0.5, relVol)) * 2.1 + Math.log10(Math.max(1e6, valTraded)) * 1.1,
+        spec: {
+          symbol: sym,
+          name: `${desc} (${code})`.slice(0, 16),
+          market: 'TW',
+          category: '台股潜伏放量突破',
+          currency: 'TWD',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: 2,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.0,
+          defaultTrailingPct: 4.2,
+        },
+      });
+    }
+    specs.push(...mergeMultiChannelCandidates([...twBestMap.values()], twStealthScored, 190, 40));
 
     // 4. KR Discovery: Naver Finance KOSPI + KOSDAQ Movers & Liquidity Leaders -> Top 110
     type NaverStockRow = {
@@ -1408,12 +1682,41 @@ async function fetchYahooDynamicHotSpecs(
         });
       }
     }
-    specs.push(
-      ...[...krBestMap.values()]
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 110)
-        .map((x) => x.spec)
-    );
+    const krStealthScored: { spec: GlobalInstrumentSpec; score: number }[] = [];
+    const seenKrStealth = new Set<string>();
+    for (const row of ((krTvStealthRes as TvScanRes)?.data ?? [])) {
+      const full = String(row.s ?? '');
+      const d = row.d ?? [];
+      const code = String(d[0] ?? full.split(':')[1] ?? '').trim();
+      if (!/^\d{6}$/.test(code)) continue;
+      const exch = full.split(':')[0]?.toUpperCase();
+      const suffix = exch === 'KOSDAQ' ? 'KQ' : 'KS';
+      const sym = `${code}.${suffix}`;
+      if (anchorSet.has(sym) || seenKrStealth.has(sym)) continue;
+      const close = Number(d[2] ?? 0);
+      const relVol = Number(d[5] ?? 1);
+      const valTraded = Number(d[6] ?? 0);
+      if (!Number.isFinite(close) || close < 2000) continue;
+      seenKrStealth.add(sym);
+      const desc = String(d[1] ?? code).slice(0, 12);
+      krStealthScored.push({
+        score: Math.min(5, Math.max(0.5, relVol)) * 2.1 + Math.log10(Math.max(1e6, valTraded)) * 1.1,
+        spec: {
+          symbol: sym,
+          name: desc,
+          market: 'KR',
+          category: '韩股潜伏放量突破',
+          currency: 'KRW',
+          source: 'yahoo',
+          sourceSymbol: sym,
+          decimals: 0,
+          maintenanceMarginRate: 0.2,
+          defaultStopPct: 6.0,
+          defaultTrailingPct: 4.2,
+        },
+      });
+    }
+    specs.push(...mergeMultiChannelCandidates([...krBestMap.values()], krStealthScored, 190, 40));
 
     // 5. FUT Discovery: TradingView CME/CBOT/NYMEX/COMEX/ICEUS Continuous Contracts + Dynamic Softs/FX Pool
     const futTv = futTvRes as TvScanRes;
@@ -1469,7 +1772,7 @@ async function fetchYahooDynamicHotSpecs(
     specs.push(
       ...[...futBestMap.values()]
         .sort((a, b) => b.score - a.score)
-        .slice(0, 75)
+        .slice(0, 110)
         .map((x) => x.spec)
     );
   } catch {
@@ -1675,7 +1978,7 @@ async function fetchOkxPerpMarket(
         hotDiscoveries = cachedHotCandidates;
       } else {
         hotPool.sort((a, b) => b.score - a.score);
-        hotDiscoveries = hotPool.slice(0, 115).map(({ instId, symbol, coinName, ticker }) => ({
+        hotDiscoveries = hotPool.slice(0, 180).map(({ instId, symbol, coinName, ticker }) => ({
           instId,
           symbol,
           coinName,
@@ -1695,7 +1998,7 @@ async function fetchOkxPerpMarket(
       }
     }
 
-    const allFundingIds = [...instIds, ...hotDiscoveries.slice(0, 40).map((h) => h.instId)];
+    const allFundingIds = [...instIds, ...hotDiscoveries.slice(0, 60).map((h) => h.instId)];
     for (let i = 0; i < allFundingIds.length; i += 15) {
       if (i > 0) await new Promise((r) => setTimeout(r, 180));
       const chunk = allFundingIds.slice(i, i + 15);
@@ -1857,7 +2160,7 @@ async function fetchOkxPerpMarket(
         }
         if (hotDiscoveries.length === 0 && gateHotCandidates.length > 0) {
           gateHotCandidates.sort((a, b) => b.score - a.score);
-          for (const hc of gateHotCandidates.slice(0, 120)) {
+          for (const hc of gateHotCandidates.slice(0, 180)) {
             hotDiscoveries.push({
               instId: hc.instId,
               symbol: hc.symbol,

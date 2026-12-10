@@ -88,7 +88,7 @@ export default function TacticsGuideModal({ open, onClose }: TacticsGuideModalPr
                     <span className="text-sm font-black text-white">{item.name}</span>
                   </div>
                   <span
-                    className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-[10px] font-bold ${toneBadge(
+                    className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-bold ${toneBadge(
                       item.tone
                     )}`}
                   >

@@ -110,7 +110,7 @@ export default function LiveTickerTape({
 
   return (
     <div className="relative flex h-8 w-full items-center overflow-hidden border-b border-white/[0.06] bg-[#04070d]/90 px-3">
-      <div className="z-10 mr-2.5 inline-flex shrink-0 items-center gap-1.5 rounded bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold text-sky-300 ring-1 ring-sky-400/25">
+      <div className="z-10 mr-2.5 inline-flex shrink-0 items-center gap-1.5 rounded bg-sky-500/12 px-2 py-0.5 text-[11px] font-bold text-sky-300 ring-1 ring-sky-400/25">
         <Radio className="h-3 w-3 text-sky-400" aria-hidden="true" />
         <span>LIVE PULSE</span>
       </div>

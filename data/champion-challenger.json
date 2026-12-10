@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-10T05:53:17.282Z",
+  "markets": {
+    "JP": {
+      "market": "JP",
+      "stage": "IDLE",
+      "canaryAllocationPct": 0,
+      "champion": {
+        "id": "chal-JP-mxh2tpnb",
+        "label": "候选挑战者 (12-10 04:48)",
+        "createdAt": "2026-12-10T04:48:17.687Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": 0,
+        "oosIc": 0,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": 0,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "challenger": null,
+      "previousChampion": {
+        "id": "chal-JP-mxh2sd5h",
+        "label": "候选挑战者 (12-10 04:47)",
+        "createdAt": "2026-12-10T04:47:14.837Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": 0,
+        "oosIc": 0,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": 0,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "history": [
+        {
+          "time": "2026-12-10T04:48:20.533Z",
+          "action": "PROMOTE",
+          "note": "[人工覆盖] 晋级新冠军：候选挑战者 (12-10 04:48)"
+        },
+        {
+          "time": "2026-12-10T04:48:19.168Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:48)"
+        },
+        {
+          "time": "2026-12-10T04:48:17.687Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:48) (OOS Sharpe 0.00, IC 0.000)"
+        },
+        {
+          "time": "2026-12-10T04:47:25.207Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:47)"
+        },
+        {
+          "time": "2026-12-10T04:47:24.573Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:47) (OOS Sharpe 0.00, IC 0.000)"
+        },
+        {
+          "time": "2026-12-10T04:47:23.968Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:47) (OOS Sharpe 0.00, IC 0.000)"
+        },
+        {
+          "time": "2026-12-10T04:47:20.521Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:47) (OOS Sharpe 0.00, IC 0.000)"
+        },
+        {
+          "time": "2026-12-10T04:47:16.688Z",
+          "action": "PROMOTE",
+          "note": "[人工覆盖] 晋级新冠军：候选挑战者 (12-10 04:47)"
+        },
+        {
+          "time": "2026-12-10T04:47:15.421Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:47)"
+        },
+        {
+          "time": "2026-12-10T04:47:14.837Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:47) (OOS Sharpe 0.00, IC 0.000)"
+        },
+        {
+          "time": "2026-12-10T04:47:11.774Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:47) (OOS Sharpe 0.00, IC 0.000)"
+        },
+        {
+          "time": "2026-12-10T04:46:53.253Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:46)"
+        },
+        {
+          "time": "2026-12-10T04:46:49.414Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:46) (OOS Sharpe 0.00, IC 0.000)"
+        }
+      ],
+      "updatedAt": "2026-12-10T04:48:20.533Z"
+    },
+    "A": {
+      "market": "A",
+      "stage": "SHADOW",
+      "canaryAllocationPct": 0,
+      "champion": {
+        "id": "chal-A-mxh31xd1",
+        "label": "候选挑战者 (12-10 04:54)",
+        "createdAt": "2026-12-10T04:54:40.933Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": -0.66,
+        "oosIc": 0.144,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": -0.66,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "challenger": {
+        "id": "chal-A-mxh55ale",
+        "label": "候选挑战者 (12-10 05:53)",
+        "createdAt": "2026-12-10T05:53:17.282Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": -0.86,
+        "oosIc": 0.079,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": -0.86,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "previousChampion": {
+        "id": "champ-A-base",
+        "label": "现役冠军基线 (v1.0)",
+        "createdAt": "2026-12-10T04:53:37.090Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": 0,
+        "oosIc": 0,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": 0,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "history": [
+        {
+          "time": "2026-12-10T05:53:17.282Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 05:53) (OOS Sharpe -0.86, IC 0.079)"
+        },
+        {
+          "time": "2026-12-10T05:28:29.690Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：自动进化模型 (12-10 05:28)"
+        },
+        {
+          "time": "2026-12-10T05:28:29.677Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 自动进化模型 (12-10 05:28) (OOS Sharpe -0.53, IC 0.129)"
+        },
+        {
+          "time": "2026-12-10T04:54:43.954Z",
+          "action": "PROMOTE",
+          "note": "[人工覆盖] 晋级新冠军：候选挑战者 (12-10 04:54)"
+        },
+        {
+          "time": "2026-12-10T04:54:42.068Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:54)"
+        },
+        {
+          "time": "2026-12-10T04:54:40.933Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:54) (OOS Sharpe -0.66, IC 0.144)"
+        },
+        {
+          "time": "2026-12-10T04:54:38.298Z",
+          "action": "ROLLBACK",
+          "note": "秒级回滚至上一代冠军：现役冠军基线 (v1.0)"
+        },
+        {
+          "time": "2026-12-10T04:54:37.309Z",
+          "action": "ROLLBACK",
+          "note": "秒级回滚至上一代冠军：候选挑战者 (12-10 04:53)"
+        },
+        {
+          "time": "2026-12-10T04:54:36.711Z",
+          "action": "ROLLBACK",
+          "note": "秒级回滚至上一代冠军：现役冠军基线 (v1.0)"
+        },
+        {
+          "time": "2026-12-10T04:54:36.095Z",
+          "action": "ROLLBACK",
+          "note": "秒级回滚至上一代冠军：候选挑战者 (12-10 04:53)"
+        },
+        {
+          "time": "2026-12-10T04:54:35.386Z",
+          "action": "ROLLBACK",
+          "note": "秒级回滚至上一代冠军：现役冠军基线 (v1.0)"
+        },
+        {
+          "time": "2026-12-10T04:53:47.687Z",
+          "action": "PROMOTE",
+          "note": "[人工覆盖] 晋级新冠军：候选挑战者 (12-10 04:53)"
+        },
+        {
+          "time": "2026-12-10T04:53:46.214Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:53)"
+        },
+        {
+          "time": "2026-12-10T04:53:45.081Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
+        },
+        {
+          "time": "2026-12-10T04:53:44.229Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
+        },
+        {
+          "time": "2026-12-10T04:53:39.311Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:53)"
+        },
+        {
+          "time": "2026-12-10T04:53:37.090Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
+        }
+      ],
+      "updatedAt": "2026-12-10T05:53:17.282Z"
+    }
+  }
+}

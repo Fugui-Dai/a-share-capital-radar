@@ -779,7 +779,7 @@ export default function OmsBlotterWorkspace({
         <div className="nb-vault-panel rounded-2xl px-4 py-3">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span>平仓胜率</span>
-            <span className="font-mono text-[10px] text-slate-400">
+            <span className="font-mono text-xs text-slate-400">
               盈 {stats.winRatePct !== null ? `${stats.winRatePct.toFixed(0)}%` : '--'}
             </span>
           </div>
@@ -842,7 +842,7 @@ export default function OmsBlotterWorkspace({
             <span className="font-bold text-white">
               绩效净值成长曲线 ({marketFilter === 'ALL' ? '8池合并总资产' : focusedMarket})
             </span>
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[13px] text-slate-400">
               {selectedCalendarDate ? `已联动筛选 ${selectedCalendarDate}` : `共 ${equityPoints.length} 个净值采样`}
             </span>
           </div>
@@ -898,7 +898,7 @@ export default function OmsBlotterWorkspace({
           </button>
         </div>
         {viewTab === 'roundtrips' && (
-          <span className="font-mono text-[11px] text-slate-400">
+          <span className="font-mono text-[13px] text-slate-400">
             点击任意回合弹出 B/S 复盘 K 线 · MFE 抓肉效率{' '}
             <strong className="text-sky-300">
               {roundTripSummary.avgCaptureEfficiencyPct !== null
@@ -917,7 +917,7 @@ export default function OmsBlotterWorkspace({
             <div className="hud-frame rounded-xl border p-3 lg:col-span-5">
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="font-bold text-white">R 倍数收益分布</span>
-                <span className="font-mono text-[11px] text-slate-400">
+                <span className="font-mono text-[13px] text-slate-400">
                   成本磨损 ¥{Math.round(roundTripSummary.totalFeeRmb + roundTripSummary.totalSlippageCostRmb).toLocaleString('zh-CN')}
                 </span>
               </div>
@@ -926,7 +926,7 @@ export default function OmsBlotterWorkspace({
                   const maxCnt = Math.max(1, ...roundTripSummary.rBuckets.map((b) => b.count));
                   return roundTripSummary.rBuckets.map((b) => (
                     <div key={b.label} className="flex flex-col items-center gap-1">
-                      <span className="font-mono text-[10px] font-bold text-slate-200">
+                      <span className="font-mono text-xs font-bold text-slate-200">
                         {b.count}
                       </span>
                       <div className="flex h-14 w-full items-end rounded bg-[#080c13] p-1">
@@ -939,7 +939,7 @@ export default function OmsBlotterWorkspace({
                           }}
                         />
                       </div>
-                      <span className="font-mono text-[10px] text-slate-400">{b.label}</span>
+                      <span className="font-mono text-xs text-slate-400">{b.label}</span>
                     </div>
                   ));
                 })()}
@@ -949,7 +949,7 @@ export default function OmsBlotterWorkspace({
             <div className="hud-frame rounded-xl border p-3 lg:col-span-7">
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="font-bold text-white">策略簇回合绩效矩阵</span>
-                <span className="font-mono text-[11px] text-slate-400">
+                <span className="font-mono text-[13px] text-slate-400">
                   赔率 {roundTripSummary.payoffRatio !== null ? `${roundTripSummary.payoffRatio}:1` : '--'}
                 </span>
               </div>
@@ -962,13 +962,13 @@ export default function OmsBlotterWorkspace({
                   {roundTripSummary.sleeveMatrix.slice(0, 6).map((s) => (
                     <div
                       key={s.strategyId}
-                      className="rounded-lg border border-white/[0.07] bg-[#080c13] px-2.5 py-1.5 text-[11px]"
+                      className="rounded-lg border border-white/[0.07] bg-[#080c13] px-2.5 py-1.5 text-[13px]"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-slate-200">
                           {SLEEVE_LABELS[s.strategyId]}
                         </span>
-                        <span className="font-mono text-[10px] text-slate-400">{s.trades}回合</span>
+                        <span className="font-mono text-xs text-slate-400">{s.trades}回合</span>
                       </div>
                       <div
                         className={`mt-0.5 font-mono text-sm font-bold ${
@@ -977,7 +977,7 @@ export default function OmsBlotterWorkspace({
                       >
                         {fmtSignedRmb(s.netPnlRmb)}
                       </div>
-                      <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-slate-400">
+                      <div className="mt-0.5 flex items-center justify-between font-mono text-xs text-slate-400">
                         <span>胜率 {s.winRatePct}%</span>
                         <span>PF {s.profitFactor ?? '--'}</span>
                         <span>{s.avgR !== null ? `${s.avgR >= 0 ? '+' : ''}${s.avgR}R` : '--'}</span>
@@ -1019,7 +1019,7 @@ export default function OmsBlotterWorkspace({
                       className="cursor-pointer transition hover:bg-sky-500/[0.06]"
                     >
                       <td className="py-2 pr-2 font-mono text-slate-400">
-                        <span className="mr-1.5 rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                        <span className="mr-1.5 rounded bg-white/[0.07] px-1.5 py-0.5 text-xs font-bold text-slate-200">
                           {rt.market}
                         </span>
                         {rt.exitDate} {fmtClock(rt.exitTime)}
@@ -1027,7 +1027,7 @@ export default function OmsBlotterWorkspace({
                       <td className="py-2">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
                               rt.direction === 'LONG'
                                 ? 'bg-sky-500/20 text-sky-200'
                                 : 'bg-purple-500/20 text-purple-200'
@@ -1042,7 +1042,7 @@ export default function OmsBlotterWorkspace({
                       </td>
                       <td className="py-2">
                         <span
-                          className={`mr-1 rounded px-1 py-0.5 text-[10px] font-bold ${
+                          className={`mr-1 rounded px-1 py-0.5 text-xs font-bold ${
                             rt.actor === 'MANUAL'
                               ? 'bg-amber-500/20 text-amber-200'
                               : 'bg-indigo-500/20 text-indigo-200'
@@ -1071,7 +1071,7 @@ export default function OmsBlotterWorkspace({
                           {rt.maePct !== null ? `${rt.maePct.toFixed(1)}%` : '--'}
                         </span>
                         {rt.captureEfficiencyPct !== null && (
-                          <span className="ml-1.5 rounded bg-white/[0.06] px-1 py-0.5 text-[10px] text-sky-300">
+                          <span className="ml-1.5 rounded bg-white/[0.06] px-1 py-0.5 text-xs text-sky-300">
                             {rt.captureEfficiencyPct}%
                           </span>
                         )}
@@ -1082,7 +1082,7 @@ export default function OmsBlotterWorkspace({
                         }`}
                       >
                         <div>{fmtSignedRmb(rt.netPnlRmb)}</div>
-                        <div className="text-[10px] font-normal text-slate-400">
+                        <div className="text-xs font-normal text-slate-400">
                           {rt.returnPct >= 0 ? '+' : ''}
                           {rt.returnPct.toFixed(1)}%
                           {rt.rMultiple !== null
@@ -1135,17 +1135,17 @@ export default function OmsBlotterWorkspace({
                 <tr key={f.id} className="hover:bg-white/[0.03]">
                   <td className="py-2 pr-2 font-mono text-slate-400">
                     <div>{f.date} {fmtClock(f.time)}</div>
-                    <span className="rounded bg-slate-800 px-1 text-[10px] text-slate-300">
+                    <span className="rounded bg-slate-800 px-1 text-xs text-slate-300">
                       {f.market === 'A' ? 'A股' : GLOBAL_MARKET_META[f.market].shortLabel}
                     </span>
                   </td>
                   <td className="py-2">
                     <div className="font-bold text-white">{f.name}</div>
-                    <div className="font-mono text-[11px] text-slate-400">{f.symbol}</div>
+                    <div className="font-mono text-[13px] text-slate-400">{f.symbol}</div>
                   </td>
                   <td className="py-2">
                     <span
-                      className={`mr-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`mr-1 rounded px-1.5 py-0.5 text-xs font-bold ${
                         f.actor === 'MANUAL'
                           ? 'bg-amber-500/20 text-amber-200'
                           : 'bg-indigo-500/20 text-indigo-200'
@@ -1157,7 +1157,7 @@ export default function OmsBlotterWorkspace({
                   </td>
                   <td className="py-2 font-mono">
                     <div className="text-slate-200">{f.side}</div>
-                    <div className="text-[10px] text-slate-500">{f.orderType}</div>
+                    <div className="text-xs text-slate-500">{f.orderType}</div>
                   </td>
                   <td className="py-2 text-right font-mono">
                     <div className="text-slate-200">{f.qtyLabel}</div>
@@ -1170,7 +1170,7 @@ export default function OmsBlotterWorkspace({
                   <td className="py-2 text-right font-mono text-slate-300">
                     {f.holdMinutes !== null ? `${f.holdMinutes}m` : '--'}
                   </td>
-                  <td className="py-2 text-right font-mono text-[11px]">
+                  <td className="py-2 text-right font-mono text-[13px]">
                     {f.mfePct !== null || f.maePct !== null ? (
                       <>
                         <span className="text-red-300">+{(f.mfePct ?? 0).toFixed(1)}%</span>
@@ -1182,7 +1182,7 @@ export default function OmsBlotterWorkspace({
                     )}
                   </td>
                   <td
-                    className={`py-2 text-right font-mono text-[11px] font-semibold ${
+                    className={`py-2 text-right font-mono text-[13px] font-semibold ${
                       f.rMultiple === null
                         ? 'text-slate-500'
                         : f.rMultiple >= 0
@@ -1229,12 +1229,12 @@ export default function OmsBlotterWorkspace({
                 <span className="whitespace-nowrap text-xs font-bold text-white">
                   已清仓买卖点与卖后追踪 ({attribution.clearedItems.length})
                 </span>
-                <span className="whitespace-nowrap font-mono text-[11px] text-slate-400">
+                <span className="whitespace-nowrap font-mono text-[13px] text-slate-400">
                   逃顶 {attribution.clearedEscapeCount} / 卖飞 {attribution.clearedMissedCount}
                 </span>
               </div>
               {clearedByMonth.length > 1 && (
-                <div className="flex shrink-0 items-center gap-1 text-[10px]">
+                <div className="flex shrink-0 items-center gap-1 text-xs">
                   <button
                     type="button"
                     onClick={() => setAllMonthsCollapsed(false)}
@@ -1274,15 +1274,15 @@ export default function OmsBlotterWorkspace({
                         <span className="whitespace-nowrap text-xs font-bold text-slate-100">
                           {group.monthLabel}
                         </span>
-                        <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                        <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-xs text-slate-300">
                           {group.items.length} 笔
                         </span>
-                        <span className="hidden whitespace-nowrap font-mono text-[10px] text-slate-400 sm:inline">
+                        <span className="hidden whitespace-nowrap font-mono text-xs text-slate-400 sm:inline">
                           逃顶{group.escapeCount} · 卖飞{group.missedCount}
                         </span>
                       </div>
                       <span
-                        className={`shrink-0 whitespace-nowrap font-mono text-[11px] font-bold ${
+                        className={`shrink-0 whitespace-nowrap font-mono text-[13px] font-bold ${
                           group.totalPnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'
                         }`}
                       >
@@ -1312,7 +1312,7 @@ export default function OmsBlotterWorkspace({
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex min-w-0 items-center gap-1.5">
                                   <span
-                                    className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                    className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold ${
                                       cl.verdict === 'GOOD_ESCAPE'
                                         ? 'bg-emerald-500/20 text-emerald-200'
                                         : cl.verdict === 'MISSED_RALLY'
@@ -1329,7 +1329,7 @@ export default function OmsBlotterWorkspace({
                                   <span className="truncate font-bold text-white" title={cl.name}>
                                     {cl.name}
                                   </span>
-                                  <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                                  <span className="shrink-0 font-mono text-[13px] text-slate-400">
                                     {cl.symbol}
                                   </span>
                                 </div>
@@ -1343,7 +1343,7 @@ export default function OmsBlotterWorkspace({
                               </div>
 
                               {/* Row 2: Entry Point -> Exit Point */}
-                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 rounded bg-white/[0.03] px-2 py-1 font-mono text-[11px]">
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 rounded bg-white/[0.03] px-2 py-1 font-mono text-[13px]">
                                 <span className="whitespace-nowrap text-sky-300">
                                   {cl.exitSide === 'SHORT' ? '空点' : '买点'}{' '}
                                   {fmtShortDate(cl.entryDate)}{' '}
@@ -1357,7 +1357,7 @@ export default function OmsBlotterWorkspace({
                               </div>
 
                               {/* Row 3: Post-Exit Price & Up/Down Delta */}
-                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px]">
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[13px]">
                                 <span className="whitespace-nowrap text-slate-400">
                                   现价 {cl.currentPrice !== null ? fmtSmartPx(cl.currentPrice) : '--'}
                                 </span>
@@ -1407,7 +1407,7 @@ export default function OmsBlotterWorkspace({
               <span className="text-xs font-bold text-white">
                 TradingView K 线 B/S 买卖点还原：{activeSym || '--'}
               </span>
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-[13px] text-slate-400">
                 蓝箭头 = 建仓买点 · 紫箭头 = 平仓卖点
               </span>
             </div>
@@ -1433,76 +1433,76 @@ export default function OmsBlotterWorkspace({
                 <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />
                 <span>组合风险与历史 VaR 报表 ({marketFilter === 'ALL' ? '8池汇总' : marketFilter})</span>
               </div>
-              <span className="font-mono text-[11px] text-slate-400">
+              <span className="font-mono text-[13px] text-slate-400">
                 总权益 ¥{portfolioRiskReport.totalEquityRmb.toLocaleString('zh-CN')}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5">
-                <div className="text-[11px] text-slate-400">历史 VaR (95%)</div>
+                <div className="text-[13px] text-slate-400">历史 VaR (95%)</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-amber-300">
                   {portfolioRiskReport.var95Pct !== null
                     ? `-${portfolioRiskReport.var95Pct.toFixed(2)}%`
                     : '样本<5日'}
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-xs text-slate-400">
                   {portfolioRiskReport.var95Rmb !== null
                     ? `约 -¥${portfolioRiskReport.var95Rmb.toLocaleString('zh-CN')}`
                     : `当前 ${portfolioRiskReport.sampleReturnDays} 日`}
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5">
-                <div className="text-[11px] text-slate-400">极端 VaR (99%)</div>
+                <div className="text-[13px] text-slate-400">极端 VaR (99%)</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-rose-300">
                   {portfolioRiskReport.var99Pct !== null
                     ? `-${portfolioRiskReport.var99Pct.toFixed(2)}%`
                     : '样本<5日'}
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-xs text-slate-400">
                   {portfolioRiskReport.var99Rmb !== null
                     ? `约 -¥${portfolioRiskReport.var99Rmb.toLocaleString('zh-CN')}`
                     : '待累计净值点'}
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5">
-                <div className="text-[11px] text-slate-400">尾部期望损失 CVaR</div>
+                <div className="text-[13px] text-slate-400">尾部期望损失 CVaR</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-purple-300">
                   {portfolioRiskReport.cvar95Pct !== null
                     ? `-${portfolioRiskReport.cvar95Pct.toFixed(2)}%`
                     : '--'}
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-xs text-slate-400">
                   {portfolioRiskReport.cvar95Rmb !== null
                     ? `约 -¥${portfolioRiskReport.cvar95Rmb.toLocaleString('zh-CN')}`
                     : '95% 尾均值'}
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5">
-                <div className="text-[11px] text-slate-400">总名义杠杆 (Gross)</div>
+                <div className="text-[13px] text-slate-400">总名义杠杆 (Gross)</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-white">
                   {portfolioRiskReport.grossLeverage.toFixed(2)}x
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-xs text-slate-400">
                   ¥{Math.round(portfolioRiskReport.grossExposureRmb / 10_000).toLocaleString('zh-CN')}万
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5">
-                <div className="text-[11px] text-slate-400">方向净敞口 (Net)</div>
+                <div className="text-[13px] text-slate-400">方向净敞口 (Net)</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-sky-300">
                   {portfolioRiskReport.netExposurePct >= 0 ? '+' : ''}
                   {portfolioRiskReport.netExposurePct.toFixed(1)}%
                 </div>
-                <div className="font-mono text-[10px] text-slate-400">
+                <div className="font-mono text-xs text-slate-400">
                   {fmtSignedRmb(portfolioRiskReport.netExposureRmb)}
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5">
-                <div className="text-[11px] text-slate-400">最大单标的集中度</div>
+                <div className="text-[13px] text-slate-400">最大单标的集中度</div>
                 <div className="mt-0.5 font-mono text-sm font-bold text-slate-100">
                   {portfolioRiskReport.topPositionWeightPct.toFixed(1)}%
                 </div>
-                <div className="truncate font-mono text-[10px] text-slate-400">
+                <div className="truncate font-mono text-xs text-slate-400">
                   {portfolioRiskReport.topPositionSymbol ?? '空仓'}
                 </div>
               </div>
@@ -1513,31 +1513,31 @@ export default function OmsBlotterWorkspace({
                 <span className="whitespace-nowrap text-xs font-bold text-sky-200">
                   TCA 交易成本拆解 (毛 Alpha vs 滑点冲击 vs 显性费税)
                 </span>
-                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-400">
+                <span className="shrink-0 whitespace-nowrap font-mono text-[13px] text-slate-400">
                   综合摩擦 {tcaSummary.avgTotalFrictionBps} bps
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+              <div className="grid grid-cols-3 gap-2 font-mono text-[13px]">
                 <div className="rounded border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                  <div className="text-[10px] text-slate-400">毛 Alpha (未扣费)</div>
+                  <div className="text-xs text-slate-400">毛 Alpha (未扣费)</div>
                   <div className={`font-bold ${tcaSummary.grossAlphaRmb >= 0 ? 'text-red-300' : 'text-emerald-300'}`}>
                     {fmtSignedRmb(tcaSummary.grossAlphaRmb)}
                   </div>
                 </div>
                 <div className="rounded border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                  <div className="text-[10px] text-slate-400">市场冲击滑点</div>
+                  <div className="text-xs text-slate-400">市场冲击滑点</div>
                   <div className="font-bold text-amber-300">
                     {tcaSummary.avgImpactSlippageBps} bps
                   </div>
                 </div>
                 <div className="rounded border border-white/[0.06] bg-white/[0.02] px-2 py-1.5">
-                  <div className="text-[10px] text-slate-400">显性佣金+印花税</div>
+                  <div className="text-xs text-slate-400">显性佣金+印花税</div>
                   <div className="font-bold text-slate-200">
                     {tcaSummary.avgExplicitFeeBps} bps
                   </div>
                 </div>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-slate-300">
                 {tcaSummary.diagnosis}
               </p>
             </div>
@@ -1548,7 +1548,7 @@ export default function OmsBlotterWorkspace({
                   <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
                   <span>8 市场极端黑天鹅压力测试计算器 (穿仓 / 强平预演)</span>
                 </div>
-                <div className="flex flex-wrap gap-1 text-[10px]">
+                <div className="flex flex-wrap gap-1 text-xs">
                   {[
                     {
                       label: '常规闪崩',
@@ -1588,7 +1588,7 @@ export default function OmsBlotterWorkspace({
                 </div>
               </div>
 
-              <div className="mb-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+              <div className="mb-2 grid grid-cols-2 gap-2 text-[13px] sm:grid-cols-4">
                 <label className="block rounded border border-white/[0.06] bg-[#0d121c] p-1.5">
                   <div className="flex justify-between text-slate-400">
                     <span>股市冲击</span>
@@ -1725,8 +1725,8 @@ export default function OmsBlotterWorkspace({
                           {stressScore}%
                         </div>
                       </div>
-                      <div className="min-w-0 space-y-0.5 text-[11px]">
-                        <div className="font-mono text-[10px] font-bold" style={{ color: stressColor }}>
+                      <div className="min-w-0 space-y-0.5 text-[13px]">
+                        <div className="font-mono text-xs font-bold" style={{ color: stressColor }}>
                           {stressTier}
                         </div>
                         <div className="text-slate-300">黑天鹅组合承压度</div>
@@ -1735,25 +1735,25 @@ export default function OmsBlotterWorkspace({
                   );
                 })()}
 
-                <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] sm:grid-cols-4 lg:col-span-8">
+                <div className="grid grid-cols-2 gap-1.5 font-mono text-[13px] sm:grid-cols-4 lg:col-span-8">
                   <div className="nb-market-tile rounded-xl px-2.5 py-2">
-                    <div className="text-[10px] text-slate-400">冲击预估总盈亏</div>
+                    <div className="text-xs text-slate-400">冲击预估总盈亏</div>
                     <div className={`mt-0.5 text-sm font-bold ${blackSwanResult.totalEstimatedPnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'}`}>
                       {fmtSignedRmb(blackSwanResult.totalEstimatedPnlRmb)}
                     </div>
                   </div>
                   <div className="nb-market-tile rounded-xl px-2.5 py-2">
-                    <div className="text-[10px] text-slate-400">组合冲击回撤</div>
+                    <div className="text-xs text-slate-400">组合冲击回撤</div>
                     <div className="mt-0.5 text-sm font-bold text-amber-300">-{blackSwanResult.portfolioDrawdownPct}%</div>
                   </div>
                   <div className="nb-market-tile rounded-xl px-2.5 py-2">
-                    <div className="text-[10px] text-slate-400">触及强平仓位</div>
+                    <div className="text-xs text-slate-400">触及强平仓位</div>
                     <div className={`mt-0.5 text-sm font-bold ${blackSwanResult.liquidatedCount > 0 ? 'text-rose-400' : 'text-emerald-300'}`}>
                       {blackSwanResult.liquidatedCount} 笔
                     </div>
                   </div>
                   <div className="nb-market-tile rounded-xl px-2.5 py-2">
-                    <div className="text-[10px] text-slate-400">距强平&lt;5%高危</div>
+                    <div className="text-xs text-slate-400">距强平&lt;5%高危</div>
                     <div className={`mt-0.5 text-sm font-bold ${blackSwanResult.marginCallCount > 0 ? 'text-amber-300' : 'text-slate-300'}`}>
                       {blackSwanResult.marginCallCount} 笔
                     </div>
@@ -1762,7 +1762,7 @@ export default function OmsBlotterWorkspace({
               </div>
 
               {blackSwanResult.atRiskPositions.length > 0 ? (
-                <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-[11px]">
+                <div className="max-h-36 space-y-1 overflow-y-auto pr-1 text-[13px]">
                   {blackSwanResult.atRiskPositions.slice(0, 12).map((pos) => (
                     <div
                       key={`${pos.market}-${pos.symbol}-${pos.side}`}
@@ -1775,7 +1775,7 @@ export default function OmsBlotterWorkspace({
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="rounded bg-white/[0.08] px-1 text-[10px]">{pos.market}</span>
+                        <span className="rounded bg-white/[0.08] px-1 text-xs">{pos.market}</span>
                         <span className="truncate font-semibold">{pos.name}</span>
                         <span className={pos.side === 'SHORT' ? 'text-purple-300' : 'text-sky-300'}>
                           {pos.side} {pos.leverage}x
@@ -1783,12 +1783,12 @@ export default function OmsBlotterWorkspace({
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {pos.status === 'LIQUIDATED' && (
-                          <span className="rounded bg-rose-500 px-1.5 py-0 text-[10px] font-bold text-white">
+                          <span className="rounded bg-rose-500 px-1.5 py-0 text-xs font-bold text-white">
                             强平破产
                           </span>
                         )}
                         {pos.status === 'MARGIN_CALL' && (
-                          <span className="rounded bg-amber-500/30 px-1.5 py-0 text-[10px] font-bold text-amber-200">
+                          <span className="rounded bg-amber-500/30 px-1.5 py-0 text-xs font-bold text-amber-200">
                             距强平 {pos.distanceToLiqPct}%
                           </span>
                         )}
@@ -1800,7 +1800,7 @@ export default function OmsBlotterWorkspace({
                   ))}
                 </div>
               ) : (
-                <div className="py-2 text-center text-[11px] text-slate-500">
+                <div className="py-2 text-center text-[13px] text-slate-500">
                   当前所选池暂无持仓（建仓后实时计算每笔杠杆仓在黑天鹅冲击下的强平距离与预估损益）
                 </div>
               )}
@@ -1810,11 +1810,11 @@ export default function OmsBlotterWorkspace({
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5 text-xs">
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="font-bold text-slate-200">跨市场币种汇率敞口 (FX Book)</span>
-                  <span className="font-mono text-[10px] text-slate-400">
+                  <span className="font-mono text-xs text-slate-400">
                     对齐日历 {portfolioRiskReport.calendarDatesAligned}日 · 合并回撤 -{portfolioRiskReport.combinedDrawdownPct}%
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                <div className="flex flex-wrap gap-1.5 font-mono text-[13px]">
                   {portfolioRiskReport.fxExposures.map((fxRow) => (
                     <span
                       key={fxRow.currency}
@@ -1830,7 +1830,7 @@ export default function OmsBlotterWorkspace({
             {stats.rSummary.count > 0 && (
               <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5 text-xs">
                 <div className="mb-1 font-bold text-slate-200">R 倍数分布摘要 ({stats.rSummary.count} 笔平仓)</div>
-                <div className="flex flex-wrap gap-3 font-mono text-[11px] text-slate-300">
+                <div className="flex flex-wrap gap-3 font-mono text-[13px] text-slate-300">
                   <span>均赢: {stats.rSummary.avgWinR !== null ? `+${stats.rSummary.avgWinR}R` : '--'}</span>
                   <span>均亏: {stats.rSummary.avgLossR !== null ? `${stats.rSummary.avgLossR}R` : '--'}</span>
                   <span>最佳: {stats.rSummary.bestR !== null ? `+${stats.rSummary.bestR}R` : '--'}</span>
@@ -1854,14 +1854,14 @@ export default function OmsBlotterWorkspace({
                       e.target.value as 'ALL' | 'ORDER_FILLED' | 'ORDER_REJECTED' | 'ORDER_DUPLICATE'
                     )
                   }
-                  className="rounded border border-white/[0.1] bg-[#090d14] px-1.5 py-0.5 text-[11px] text-slate-200 focus:outline-none"
+                  className="rounded border border-white/[0.1] bg-[#090d14] px-1.5 py-0.5 text-[13px] text-slate-200 focus:outline-none"
                 >
                   <option value="ALL">全部事件</option>
                   <option value="ORDER_FILLED">成交</option>
                   <option value="ORDER_REJECTED">拦截</option>
                   <option value="ORDER_DUPLICATE">去重</option>
                 </select>
-                <span className="font-mono text-[11px] text-slate-400">
+                <span className="font-mono text-[13px] text-slate-400">
                   {auditLoading ? '加载中...' : `${auditLogs.length} 条`}
                 </span>
               </div>
@@ -1872,12 +1872,12 @@ export default function OmsBlotterWorkspace({
                 .map((entry, idx) => (
                 <div
                   key={`${entry.timestamp}-${idx}`}
-                  className="rounded-lg border border-white/[0.06] bg-[#090d14] px-2.5 py-2 text-[11px]"
+                  className="rounded-lg border border-white/[0.06] bg-[#090d14] px-2.5 py-2 text-[13px]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1 font-mono">
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-1.5 py-0.5 text-xs font-bold ${
                           entry.event === 'ORDER_REJECTED'
                             ? 'bg-red-500/20 text-red-200'
                             : entry.event === 'ORDER_DUPLICATE'
@@ -1891,9 +1891,9 @@ export default function OmsBlotterWorkspace({
                       {entry.symbol && <span className="font-bold text-white">{entry.symbol}</span>}
                       {entry.side && <span className="text-sky-300">{entry.side}</span>}
                     </div>
-                    <span className="text-[10px] text-slate-500">{fmtClock(entry.timestamp)}</span>
+                    <span className="text-xs text-slate-500">{fmtClock(entry.timestamp)}</span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
                     <span className="truncate">{entry.reason || '--'}</span>
                     {typeof entry.lossAtStopRmb === 'number' && entry.lossAtStopRmb > 0 && (
                       <span className="shrink-0 font-mono text-amber-300">
@@ -1956,13 +1956,13 @@ export default function OmsBlotterWorkspace({
 
               <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/[0.07] bg-[#080c13] p-2.5 font-mono text-xs sm:grid-cols-4">
                 <div>
-                  <div className="text-[10px] text-slate-400">入场价 → 离场价</div>
+                  <div className="text-xs text-slate-400">入场价 → 离场价</div>
                   <div className="mt-0.5 font-bold text-white">
                     {fmtSmartPx(replayTrade.entryPrice)} → {fmtSmartPx(replayTrade.exitPrice)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-400">持仓时长 / R 倍数</div>
+                  <div className="text-xs text-slate-400">持仓时长 / R 倍数</div>
                   <div className="mt-0.5 font-bold text-sky-300">
                     {replayTrade.holdMinutes}m ·{' '}
                     {replayTrade.rMultiple !== null
@@ -1971,7 +1971,7 @@ export default function OmsBlotterWorkspace({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-400">MFE / MAE / 抓肉率</div>
+                  <div className="text-xs text-slate-400">MFE / MAE / 抓肉率</div>
                   <div className="mt-0.5 font-bold text-slate-200">
                     {replayTrade.mfePct !== null ? `+${replayTrade.mfePct.toFixed(1)}%` : '--'} /{' '}
                     {replayTrade.maePct !== null ? `${replayTrade.maePct.toFixed(1)}%` : '--'} (
@@ -1982,7 +1982,7 @@ export default function OmsBlotterWorkspace({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-400">佣金 + 滑点侵蚀</div>
+                  <div className="text-xs text-slate-400">佣金 + 滑点侵蚀</div>
                   <div className="mt-0.5 font-bold text-amber-300">
                     ¥{(replayTrade.feeRmb + replayTrade.slippageCostRmb).toFixed(1)}
                   </div>

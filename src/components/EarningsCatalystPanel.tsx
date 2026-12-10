@@ -180,7 +180,7 @@ export default function EarningsCatalystPanel({
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0b0f17] p-3">
-          <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400">
+          <div className="flex items-center justify-between gap-1 text-[13px] text-slate-400">
             <span className="truncate">最新正式业绩报告</span>
             <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-sky-400" />
           </div>
@@ -188,17 +188,17 @@ export default function EarningsCatalystPanel({
             <span className="text-lg font-black text-white">
               {digest?.summaryStats.releaseCount ?? '--'}
             </span>
-            <span className="whitespace-nowrap text-[11px] text-red-300">
+            <span className="whitespace-nowrap text-[13px] text-red-300">
               高增 {digest?.summaryStats.beatHighCount ?? 0}
             </span>
-            <span className="whitespace-nowrap text-[11px] text-emerald-300">
+            <span className="whitespace-nowrap text-[13px] text-emerald-300">
               暴雷 {digest?.summaryStats.lossAlertCount ?? 0}
             </span>
           </div>
         </div>
 
         <div className="min-w-0 rounded-xl border border-red-400/20 bg-red-500/[0.06] p-3">
-          <div className="flex items-center justify-between gap-1 text-[11px] text-red-200/80">
+          <div className="flex items-center justify-between gap-1 text-[13px] text-red-200/80">
             <span className="truncate">业绩预增 / 扭亏 (利好)</span>
             <TrendingUp className="h-3.5 w-3.5 shrink-0 text-red-400" />
           </div>
@@ -206,14 +206,14 @@ export default function EarningsCatalystPanel({
             <span className="text-lg font-black text-red-300">
               {digest?.summaryStats.forecastBullCount ?? '--'}
             </span>
-            <span className="whitespace-nowrap text-[11px] text-slate-300">
+            <span className="whitespace-nowrap text-[13px] text-slate-300">
               利好公告 {digest?.summaryStats.bullNoticeCount ?? 0} 条
             </span>
           </div>
         </div>
 
         <div className="min-w-0 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
-          <div className="flex items-center justify-between gap-1 text-[11px] text-emerald-200/80">
+          <div className="flex items-center justify-between gap-1 text-[13px] text-emerald-200/80">
             <span className="truncate">业绩预亏 / 暴雷 (利空)</span>
             <TrendingDown className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
           </div>
@@ -221,14 +221,14 @@ export default function EarningsCatalystPanel({
             <span className="text-lg font-black text-emerald-300">
               {digest?.summaryStats.forecastBearCount ?? '--'}
             </span>
-            <span className="whitespace-nowrap text-[11px] text-slate-300">
+            <span className="whitespace-nowrap text-[13px] text-slate-300">
               利空公告 {digest?.summaryStats.bearNoticeCount ?? 0} 条
             </span>
           </div>
         </div>
 
         <div className="min-w-0 rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-3">
-          <div className="flex items-center justify-between gap-1 text-[11px] text-amber-200/80">
+          <div className="flex items-center justify-between gap-1 text-[13px] text-amber-200/80">
             <span className="truncate">5日内待披露 & 持仓命中</span>
             <CalendarClock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
           </div>
@@ -236,7 +236,7 @@ export default function EarningsCatalystPanel({
             <span className="text-lg font-black text-amber-200">
               {digest?.summaryStats.upcomingCount ?? '--'}
             </span>
-            <span className="whitespace-nowrap text-[11px] text-slate-300">
+            <span className="whitespace-nowrap text-[13px] text-slate-300">
               命中持仓/自选 {totalHoldingsHits} 条
             </span>
           </div>
@@ -339,7 +339,7 @@ export default function EarningsCatalystPanel({
                 <FileSpreadsheet className="h-4 w-4 shrink-0 text-sky-400" />
                 <span className="whitespace-nowrap">最新正式业绩报告 ({filteredReleases.length})</span>
               </div>
-              <span className="whitespace-nowrap text-[11px] text-slate-400">
+              <span className="whitespace-nowrap text-[13px] text-slate-400">
                 点击标的直达深度 F10
               </span>
             </div>
@@ -357,7 +357,7 @@ export default function EarningsCatalystPanel({
                 </div>
               ) : (
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 bg-[#0b0f17] text-[11px] text-slate-400">
+                  <thead className="sticky top-0 bg-[#0b0f17] text-[13px] text-slate-400">
                     <tr className="border-b border-white/[0.08]">
                       <th className="whitespace-nowrap py-1.5 pr-2 font-medium">标的</th>
                       <th className="whitespace-nowrap py-1.5 px-2 text-right font-medium">归母净利</th>
@@ -381,9 +381,9 @@ export default function EarningsCatalystPanel({
                           <td className="whitespace-nowrap py-2 pr-2">
                             <div className="flex items-center gap-1.5">
                               <span className="font-bold text-white">{r.name}</span>
-                              <span className="font-mono text-[10px] text-slate-400">{r.tsCode}</span>
+                              <span className="font-mono text-xs text-slate-400">{r.tsCode}</span>
                               {isHit && (
-                                <span className="rounded bg-amber-500/25 px-1 text-[10px] font-bold text-amber-200">
+                                <span className="rounded bg-amber-500/25 px-1 text-xs font-bold text-amber-200">
                                   持仓/自选
                                 </span>
                               )}
@@ -412,13 +412,13 @@ export default function EarningsCatalystPanel({
                           <td className="whitespace-nowrap py-2 pl-2 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               <span
-                                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${verdictBadgeClass(
+                                className={`rounded border px-1.5 py-0.5 text-xs font-bold ${verdictBadgeClass(
                                   r.verdict
                                 )}`}
                               >
                                 {r.verdictLabel}
                               </span>
-                              <span className="font-mono text-[10px] text-slate-500">
+                              <span className="font-mono text-xs text-slate-500">
                                 {r.noticeDate.slice(5)}
                               </span>
                             </div>
@@ -440,7 +440,7 @@ export default function EarningsCatalystPanel({
                   <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
                   <span className="whitespace-nowrap">最新业绩预告 ({filteredForecasts.length})</span>
                 </div>
-                <span className="whitespace-nowrap text-[11px] text-slate-400">预增/扭亏 vs 预亏</span>
+                <span className="whitespace-nowrap text-[13px] text-slate-400">预增/扭亏 vs 预亏</span>
               </div>
               <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
                 {filteredForecasts.length === 0 ? (
@@ -460,11 +460,11 @@ export default function EarningsCatalystPanel({
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-1.5">
                             <span className="truncate font-bold text-white">{f.name}</span>
-                            <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                            <span className="shrink-0 font-mono text-xs text-slate-400">
                               {f.tsCode}
                             </span>
                             <span
-                              className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold ${
                                 isBull
                                   ? 'bg-red-500/20 text-red-200'
                                   : isBear
@@ -476,7 +476,7 @@ export default function EarningsCatalystPanel({
                             </span>
                           </div>
                           <span
-                            className={`shrink-0 whitespace-nowrap font-mono text-[11px] font-bold ${
+                            className={`shrink-0 whitespace-nowrap font-mono text-[13px] font-bold ${
                               isBull ? 'text-red-300' : isBear ? 'text-emerald-300' : 'text-slate-300'
                             }`}
                           >
@@ -488,7 +488,7 @@ export default function EarningsCatalystPanel({
                           </span>
                         </div>
                         {f.reason && (
-                          <p className="mt-1 line-clamp-1 text-[11px] text-slate-400">{f.reason}</p>
+                          <p className="mt-1 line-clamp-1 text-[13px] text-slate-400">{f.reason}</p>
                         )}
                       </div>
                     );
@@ -505,13 +505,13 @@ export default function EarningsCatalystPanel({
                     未来 5 日即将披露财报 ({digest?.upcomingAppointments.length ?? 0})
                   </span>
                 </div>
-                <span className="whitespace-nowrap text-[10px] text-slate-400">
+                <span className="whitespace-nowrap text-xs text-slate-400">
                   AI 前2日自动静默排雷
                 </span>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {(digest?.upcomingAppointments.length ?? 0) === 0 ? (
-                  <div className="flex h-full items-center justify-center text-[11px] text-slate-500">
+                  <div className="flex h-full items-center justify-center text-[13px] text-slate-500">
                     未来 5 个自然日暂无预约披露财报
                   </div>
                 ) : (
@@ -521,10 +521,10 @@ export default function EarningsCatalystPanel({
                         key={`${u.tsCode}-${u.appointDate}`}
                         type="button"
                         onClick={() => onSelectStock?.(u.tsCode, u.name)}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-100 hover:bg-amber-500/20"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-[13px] text-amber-100 hover:bg-amber-500/20"
                       >
                         <span className="font-semibold">{u.name}</span>
-                        <span className="font-mono text-[10px] text-amber-300">
+                        <span className="font-mono text-xs text-amber-300">
                           {u.appointDate.slice(5)}
                         </span>
                       </button>
@@ -547,7 +547,7 @@ export default function EarningsCatalystPanel({
                 <TrendingUp className="h-4 w-4 shrink-0 text-red-400" />
                 <span className="whitespace-nowrap">重大利好公告墙 ({filteredBullNotices.length})</span>
               </div>
-              <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+              <span className="hidden truncate text-[13px] text-slate-400 sm:inline">
                 回购 / 增持 / 重大合同 / 并购 / 预增
               </span>
             </div>
@@ -568,21 +568,21 @@ export default function EarningsCatalystPanel({
                         onClick={() => onSelectStock?.(n.tsCode, n.name)}
                         className="flex min-w-0 cursor-pointer items-center gap-1.5 text-left"
                       >
-                        <span className="shrink-0 rounded bg-red-500/25 px-1.5 py-0.5 font-mono text-[10px] font-black text-red-200">
+                        <span className="shrink-0 rounded bg-red-500/25 px-1.5 py-0.5 font-mono text-xs font-black text-red-200">
                           {n.severity}级
                         </span>
                         <span className="truncate font-bold text-white hover:text-sky-300">
                           {n.name}
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        <span className="shrink-0 font-mono text-xs text-slate-400">
                           {n.tsCode}
                         </span>
-                        <span className="shrink-0 whitespace-nowrap rounded border border-red-400/30 px-1.5 py-0.5 text-[10px] text-red-200">
+                        <span className="shrink-0 whitespace-nowrap rounded border border-red-400/30 px-1.5 py-0.5 text-xs text-red-200">
                           {n.category}
                         </span>
                       </button>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-slate-400">
+                        <span className="font-mono text-xs text-slate-400">
                           {n.noticeDate.slice(5)}
                         </span>
                         {n.url && (
@@ -598,7 +598,7 @@ export default function EarningsCatalystPanel({
                         )}
                       </div>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-200">{n.title}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-slate-200">{n.title}</p>
                   </div>
                 ))
               )}
@@ -612,7 +612,7 @@ export default function EarningsCatalystPanel({
                 <ShieldAlert className="h-4 w-4 shrink-0 text-emerald-400" />
                 <span className="whitespace-nowrap">重大利空 / 排雷公告墙 ({filteredBearNotices.length})</span>
               </div>
-              <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+              <span className="hidden truncate text-[13px] text-slate-400 sm:inline">
                 立案 / 减持 / 问询 / 首亏 / 退市 (S级AI拦截)
               </span>
             </div>
@@ -633,21 +633,21 @@ export default function EarningsCatalystPanel({
                         onClick={() => onSelectStock?.(n.tsCode, n.name)}
                         className="flex min-w-0 cursor-pointer items-center gap-1.5 text-left"
                       >
-                        <span className="shrink-0 rounded bg-emerald-500/25 px-1.5 py-0.5 font-mono text-[10px] font-black text-emerald-200">
+                        <span className="shrink-0 rounded bg-emerald-500/25 px-1.5 py-0.5 font-mono text-xs font-black text-emerald-200">
                           {n.severity}级
                         </span>
                         <span className="truncate font-bold text-white hover:text-sky-300">
                           {n.name}
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                        <span className="shrink-0 font-mono text-xs text-slate-400">
                           {n.tsCode}
                         </span>
-                        <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/30 px-1.5 py-0.5 text-[10px] text-emerald-200">
+                        <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/30 px-1.5 py-0.5 text-xs text-emerald-200">
                           {n.category}
                         </span>
                       </button>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-slate-400">
+                        <span className="font-mono text-xs text-slate-400">
                           {n.noticeDate.slice(5)}
                         </span>
                         {n.url && (
@@ -663,7 +663,7 @@ export default function EarningsCatalystPanel({
                         )}
                       </div>
                     </div>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-200">{n.title}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-slate-200">{n.title}</p>
                   </div>
                 ))
               )}
@@ -688,11 +688,11 @@ export default function EarningsCatalystPanel({
                   className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#080c14] px-3 py-2 hover:border-sky-400/40"
                 >
                   <div className="flex items-center gap-2">
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${verdictBadgeClass(r.verdict)}`}>
+                    <span className={`rounded border px-1.5 py-0.5 text-xs font-bold ${verdictBadgeClass(r.verdict)}`}>
                       正式财报 · {r.verdictLabel}
                     </span>
                     <span className="font-bold text-white">{r.name}</span>
-                    <span className="font-mono text-[11px] text-slate-400">{r.tsCode}</span>
+                    <span className="font-mono text-[13px] text-slate-400">{r.tsCode}</span>
                   </div>
                   <span className="font-mono text-xs text-slate-200">{r.summary}</span>
                 </div>
@@ -705,7 +705,7 @@ export default function EarningsCatalystPanel({
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`rounded px-1.5 py-0.5 text-xs font-bold ${
                         f.sentiment === 'BULL'
                           ? 'bg-red-500/20 text-red-200'
                           : 'bg-emerald-500/20 text-emerald-200'
@@ -714,7 +714,7 @@ export default function EarningsCatalystPanel({
                       业绩预告 · {f.predictType}
                     </span>
                     <span className="font-bold text-white">{f.name}</span>
-                    <span className="font-mono text-[11px] text-slate-400">{f.tsCode}</span>
+                    <span className="font-mono text-[13px] text-slate-400">{f.tsCode}</span>
                   </div>
                   <span className="truncate text-xs text-slate-300">{f.reason || f.noticeDate}</span>
                 </div>
@@ -727,7 +727,7 @@ export default function EarningsCatalystPanel({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-bold ${
                         n.sentiment === 'BULL'
                           ? 'bg-red-500/20 text-red-200'
                           : 'bg-emerald-500/20 text-emerald-200'
@@ -738,7 +738,7 @@ export default function EarningsCatalystPanel({
                     <span className="shrink-0 font-bold text-white">{n.name}</span>
                     <span className="truncate text-xs text-slate-300">{n.title}</span>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                  <span className="shrink-0 font-mono text-xs text-slate-400">
                     {n.noticeDate}
                   </span>
                 </div>

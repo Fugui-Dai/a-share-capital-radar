@@ -15,12 +15,22 @@
       "minHoldMinutes": 5,
       "resetWatermarkIso": "2026-12-07T04:35:18.801Z",
       "blockedSymbols": {},
-      "recentSampleCount": 1,
+      "recentSampleCount": 2,
       "recentWinRatePct": 100,
       "recentProfitFactor": 3,
-      "recentRealizedRmb": 17087.34,
+      "recentRealizedRmb": 40819.81,
       "lastEvolvedAt": "2026-12-10T02:26:51.194Z",
       "evolutionHistory": [
+        {
+          "id": "shadow-A-1796878528057",
+          "time": "2026-12-10T04:55:28.055Z",
+          "trigger": "90日影子历史回测比武校验",
+          "changes": [
+            "[质疑拦截·REJECT] 质疑体检拦截（REJECT）：存在 1 项硬缺陷，建议先修复策略/样本后再晋级（候选夏普 -3.25 / 回撤 6.45%），硬拦截晋级。"
+          ],
+          "sampleCount": 1,
+          "winRatePct": 100
+        },
         {
           "id": "shadow-A-1796813031134",
           "time": "2026-12-09T10:43:51.133Z",
@@ -71,7 +81,8 @@
             "自适应杠杆缩放 1.00x → 0.68x",
             "高波动ATR警戒线 12% → 8.5%",
             "生成待晋级候选因子权重(需90日影子回测通过才入生产): 趋势 1→0.94 · 动量 1→0.94 · 资金/波动 1→0.97 · 宏观新闻 1→1.05",
-            "生成待晋级候选因子权重(需90日影子回测通过才入生产): 趋势 0.94→0.88 · 动量 0.94→0.88 · 资金/波动 0.97→0.94 · 宏观新闻 1.05→1.1"
+            "生成待晋级候选因子权重(需90日影子回测通过才入生产): 趋势 0.94→0.88 · 动量 0.94→0.88 · 资金/波动 0.97→0.94 · 宏观新闻 1.05→1.1",
+            "生成待晋级候选因子权重(需90日影子回测通过才入生产): 趋势 0.88→0.82 · 动量 0.88→0.82 · 资金/波动 0.94→0.91 · 宏观新闻 1.1→1.15"
           ],
           "sampleCount": 6,
           "winRatePct": 16.7
@@ -113,9 +124,9 @@
       "resetWatermarkIso": "2026-12-07T04:35:18.801Z",
       "blockedSymbols": {},
       "recentSampleCount": 45,
-      "recentWinRatePct": 6.7,
-      "recentProfitFactor": 249.73,
-      "recentRealizedRmb": 109881.75,
+      "recentWinRatePct": 26.7,
+      "recentProfitFactor": 222.99,
+      "recentRealizedRmb": 109889.41,
       "lastEvolvedAt": "2026-12-08T15:03:36.354Z",
       "evolutionHistory": [
         {
@@ -887,5 +898,5 @@
       ]
     }
   },
-  "updatedAt": "2026-12-10T04:29:52.883Z"
+  "updatedAt": "2026-12-10T06:01:13.976Z"
 }

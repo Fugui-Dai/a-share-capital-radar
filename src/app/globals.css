@@ -16,6 +16,9 @@
   --color-warn: #f59e0b;
   --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-desk: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-reveal: 280ms;
 }
 
 /* ============================================================================
@@ -937,15 +940,72 @@ html[data-theme="bloomberg"] .v6-scan-beam {
 
 @keyframes v6DataReveal {
   0% {
-    opacity: 0.01;
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
   }
   100% {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes v6CardReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes v6StageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes v6SparkDraw {
+  0% {
+    opacity: 0.25;
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
   }
 }
 
 .v6-data-reveal {
-  animation: v6DataReveal 180ms var(--ease-desk) both;
+  animation: v6DataReveal var(--dur-fast) var(--ease-smooth) both;
+  will-change: opacity, transform;
+}
+
+.v6-card-reveal {
+  animation: v6CardReveal var(--dur-reveal) var(--ease-apple) both;
+  will-change: opacity, transform;
+}
+
+.v6-stagger-item {
+  animation: v6CardReveal var(--dur-reveal) var(--ease-smooth) both;
+  animation-delay: calc(var(--stagger, 0) * 26ms);
+  will-change: opacity, transform;
+}
+
+.v6-stage-enter {
+  animation: v6StageEnter 300ms var(--ease-apple) both;
+  will-change: opacity, transform;
+}
+
+.v6-spark-draw {
+  animation: v6SparkDraw 520ms var(--ease-smooth) both;
+  will-change: clip-path, opacity;
 }
 
 /* ============================================================================
@@ -1003,6 +1063,10 @@ html[data-theme="bloomberg"] .v6-scan-beam {
   .v6-top-sync-bar::after,
   .v6-scan-beam,
   .v6-data-reveal,
+  .v6-card-reveal,
+  .v6-stagger-item,
+  .v6-stage-enter,
+  .v6-spark-draw,
   .tac-panel {
     animation: none !important;
     transition: none !important;

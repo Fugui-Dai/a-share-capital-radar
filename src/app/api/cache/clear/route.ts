@@ -12,6 +12,7 @@ import {
   writePaperAccount,
 } from '@/lib/paper-trading';
 import { clearAllServerCaches } from '@/lib/server-cache-registry';
+import { clearAllDiskCaches } from '@/lib/disk-cache';
 import { rollbackEvolutionToBaseline, withEvolutionLock } from '@/lib/strategy-evolution';
 import {
   GUEST_FORBIDDEN_MESSAGE,
@@ -32,7 +33,9 @@ export async function POST(req: NextRequest) {
       if (!isOwner && !resetAccounts) {
         return NextResponse.json({ error: GUEST_FORBIDDEN_MESSAGE }, { status: 403 });
       }
-      const report = isOwner ? clearAllServerCaches() : {};
+      const report = isOwner
+        ? { ...clearAllServerCaches(), diskCaches: clearAllDiskCaches() }
+        : {};
       let accountsReset = false;
 
       if (resetAccounts) {

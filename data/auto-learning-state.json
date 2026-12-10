@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "enabled": true,
+  "intervalHours": 6,
+  "inProgress": false,
+  "lastRunAt": "2026-12-10T05:53:23.936Z",
+  "lastSource": "ONE_CLICK",
+  "nextScheduledAt": "2026-12-10T11:53:23.936Z",
+  "lastSummary": "一键全市场学习完成：8/8 市场训练成功，1 个进入灰度/冠军晋级，日度复盘已归档",
+  "outcomes": [
+    {
+      "market": "A",
+      "ok": true,
+      "sampleCount": 2730,
+      "oosIC": 0.079,
+      "fdrSignificantCount": 6,
+      "governanceAction": "CANARY_ACTIVE",
+      "note": "15% 灰度赛马跟踪中 · OOS IC 0.079"
+    },
+    {
+      "market": "HK",
+      "ok": true,
+      "sampleCount": 325,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    },
+    {
+      "market": "US",
+      "ok": true,
+      "sampleCount": 337,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    },
+    {
+      "market": "JP",
+      "ok": true,
+      "sampleCount": 341,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    },
+    {
+      "market": "KR",
+      "ok": true,
+      "sampleCount": 328,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    },
+    {
+      "market": "TW",
+      "ok": true,
+      "sampleCount": 241,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    },
+    {
+      "market": "FUT",
+      "ok": true,
+      "sampleCount": 173,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    },
+    {
+      "market": "CRYPTO",
+      "ok": true,
+      "sampleCount": 328,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC 0.000 · 真因子 0"
+    }
+  ]
+}

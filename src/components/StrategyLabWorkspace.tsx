@@ -542,54 +542,79 @@ export default function StrategyLabWorkspace({
   const scorecard = playbook?.factorScorecards?.[activeMarket];
 
   return (
-    <section className="vfx-panel-enter space-y-3 text-[13px] tabular-nums">
-      {/* Header + Lab Sub-Tabs + Market Tabs */}
-      <div className="nb-vault-panel flex flex-col gap-2.5 rounded-2xl px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 items-center gap-3 overflow-x-auto">
-          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-            <Layers className="h-4 w-4 shrink-0 text-sky-400" />
-            <h2 className="whitespace-nowrap text-sm font-bold text-white">策略与风控</h2>
+    <section className="vfx-panel-enter space-y-3.5 text-[13px] tabular-nums">
+      {/* Nano Banana Institutional Glassmorphism Hero Header */}
+      <div className="relative overflow-hidden rounded-2xl border border-sky-400/25 bg-[#070c16] shadow-[0_18px_50px_-24px_rgba(56,189,248,0.4)]">
+        {/* Top 1px Specular Rim Highlight matching generated artwork */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/70 to-transparent" />
+        {/* Ambient Nano Banana Artwork Background */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-cover bg-right bg-no-repeat opacity-45"
+          style={{ backgroundImage: "url('/images/strategy-cockpit-hero.jpg')" }}
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060a13]/96 via-[#080f1d]/84 to-[#070c16]/55" />
+
+        <div className="relative z-10 flex flex-col gap-3.5 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-gradient-to-br from-sky-500/25 to-indigo-500/20 shadow-[0_0_20px_-4px_rgba(56,189,248,0.5)]">
+                <Layers className="h-5 w-5 text-sky-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="whitespace-nowrap text-base font-black tracking-tight text-white sm:text-lg">
+                    机构量化策略与风控实验室
+                  </h2>
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
+                    100分机构引擎
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[13px] text-slate-300/90">
+                  Barra 正交因子 · 三柱风险平价 · VPIN/SOR 智能执行 · 6h 全自动闭环进化
+                </p>
+              </div>
+            </div>
+
+            <div className="inline-flex shrink-0 flex-nowrap rounded-xl border border-white/[0.12] bg-[#080e1a]/80 p-1 backdrop-blur-md">
+              {(
+                [
+                  { id: 'config', label: '策略配权与风控' },
+                  { id: 'backtest', label: '历史回测检验' },
+                  { id: 'learning', label: '学习日志与模型' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setLabTab(t.id)}
+                  className={`h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-4 text-[13px] font-bold transition-all ${
+                    labTab === t.id
+                      ? 'bg-gradient-to-r from-sky-500/35 to-indigo-500/35 text-white shadow-[0_0_16px_-4px_rgba(56,189,248,0.55)] ring-1 ring-sky-300/50'
+                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="inline-flex shrink-0 flex-nowrap rounded-xl border border-white/[0.08] bg-[#090d14] p-1 text-xs">
-            {(
-              [
-                { id: 'config', label: '策略配权与风控' },
-                { id: 'backtest', label: '历史回测检验' },
-                { id: 'learning', label: '学习日志与模型' },
-              ] as const
-            ).map((t) => (
+          <div className="flex flex-nowrap gap-1.5 overflow-x-auto rounded-xl border border-white/[0.1] bg-[#080e1a]/75 p-1.5 backdrop-blur-md">
+            {ALL_MARKET_TABS.map((m) => (
               <button
-                key={t.id}
+                key={m}
                 type="button"
-                onClick={() => setLabTab(t.id)}
-                className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 font-bold transition ${
-                  labTab === t.id
-                    ? 'bg-sky-500/25 text-white ring-1 ring-sky-400/45'
-                    : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                onClick={() => onMarketChange(m)}
+                className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 text-[13px] font-semibold transition-all ${
+                  activeMarket === m
+                    ? 'bg-sky-500/25 text-white shadow-[0_0_14px_-4px_rgba(56,189,248,0.45)] ring-1 ring-sky-400/55'
+                    : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
                 }`}
               >
-                {t.label}
+                {m === 'A' ? 'A股 现货' : GLOBAL_MARKET_META[m].shortLabel}
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="flex shrink-0 flex-nowrap gap-1 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#090d14] p-1 text-xs">
-          {ALL_MARKET_TABS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => onMarketChange(m)}
-              className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 font-semibold transition ${
-                activeMarket === m
-                  ? 'bg-sky-500/25 text-white ring-1 ring-sky-400/45'
-                  : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
-              }`}
-            >
-              {m === 'A' ? 'A股 现货' : GLOBAL_MARKET_META[m].shortLabel}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -598,11 +623,12 @@ export default function StrategyLabWorkspace({
       <div className="space-y-3">
         <InstitutionalCockpitCard activeMarket={activeMarket} />
         {/* Institutional One-Click Strategy Style Presets */}
-        <div className="v4-luminous-card flex flex-col gap-2 rounded-2xl px-4 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex flex-col gap-2.5 overflow-hidden rounded-2xl border border-white/[0.11] bg-[#0a1120]/85 px-4 py-3 text-[13px] backdrop-blur-md lg:flex-row lg:items-center lg:justify-between">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/40 to-transparent" />
           <div className="flex min-w-0 items-center gap-2">
             <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
             <span className="shrink-0 whitespace-nowrap font-bold text-white">机构策略模板一键套用：</span>
-            <span className="hidden truncate text-slate-400 sm:inline">选中后自动重配 6 策略权重（点右侧「保存策略配置」生效）</span>
+            <span className="hidden truncate text-slate-300/85 sm:inline">选中后自动重配 6 策略权重（点右侧「保存策略配置」生效）</span>
           </div>
           <div className="flex shrink-0 flex-nowrap gap-1.5 overflow-x-auto">
             {(
@@ -671,7 +697,7 @@ export default function StrategyLabWorkspace({
                     text: `已预装「${preset.label}」权重配比，请点击「保存策略配置」应用`,
                   });
                 }}
-                className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-sky-400/35 bg-sky-500/12 px-2.5 font-semibold text-sky-200 transition hover:bg-sky-500/24 hover:text-white"
+                className="h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-sky-400/35 bg-sky-500/14 px-3.5 text-[13px] font-semibold text-sky-100 transition-all hover:border-sky-300/60 hover:bg-sky-500/25 hover:text-white"
               >
                 {preset.label}
               </button>
@@ -728,7 +754,7 @@ export default function StrategyLabWorkspace({
                     return next;
                   });
                 }}
-                className="h-8 cursor-pointer rounded-lg border border-white/[0.12] bg-[#131924] px-3 text-xs font-medium text-slate-200 hover:border-amber-400/50"
+                className="h-9 cursor-pointer rounded-lg border border-white/[0.14] bg-white/[0.05] px-3.5 text-[13px] font-semibold text-slate-100 transition-all hover:border-amber-400/50 hover:bg-amber-500/12"
               >
                 归一化至100%
               </button>
@@ -737,7 +763,7 @@ export default function StrategyLabWorkspace({
                   type="button"
                   disabled={savingCfg}
                   onClick={() => handleSaveConfig(true)}
-                  className="h-8 cursor-pointer rounded-lg border border-white/[0.12] bg-[#131924] px-3 text-xs font-medium text-slate-200 hover:border-sky-400/50"
+                  className="h-9 cursor-pointer rounded-lg border border-white/[0.14] bg-white/[0.05] px-3.5 text-[13px] font-semibold text-slate-100 transition-all hover:border-sky-400/50 hover:bg-sky-500/12"
                 >
                   同步到全部海外池
                 </button>
@@ -746,7 +772,7 @@ export default function StrategyLabWorkspace({
                 type="button"
                 disabled={savingCfg}
                 onClick={() => handleSaveConfig(false)}
-                className="h-8 cursor-pointer rounded-lg bg-sky-600 px-3.5 text-xs font-bold text-white hover:bg-sky-500 disabled:opacity-50"
+                className="h-9 cursor-pointer rounded-lg bg-gradient-to-r from-sky-500 to-indigo-500 px-4 text-[13px] font-bold text-white shadow-[0_0_18px_-4px_rgba(56,189,248,0.5)] ring-1 ring-sky-300/40 transition-all hover:brightness-110 disabled:opacity-50"
               >
                 {savingCfg ? '保存中...' : '保存策略配置'}
               </button>
@@ -784,9 +810,9 @@ export default function StrategyLabWorkspace({
                       {s.enabled ? '已开启' : '已停用'}
                     </button>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-slate-400">{s.desc}</p>
+                  <p className="mt-1 text-[13px] leading-snug text-slate-400">{s.desc}</p>
                   <div className="mt-2.5 flex items-center gap-2">
-                    <span className="text-[11px] text-slate-400">配权</span>
+                    <span className="text-[13px] text-slate-400">配权</span>
                     <input
                       type="range"
                       min={5}
@@ -833,7 +859,7 @@ export default function StrategyLabWorkspace({
                 <h3 className="text-xs font-bold text-white">组合风控护栏与熔断总闸</h3>
               </div>
               <span
-                className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                className={`rounded px-2 py-0.5 text-[13px] font-bold ${
                   riskDraft.killSwitchActive
                     ? 'bg-red-500/20 text-red-300'
                     : 'bg-emerald-500/15 text-emerald-300'
@@ -966,7 +992,7 @@ export default function StrategyLabWorkspace({
           </div>
 
           <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0b0f17] p-2.5">
-            <div className="text-[11px] text-slate-300">
+            <div className="text-[13px] text-slate-300">
               {riskDraft.killSwitchActive
                 ? riskDraft.killSwitchReason ?? '已触发组合回撤熔断，AI 已停止新开仓'
                 : '当账户自高点回撤触及阈值时自动冻结 AI 开新仓'}
@@ -1090,7 +1116,7 @@ export default function StrategyLabWorkspace({
                             customStopLossPct: '6',
                           })
                         }
-                        className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] text-sky-200 hover:bg-sky-500/20"
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-xs text-sky-200 hover:bg-sky-500/20"
                       >
                         蓝筹价值 (ROE≥15·PE≤25)
                       </button>
@@ -1106,7 +1132,7 @@ export default function StrategyLabWorkspace({
                             customStopLossPct: '7',
                           })
                         }
-                        className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-[10px] text-red-200 hover:bg-red-500/20"
+                        className="rounded border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 text-xs text-red-200 hover:bg-red-500/20"
                       >
                         主力强动量 (净入≥0.5亿)
                       </button>
@@ -1124,7 +1150,7 @@ export default function StrategyLabWorkspace({
                         customStopLossPct: '',
                       })
                     }
-                    className="rounded border border-white/[0.1] px-2 py-0.5 text-[10px] text-slate-400 hover:text-white"
+                    className="rounded border border-white/[0.1] px-2 py-0.5 text-xs text-slate-400 hover:text-white"
                   >
                     清空重置
                   </button>
@@ -1135,7 +1161,7 @@ export default function StrategyLabWorkspace({
                 {isA && (
                   <>
                     <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">ROE ≥ (%)</span>
+                      <span className="text-xs text-slate-400">ROE ≥ (%)</span>
                       <input
                         type="number"
                         step="1"
@@ -1146,7 +1172,7 @@ export default function StrategyLabWorkspace({
                       />
                     </label>
                     <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">PE(TTM) ≤</span>
+                      <span className="text-xs text-slate-400">PE(TTM) ≤</span>
                       <input
                         type="number"
                         step="1"
@@ -1157,7 +1183,7 @@ export default function StrategyLabWorkspace({
                       />
                     </label>
                     <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">主力净入 ≥ (亿)</span>
+                      <span className="text-xs text-slate-400">主力净入 ≥ (亿)</span>
                       <input
                         type="number"
                         step="0.1"
@@ -1170,7 +1196,7 @@ export default function StrategyLabWorkspace({
                   </>
                 )}
                 <label className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400">20日动量 ≥ (%)</span>
+                  <span className="text-xs text-slate-400">20日动量 ≥ (%)</span>
                   <input
                     type="number"
                     step="1"
@@ -1181,7 +1207,7 @@ export default function StrategyLabWorkspace({
                   />
                 </label>
                 <label className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400">日均ATR ≤ (%)</span>
+                  <span className="text-xs text-slate-400">日均ATR ≤ (%)</span>
                   <input
                     type="number"
                     step="0.5"
@@ -1192,7 +1218,7 @@ export default function StrategyLabWorkspace({
                   />
                 </label>
                 <label className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400">硬止损幅度 (%)</span>
+                  <span className="text-xs text-slate-400">硬止损幅度 (%)</span>
                   <input
                     type="number"
                     step="0.5"
@@ -1218,30 +1244,30 @@ export default function StrategyLabWorkspace({
             <div className="space-y-2.5">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2">
-                  <div className="text-[11px] text-slate-400">策略总收益 / Alpha</div>
+                  <div className="text-[13px] text-slate-400">策略总收益 / Alpha</div>
                   <div className={`font-mono text-sm font-bold ${btResult.totalReturnPct >= 0 ? 'text-red-400' : 'text-emerald-400'}`}>
                     {btResult.totalReturnPct >= 0 ? '+' : ''}
                     {btResult.totalReturnPct.toFixed(2)}%{' '}
-                    <span className="text-[11px] text-sky-300">
+                    <span className="text-[13px] text-sky-300">
                       (α {btResult.alphaPct >= 0 ? '+' : ''}{btResult.alphaPct.toFixed(1)}%)
                     </span>
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2">
-                  <div className="text-[11px] text-slate-400">夏普 / 索提诺 / 卡玛</div>
+                  <div className="text-[13px] text-slate-400">夏普 / 索提诺 / 卡玛</div>
                   <div className="font-mono text-sm font-bold text-white">
                     {btResult.sharpeRatio.toFixed(2)} / {btResult.sortinoRatio.toFixed(2)} / {btResult.calmarRatio.toFixed(2)}
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2">
-                  <div className="text-[11px] text-slate-400">最大回撤 / 空仓天数</div>
+                  <div className="text-[13px] text-slate-400">最大回撤 / 空仓天数</div>
                   <div className="font-mono text-sm font-bold text-amber-300">
                     -{btResult.maxDrawdownPct.toFixed(2)}%{' '}
-                    <span className="text-[11px] text-slate-400">({btResult.emptyCashDaysPct.toFixed(0)}%空仓)</span>
+                    <span className="text-[13px] text-slate-400">({btResult.emptyCashDaysPct.toFixed(0)}%空仓)</span>
                   </div>
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2">
-                  <div className="text-[11px] text-slate-400">胜率 / 盈亏因子</div>
+                  <div className="text-[13px] text-slate-400">胜率 / 盈亏因子</div>
                   <div className="font-mono text-sm font-bold text-white">
                     {btResult.winRatePct !== null ? `${btResult.winRatePct}%` : '--'} · PF{' '}
                     {btResult.profitFactor !== null ? btResult.profitFactor.toFixed(2) : '--'}
@@ -1253,9 +1279,9 @@ export default function StrategyLabWorkspace({
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#0b1019] px-3 py-2 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-slate-200">Walk-Forward 样本内外切分</span>
-                    <span className="font-mono text-[11px] text-slate-400">切分日 {btResult.walkForward.splitDate}</span>
+                    <span className="font-mono text-[13px] text-slate-400">切分日 {btResult.walkForward.splitDate}</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-[13px]">
                     <span className="text-slate-300">
                       IS样本内:{' '}
                       <strong className={btResult.walkForward.inSampleReturnPct >= 0 ? 'text-red-300' : 'text-emerald-300'}>
@@ -1281,7 +1307,7 @@ export default function StrategyLabWorkspace({
                       <span>{btResult.walkForward.oosPass ? 'OOS 样本外鲁棒通过' : 'OOS 衰减警惕'}</span>
                     </span>
                     {btResult.executionGuards && (
-                      <span className="rounded border border-white/[0.1] bg-[#090d14] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                      <span className="rounded border border-white/[0.1] bg-[#090d14] px-2 py-0.5 font-mono text-xs text-slate-300">
                         涨跌停拦 {btResult.executionGuards.limitBlockedCount} · 行业上限拦 {btResult.executionGuards.sectorCapBlockedCount}
                       </span>
                     )}
@@ -1295,7 +1321,7 @@ export default function StrategyLabWorkspace({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-100">回测质疑体检 (Backtest Skeptic)</span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[11px] font-bold ${
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[13px] font-bold ${
                           btResult.skepticAudit.verdict === 'PASS'
                             ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
                             : btResult.skepticAudit.verdict === 'FIX'
@@ -1313,7 +1339,7 @@ export default function StrategyLabWorkspace({
                         </span>
                       </span>
                     </div>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[13px] text-slate-400">
                       {btResult.skepticAudit.summary}
                     </span>
                   </div>
@@ -1326,7 +1352,7 @@ export default function StrategyLabWorkspace({
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-semibold text-slate-200">{chk.label}</span>
                           <span
-                            className={`font-mono text-[10px] font-bold ${
+                            className={`font-mono text-xs font-bold ${
                               chk.status === 'PASS'
                                 ? 'text-emerald-300'
                                 : chk.status === 'FIX'
@@ -1337,7 +1363,7 @@ export default function StrategyLabWorkspace({
                             {chk.status}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[10px] leading-relaxed text-slate-400">
+                        <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
                           {chk.detail}
                         </div>
                       </div>
@@ -1368,18 +1394,18 @@ export default function StrategyLabWorkspace({
               {/* Tier 3: Monthly Return Calendar Heatmap Matrix */}
               {btResult.monthlyMatrix && btResult.monthlyMatrix.length > 0 && (
                 <div className="space-y-1.5 rounded-lg border border-white/[0.07] bg-[#080c13] p-2.5">
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center justify-between text-[13px]">
                     <span className="font-bold text-slate-200">
                       月度收益日历热力矩阵 (Monthly Return %)
                     </span>
                     {btResult.screeningSummary && (
-                      <span className="font-mono text-[10px] text-amber-200">
+                      <span className="font-mono text-xs text-amber-200">
                         筛选条件: {btResult.screeningSummary}
                       </span>
                     )}
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse font-mono text-[10px] tabular-nums">
+                    <table className="w-full border-collapse font-mono text-xs tabular-nums">
                       <thead>
                         <tr className="text-slate-400">
                           <th className="p-1 text-left font-semibold">年份</th>
@@ -1493,7 +1519,7 @@ export default function StrategyLabWorkspace({
                     <span className="font-semibold text-slate-200">{f.label}</span>
                     <span className="font-mono font-bold text-sky-300">{f.prod.toFixed(2)}x</span>
                   </div>
-                  <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-slate-400">
+                  <div className="mt-1 flex items-center justify-between font-mono text-[13px] text-slate-400">
                     <span>候选 {f.cand ? `${f.cand.toFixed(2)}x` : '同生产'}</span>
                     <span className={(f.stat?.icScore ?? 0) >= 0 ? 'text-red-300' : 'text-emerald-300'}>
                       IC {f.stat?.samples ? f.stat.icScore.toFixed(2) : '--'}
@@ -1515,7 +1541,7 @@ export default function StrategyLabWorkspace({
                   </span>
                 </div>
                 {Object.keys(activeEvo.blockedSymbols).length > 0 && (
-                  <div className="flex items-center gap-1 text-[11px] text-amber-300">
+                  <div className="flex items-center gap-1 text-[13px] text-amber-300">
                     <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
                     <span>冷却黑名单：{Object.keys(activeEvo.blockedSymbols).join(', ')}</span>
                   </div>
@@ -1545,7 +1571,7 @@ export default function StrategyLabWorkspace({
             <h3 className="text-xs font-bold text-white">
               持仓收益率相关性矩阵与风险分散护栏 ({isA ? 'A股' : GLOBAL_MARKET_META[activeMarket].shortLabel})
             </h3>
-            <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] text-slate-300">
+            <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[13px] text-slate-300">
               同源拦截阈值 ρ ≤ {isA ? '0.78' : '0.72'}
             </span>
           </div>
@@ -1593,9 +1619,9 @@ export default function StrategyLabWorkspace({
             <table className="w-full border-collapse font-mono text-xs">
               <thead>
                 <tr>
-                  <th className="p-1.5 text-left text-[11px] font-medium text-slate-400">持仓标的</th>
+                  <th className="p-1.5 text-left text-[13px] font-medium text-slate-400">持仓标的</th>
                   {corrData.symbols.map((sym, idx) => (
-                    <th key={sym} className="p-1.5 text-center text-[11px] font-semibold text-slate-300" title={corrData.names[idx] ?? sym}>
+                    <th key={sym} className="p-1.5 text-center text-[13px] font-semibold text-slate-300" title={corrData.names[idx] ?? sym}>
                       {sym.replace(/\.(SH|SZ|BJ|KS|KQ|TW|T)$/, '').slice(0, 8)}
                     </th>
                   ))}
@@ -1606,7 +1632,7 @@ export default function StrategyLabWorkspace({
                   <tr key={rowSym} className="border-t border-white/[0.05]">
                     <td className="whitespace-nowrap p-1.5 font-sans text-xs font-medium text-slate-200">
                       {corrData.names[r] ?? rowSym}
-                      <span className="ml-1.5 font-mono text-[10px] text-slate-400">{rowSym}</span>
+                      <span className="ml-1.5 font-mono text-xs text-slate-400">{rowSym}</span>
                     </td>
                     {corrData.symbols.map((colSym, c) => {
                       const val = corrData.matrix[r]?.[c] ?? 0;
@@ -1652,7 +1678,7 @@ export default function StrategyLabWorkspace({
               VectorBT 风格 2D 参数高原扫描（均线周期 × 止损幅度）
             </h3>
             {sweepData && (
-              <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-sky-200">
+              <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-xs text-sky-200">
                 {sweepData.symbol} · {sweepData.barCount}根日K ·{' '}
                 {sweepData.engine === 'python-vectorbt-sidecar'
                   ? 'Python VectorBT Sidecar'
@@ -1702,11 +1728,11 @@ export default function StrategyLabWorkspace({
             <table className="w-full border-collapse font-mono text-xs">
               <thead>
                 <tr>
-                  <th className="p-1.5 text-left text-[11px] font-medium text-slate-400">
+                  <th className="p-1.5 text-left text-[13px] font-medium text-slate-400">
                     均线 \ 止损
                   </th>
                   {sweepData.stopLosses.map((sl) => (
-                    <th key={sl} className="p-1.5 text-center text-[11px] font-semibold text-slate-300">
+                    <th key={sl} className="p-1.5 text-center text-[13px] font-semibold text-slate-300">
                       SL -{sl}%
                     </th>
                   ))}
@@ -1744,7 +1770,7 @@ export default function StrategyLabWorkspace({
                             }`}
                           >
                             <div>SR {sr.toFixed(2)}</div>
-                            <div className="text-[10px] opacity-80">
+                            <div className="text-xs opacity-80">
                               {(cell?.returnPct ?? 0) >= 0 ? '+' : ''}
                               {(cell?.returnPct ?? 0).toFixed(1)}%
                             </div>
@@ -1772,7 +1798,7 @@ export default function StrategyLabWorkspace({
             <h3 className="text-sm font-bold text-white">
               多因子截面诊断 & 幻方式风格暴露（{isA ? 'A股' : GLOBAL_MARKET_META[activeMarket].shortLabel}）
             </h3>
-            <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-200">
+            <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-xs text-sky-200">
               100% 实盘实时截面 · MAD 去极值 + Z-Score
             </span>
           </div>
@@ -1809,7 +1835,7 @@ export default function StrategyLabWorkspace({
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
             {/* Left: Per-Factor Diverging Z-Score Bars */}
             <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-6">
-              <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
+              <div className="mb-1 flex items-center justify-between font-mono text-xs text-slate-400">
                 <span>因子维度（按 |截面均值 Z| 排序）</span>
                 <span>多头占比 / 均值 Z</span>
               </div>
@@ -1834,7 +1860,7 @@ export default function StrategyLabWorkspace({
                         }}
                       />
                     </div>
-                    <span className="text-right font-mono text-[11px]">
+                    <span className="text-right font-mono text-[13px]">
                       <span className="text-slate-400">{fr.posPct}% </span>
                       <strong className={isPos ? 'text-red-300' : 'text-emerald-300'}>
                         {isPos ? '+' : ''}
@@ -1849,9 +1875,9 @@ export default function StrategyLabWorkspace({
             {/* Right: Top Long & Top Short Cross-Sectional Alpha Leaders */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:col-span-6">
               <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5">
-                <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 text-[11px] font-bold text-sky-300">
+                <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 text-[13px] font-bold text-sky-300">
                   <span>TOP ALPHA 多头截面领跑</span>
-                  <span className="font-mono text-[10px] text-slate-500">Z / 净Alpha</span>
+                  <span className="font-mono text-xs text-slate-500">Z / 净Alpha</span>
                 </div>
                 <div className="space-y-1.5">
                   {crossSectionalAlpha.topLongs.map((a) => {
@@ -1863,7 +1889,7 @@ export default function StrategyLabWorkspace({
                       >
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-white">{a.name}</div>
-                          <div className="font-mono text-[10px] text-slate-400">
+                          <div className="font-mono text-xs text-slate-400">
                             {a.symbol} · {rep.passesTCA ? 'TCA通过' : 'Edge偏薄'}
                           </div>
                         </div>
@@ -1872,7 +1898,7 @@ export default function StrategyLabWorkspace({
                             {rep.compositeZ >= 0 ? '+' : ''}
                             {rep.compositeZ.toFixed(2)}σ
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             净 {rep.netAlphaBps >= 0 ? '+' : ''}
                             {rep.netAlphaBps}bps
                           </div>
@@ -1884,9 +1910,9 @@ export default function StrategyLabWorkspace({
               </div>
 
               <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5">
-                <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 text-[11px] font-bold text-purple-300">
+                <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 text-[13px] font-bold text-purple-300">
                   <span>BOTTOM ALPHA 空头/弱势截面</span>
-                  <span className="font-mono text-[10px] text-slate-500">Z / 净Alpha</span>
+                  <span className="font-mono text-xs text-slate-500">Z / 净Alpha</span>
                 </div>
                 <div className="space-y-1.5">
                   {crossSectionalAlpha.topShorts.map((a) => {
@@ -1898,7 +1924,7 @@ export default function StrategyLabWorkspace({
                       >
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-white">{a.name}</div>
-                          <div className="font-mono text-[10px] text-slate-400">
+                          <div className="font-mono text-xs text-slate-400">
                             {a.symbol} · {rep.passesTCA ? 'TCA通过' : 'Edge偏薄'}
                           </div>
                         </div>
@@ -1907,7 +1933,7 @@ export default function StrategyLabWorkspace({
                             {rep.compositeZ >= 0 ? '+' : ''}
                             {rep.compositeZ.toFixed(2)}σ
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             净 {rep.netAlphaBps >= 0 ? '+' : ''}
                             {rep.netAlphaBps}bps
                           </div>
@@ -1929,11 +1955,11 @@ export default function StrategyLabWorkspace({
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                     <span className="font-bold text-white">12因子神经激活发光矩阵</span>
-                    <span className="font-mono text-[10px] text-slate-400">
+                    <span className="font-mono text-xs text-slate-400">
                       NEURAL ACTIVATION MATRIX · {crossSectionalAlpha.matrixAssets.length} 标的 × {Math.min(12, crossSectionalAlpha.factorRows.length)} 因子
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 font-mono text-[10px] text-slate-300">
+                  <div className="flex items-center gap-3 font-mono text-xs text-slate-300">
                     {matrixHoverCell ? (
                       <span className="rounded border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-sky-100">
                         {matrixHoverCell.name} ({matrixHoverCell.symbol}) · {matrixHoverCell.factorLabel}:{' '}
@@ -1968,7 +1994,7 @@ export default function StrategyLabWorkspace({
                 </div>
 
                 <div className="overflow-x-auto">
-                  <div className="min-w-[640px] space-y-1 font-mono text-[10px]">
+                  <div className="min-w-[640px] space-y-1 font-mono text-xs">
                     <div
                       className="grid items-center gap-1 text-slate-400"
                       style={{
@@ -1993,7 +2019,7 @@ export default function StrategyLabWorkspace({
                             gridTemplateColumns: `112px repeat(${Math.min(12, crossSectionalAlpha.factorRows.length)}, minmax(0, 1fr))`,
                           }}
                         >
-                          <span className="truncate font-sans text-[11px] font-semibold text-slate-200" title={`${asset.name} (${asset.symbol})`}>
+                          <span className="truncate font-sans text-[13px] font-semibold text-slate-200" title={`${asset.name} (${asset.symbol})`}>
                             {asset.name}
                           </span>
                           {crossSectionalAlpha.factorRows.slice(0, 12).map((fr) => {
@@ -2068,17 +2094,17 @@ export default function StrategyLabWorkspace({
                 <h3 className="text-xs font-bold text-white">
                   Purged Walk-Forward ML 训练与因子正交验证（{isA ? 'A股' : GLOBAL_MARKET_META[activeMarket].shortLabel}）
                 </h3>
-                <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-xs text-slate-300">
                   特征库样本 {snapCount} 条
                 </span>
                 {mlModel?.selectedLambda && (
-                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-sky-200">
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs text-sky-200">
                     CV调优 λ={mlModel.selectedLambda}
                   </span>
                 )}
                 {typeof mlModel?.psiDriftScore === 'number' && (
                   <span
-                    className={`rounded px-2 py-0.5 font-mono text-[10px] ${
+                    className={`rounded px-2 py-0.5 font-mono text-xs ${
                       mlModel.driftWarning
                         ? 'bg-red-500/20 font-bold text-red-200'
                         : 'bg-white/[0.06] text-slate-300'
@@ -2090,7 +2116,7 @@ export default function StrategyLabWorkspace({
                 )}
                 {mlModel && (
                   <span
-                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                    className={`rounded px-2 py-0.5 font-mono text-xs font-bold ${
                       mlModel.validationPassed
                         ? 'bg-emerald-500/20 text-emerald-300'
                         : 'bg-amber-500/20 text-amber-200'
@@ -2101,7 +2127,7 @@ export default function StrategyLabWorkspace({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+                <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-xs text-slate-300">
                   全局已落盘 {Object.keys(trainedModels).length}/8 市场
                 </span>
                 <button
@@ -2141,15 +2167,15 @@ export default function StrategyLabWorkspace({
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
                   <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
-                    <div className="text-[10px] text-slate-400">IS / OOS RankIC</div>
+                    <div className="text-xs text-slate-400">IS / OOS RankIC</div>
                     <div className={`font-mono text-sm font-bold ${mlModel.ridge.oosIC >= 0.02 ? 'text-red-400' : 'text-amber-300'}`}>
                       {mlModel.ridge.inSampleIC} / {mlModel.ridge.oosIC >= 0 ? '+' : ''}
                       {mlModel.ridge.oosIC}
                     </div>
                   </div>
                   <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
-                    <div className="text-[10px] text-slate-400">IC 期限衰变 (1D / 3D / 5D)</div>
-                    <div className="mt-1 flex items-end gap-1.5 font-mono text-[10px]">
+                    <div className="text-xs text-slate-400">IC 期限衰变 (1D / 3D / 5D)</div>
+                    <div className="mt-1 flex items-end gap-1.5 font-mono text-xs">
                       {(
                         [
                           { label: '1D', val: mlModel.ridge.icDecay.horizon1d },
@@ -2162,27 +2188,27 @@ export default function StrategyLabWorkspace({
                             className={`rounded-sm ${h.val >= 0 ? 'bg-red-400/75' : 'bg-emerald-400/75'}`}
                             style={{ height: `${Math.max(3, Math.min(18, Math.abs(h.val) * 90))}px` }}
                           />
-                          <span className="text-[11px] text-slate-300">{h.label}:{h.val}</span>
+                          <span className="text-[13px] text-slate-300">{h.label}:{h.val}</span>
                         </div>
                       ))}
                     </div>
                   </div>
                   <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
-                    <div className="text-[10px] text-slate-400">OOF ROC-AUC</div>
+                    <div className="text-xs text-slate-400">OOF ROC-AUC</div>
                     <div className="font-mono text-sm font-bold text-sky-300">{mlModel.metaLabeler.aucProxy}</div>
                   </div>
                   <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
-                    <div className="text-[10px] text-slate-400">OOF Brier 误差</div>
+                    <div className="text-xs text-slate-400">OOF Brier 误差</div>
                     <div className="font-mono text-sm font-bold text-slate-200">{mlModel.metaLabeler.brierScore}</div>
                   </div>
                   <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
-                    <div className="text-[10px] text-slate-400">Deflated Sharpe</div>
+                    <div className="text-xs text-slate-400">Deflated Sharpe</div>
                     <div className={`font-mono text-sm font-bold ${mlModel.deflatedSharpe >= 0.3 ? 'text-red-400' : 'text-amber-300'}`}>
                       {mlModel.deflatedSharpe}
                     </div>
                   </div>
                   <div className="rounded-lg border border-white/[0.07] bg-[#090d14] p-2">
-                    <div className="text-[10px] text-slate-400">PBO 过拟合概率</div>
+                    <div className="text-xs text-slate-400">PBO 过拟合概率</div>
                     <div className={`font-mono text-sm font-bold ${mlModel.pboProxy <= 0.45 ? 'text-emerald-300' : 'text-amber-300'}`}>
                       {(mlModel.pboProxy * 100).toFixed(0)}%
                     </div>
@@ -2192,7 +2218,7 @@ export default function StrategyLabWorkspace({
                 <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
                   {/* Full 18-Factor Ridge Importance Horizontal Bar Chart */}
                   <div className="space-y-1 rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-8">
-                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
+                    <div className="mb-1 flex items-center justify-between font-mono text-xs text-slate-400">
                       <span>全部 {sortedWeights.length} 维 Ridge 模型学习权重分布（天蓝正向 · 紫曜负向）</span>
                       <span>{mlModel.validationSummary}</span>
                     </div>
@@ -2201,7 +2227,7 @@ export default function StrategyLabWorkspace({
                         const pct = Math.min(50, Math.round((Math.abs(fw) / maxAbsW) * 50));
                         const pos = fw >= 0;
                         return (
-                          <div key={fk} className="grid grid-cols-[84px_1fr_44px] items-center gap-2 text-[11px] sm:grid-cols-[100px_1fr_48px]">
+                          <div key={fk} className="grid grid-cols-[84px_1fr_44px] items-center gap-2 text-[13px] sm:grid-cols-[100px_1fr_48px]">
                             <span className="truncate font-mono text-slate-300">{fk}</span>
                             <div className="relative h-2 overflow-hidden rounded bg-slate-800/80">
                               <div className="absolute left-1/2 top-0 h-full w-px bg-slate-600" />
@@ -2225,7 +2251,7 @@ export default function StrategyLabWorkspace({
 
                   {/* Multi-Fold Purged Walk-Forward Breakdown */}
                   <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-4">
-                    <div className="font-mono text-[10px] font-semibold text-slate-400">
+                    <div className="font-mono text-xs font-semibold text-slate-400">
                       Purged Walk-Forward 多折切片 OOS 稳定性
                     </div>
                     {(mlModel.foldSummaries ?? []).length > 0 ? (
@@ -2233,10 +2259,10 @@ export default function StrategyLabWorkspace({
                         {mlModel.foldSummaries!.map((f) => (
                           <div
                             key={f.fold}
-                            className="flex items-center justify-between rounded border border-white/[0.06] bg-[#0d121c] px-2 py-1 font-mono text-[11px]"
+                            className="flex items-center justify-between rounded border border-white/[0.06] bg-[#0d121c] px-2 py-1 font-mono text-[13px]"
                           >
                             <span className="text-slate-300">
-                              Fold {f.fold} <span className="text-[10px] text-slate-500">({f.oosStartDate}·{f.oosSamples}条)</span>
+                              Fold {f.fold} <span className="text-xs text-slate-500">({f.oosStartDate}·{f.oosSamples}条)</span>
                             </span>
                             <span className={f.oosIC >= 0.01 ? 'font-bold text-red-400' : 'text-amber-300'}>
                               IC {f.oosIC >= 0 ? '+' : ''}
@@ -2246,7 +2272,7 @@ export default function StrategyLabWorkspace({
                         ))}
                       </div>
                     ) : (
-                      <div className="py-6 text-center text-[11px] text-slate-500">
+                      <div className="py-6 text-center text-[13px] text-slate-500">
                         随跨日样本累积，将展示 3 折扩展窗口 OOS IC 走势
                       </div>
                     )}

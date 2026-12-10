@@ -179,7 +179,7 @@ export default function OrderbookLadderPanel({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <span className="whitespace-nowrap rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+              <span className="whitespace-nowrap rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
                 {market === 'CRYPTO' || inTradingSession ? '3s' : '15s'}
               </span>
               <button
@@ -219,7 +219,7 @@ export default function OrderbookLadderPanel({
         {/* ORDERBOOK SECTION */}
         {(viewMode === 'SPLIT' || viewMode === 'BOOK') && (
           <div className="shrink-0 space-y-1">
-            <div className="flex items-center justify-between px-1 text-[10px] text-slate-500">
+            <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
               <span>档位</span>
               <span>
                 价格
@@ -287,11 +287,11 @@ export default function OrderbookLadderPanel({
                 </span>
               </div>
               {entryPrice && entryPrice > 0 ? (
-                <span className="shrink-0 whitespace-nowrap rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+                <span className="shrink-0 whitespace-nowrap rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
                   成本 {fmtPx(entryPrice, decimals)}
                 </span>
               ) : (
-                <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-slate-400">
+                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-400">
                   点选填限价
                 </span>
               )}
@@ -338,7 +338,7 @@ export default function OrderbookLadderPanel({
             <div className="min-h-[26px] space-y-0.5 pt-0.5">
               {book ? (
                 <div className="v6-data-reveal space-y-0.5">
-                  <div className="flex items-center justify-between gap-1 whitespace-nowrap font-mono text-[10px]">
+                  <div className="flex items-center justify-between gap-1 whitespace-nowrap font-mono text-[11px]">
                     <span className="text-red-300">买力 {book.bidRatioPct}%</span>
                     {committeePct !== null && (
                       <span
@@ -379,11 +379,11 @@ export default function OrderbookLadderPanel({
         {/* REAL-TIME TIME & SALES TAPE (逐笔成交明细 with Flash Sweep) */}
         {(viewMode === 'SPLIT' || viewMode === 'TAPE') && (
           <div className="flex min-h-0 flex-1 flex-col border-t border-white/[0.07] pt-1.5">
-            <div className="mb-1 flex shrink-0 items-center justify-between px-1 text-[10px] text-slate-400">
+            <div className="mb-1 flex shrink-0 items-center justify-between px-1 text-[11px] text-slate-400">
               <span className="font-semibold text-slate-200">逐笔成交明细</span>
               <span className="font-mono text-slate-500">时间 · 价格 · 手/量</span>
             </div>
-            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5 font-mono text-[10px]">
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5 font-mono text-[11px]">
               {tradesList.length > 0 ? (
                 tradesList.map((tr) => {
                   const isFresh = freshTradeIds.has(tr.id);
@@ -480,7 +480,7 @@ export default function OrderbookLadderPanel({
                   ))}
                 </div>
               ) : (
-                <div className="flex h-full min-h-[56px] items-center justify-center rounded bg-[#090d14] px-2 text-center font-sans text-[10px] text-slate-500">
+                <div className="flex h-full min-h-[56px] items-center justify-center rounded bg-[#090d14] px-2 text-center font-sans text-[11px] text-slate-500">
                   {market === 'A' || market === 'CRYPTO'
                     ? '当前休市或等待最新逐笔成交...'
                     : '海外权益/期货暂由上方 ATR 梯阵提供档位'}

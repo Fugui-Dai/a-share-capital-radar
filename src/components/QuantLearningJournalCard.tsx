@@ -97,7 +97,7 @@ export default function QuantLearningJournalCard() {
           <h3 className="text-sm font-bold text-white">
             量化持续学习 & 复盘档案（日度 / 周度自动归档）
           </h3>
-          <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-200">
+          <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-xs text-emerald-200">
             本地 data/ 隐私隔离 · 100% 真实平仓归因
           </span>
         </div>
@@ -159,14 +159,14 @@ export default function QuantLearningJournalCard() {
                 key={e.id}
                 type="button"
                 onClick={() => setSelectedId(e.id)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition ${
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[13px] transition ${
                   isSel
                     ? 'border-sky-400/60 bg-sky-500/20 font-bold text-white'
                     : 'border-white/[0.08] bg-[#0a0e16] text-slate-400 hover:border-white/20 hover:text-slate-200'
                 }`}
               >
                 <span
-                  className={`rounded px-1.5 text-[11px] font-bold ${
+                  className={`rounded px-1.5 text-[13px] font-bold ${
                     e.cadence === 'WEEKLY'
                       ? 'bg-violet-500/25 text-violet-200'
                       : 'bg-sky-500/20 text-sky-200'
@@ -193,25 +193,25 @@ export default function QuantLearningJournalCard() {
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/[0.07] bg-[#090d14] p-2.5 sm:grid-cols-5">
             <div>
-              <div className="text-[10px] text-slate-400">复盘周期 / 来源</div>
+              <div className="text-xs text-slate-400">复盘周期 / 来源</div>
               <div className="mt-0.5 font-mono font-bold text-white">
                 {active.periodLabel} · {active.source === 'AUTO' ? '自动' : '手动'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">周期已平仓</div>
+              <div className="text-xs text-slate-400">周期已平仓</div>
               <div className="mt-0.5 font-mono font-bold text-sky-200">
                 {active.totalClosedTrades} 笔
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">周期综合胜率</div>
+              <div className="text-xs text-slate-400">周期综合胜率</div>
               <div className="mt-0.5 font-mono font-bold text-white">
                 {active.overallWinRatePct !== null ? `${active.overallWinRatePct}%` : '--'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">已实现净盈亏</div>
+              <div className="text-xs text-slate-400">已实现净盈亏</div>
               <div
                 className={`mt-0.5 font-mono font-bold ${
                   active.totalRealizedPnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'
@@ -221,7 +221,7 @@ export default function QuantLearningJournalCard() {
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">全局卖点校准</div>
+              <div className="text-xs text-slate-400">全局卖点校准</div>
               <div className="mt-0.5 font-mono font-bold text-amber-200">
                 卖飞 {active.soldTooEarlyTotal} / 逃顶 {active.dodgedDropTotal}
               </div>
@@ -234,7 +234,7 @@ export default function QuantLearningJournalCard() {
             <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-6">
               <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 font-bold text-slate-200">
                 <span>策略簇归因（AI 策略 vs 人工自主）</span>
-                <span className="font-mono text-[10px] text-slate-500">笔数 / 胜率 / 盈亏 / 均R</span>
+                <span className="font-mono text-xs text-slate-500">笔数 / 胜率 / 盈亏 / 均R</span>
               </div>
               <div className="space-y-1.5">
                 {active.sleeveBreakdown.map((s) => (
@@ -243,7 +243,7 @@ export default function QuantLearningJournalCard() {
                     className="flex items-center justify-between rounded bg-[#0d121d] px-2 py-1"
                   >
                     <span className="font-medium text-slate-200">{s.label}</span>
-                    <div className="flex items-center gap-3 font-mono text-[11px]">
+                    <div className="flex items-center gap-3 font-mono text-[13px]">
                       <span className="text-slate-400">{s.closedCount}笔</span>
                       <span className="w-10 text-right text-slate-300">
                         {s.winRatePct !== null ? `${s.winRatePct}%` : '--'}
@@ -272,13 +272,13 @@ export default function QuantLearningJournalCard() {
             <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-6">
               <div className="mb-1.5 flex items-center justify-between border-b border-white/[0.06] pb-1 font-bold text-slate-200">
                 <span>8 市场实盘战绩拆解</span>
-                <span className="font-mono text-[10px] text-slate-500">平仓 / 胜率 / 盈亏 / 账户收益</span>
+                <span className="font-mono text-xs text-slate-500">平仓 / 胜率 / 盈亏 / 账户收益</span>
               </div>
               <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                 {active.marketBreakdown.map((m) => (
                   <div
                     key={m.market}
-                    className="flex items-center justify-between rounded bg-[#0d121d] px-2 py-1 font-mono text-[11px]"
+                    className="flex items-center justify-between rounded bg-[#0d121d] px-2 py-1 font-mono text-[13px]"
                   >
                     <span className="font-sans font-semibold text-slate-200">{m.label}</span>
                     <div className="flex items-center gap-2">
@@ -295,7 +295,7 @@ export default function QuantLearningJournalCard() {
                         {fmtSignedRmb(m.realizedPnlRmb)}
                       </span>
                       <span
-                        className={`text-[10px] ${
+                        className={`text-xs ${
                           m.equityReturnPct >= 0 ? 'text-red-300' : 'text-emerald-300'
                         }`}
                       >
@@ -322,7 +322,7 @@ export default function QuantLearningJournalCard() {
                   {active.mistakeBook.slice(0, 4).map((mk) => (
                     <div key={mk.id} className="rounded bg-[#0d121d] p-2">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-xs font-bold text-amber-200">
                           {mk.categoryLabel}
                         </span>
                         <span className="font-mono font-bold text-emerald-400">
@@ -332,7 +332,7 @@ export default function QuantLearningJournalCard() {
                       <div className="mt-1 font-semibold text-white">
                         {mk.marketLabel} · {mk.name} ({mk.symbol})
                       </div>
-                      <p className="mt-0.5 text-[11px] leading-snug text-slate-400">{mk.detail}</p>
+                      <p className="mt-0.5 text-[13px] leading-snug text-slate-400">{mk.detail}</p>
                     </div>
                   ))}
                 </div>
@@ -354,16 +354,16 @@ export default function QuantLearningJournalCard() {
                   {active.factorIcRank.slice(0, 6).map((f, i) => (
                     <div
                       key={`${f.market}-${f.factorName}-${i}`}
-                      className="flex items-center justify-between rounded bg-[#0d121d] px-2 py-1 font-mono text-[11px]"
+                      className="flex items-center justify-between rounded bg-[#0d121d] px-2 py-1 font-mono text-[13px]"
                     >
                       <span className="truncate font-sans text-slate-200">
-                        <span className="mr-1 rounded bg-white/[0.07] px-1 text-[10px] text-slate-300">
+                        <span className="mr-1 rounded bg-white/[0.07] px-1 text-xs text-slate-300">
                           {f.marketLabel}
                         </span>
                         {f.factorName}
                       </span>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-[10px] text-slate-400">{f.samples}笔</span>
+                        <span className="text-xs text-slate-400">{f.samples}笔</span>
                         <span
                           className={`font-bold ${f.ic >= 0 ? 'text-red-300' : 'text-emerald-300'}`}
                         >
@@ -387,7 +387,7 @@ export default function QuantLearningJournalCard() {
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>下一阶段可执行纪律清单</span>
               </div>
-              <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-200">
+              <ul className="space-y-1.5 text-[13px] leading-relaxed text-slate-200">
                 {active.actionChecklist.map((line, idx) => (
                   <li key={idx} className="flex items-start gap-1.5 rounded bg-[#0d121d] p-2">
                     <span className="mt-0.5 shrink-0 font-mono font-bold text-sky-300">
@@ -410,7 +410,7 @@ export default function QuantLearningJournalCard() {
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     <span className="whitespace-nowrap">6 维交易错题与抓肉归因</span>
                   </span>
-                  <span className="whitespace-nowrap font-mono text-[10px] text-slate-400">
+                  <span className="whitespace-nowrap font-mono text-xs text-slate-400">
                     样本 {active.autopsyReport.totalAnalyzed} 笔
                   </span>
                 </div>
@@ -420,7 +420,7 @@ export default function QuantLearningJournalCard() {
                       key={b.tag}
                       className="rounded-md border border-white/[0.06] bg-[#0d121d] px-2 py-1.5"
                     >
-                      <div className="flex items-center justify-between gap-1 text-[11px]">
+                      <div className="flex items-center justify-between gap-1 text-[13px]">
                         <span
                           className={`whitespace-nowrap font-bold ${
                             b.tone === 'danger'
@@ -432,7 +432,7 @@ export default function QuantLearningJournalCard() {
                         >
                           {b.label}
                         </span>
-                        <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-slate-400">
+                        <span className="shrink-0 whitespace-nowrap font-mono text-xs text-slate-400">
                           {b.count}笔 ({b.sharePct}%)
                         </span>
                       </div>
@@ -449,7 +449,7 @@ export default function QuantLearningJournalCard() {
                         />
                       </div>
                       <div
-                        className={`mt-1 font-mono text-[10px] font-semibold ${
+                        className={`mt-1 font-mono text-xs font-semibold ${
                           b.netPnlRmb > 0
                             ? 'text-red-300'
                             : b.netPnlRmb < 0
@@ -481,7 +481,7 @@ export default function QuantLearningJournalCard() {
                         setTimeout(() => setCopiedPrompt(false), 2000);
                       });
                     }}
-                    className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-sky-500/20 px-2 text-[11px] font-semibold text-sky-200 ring-1 ring-sky-400/35 transition hover:bg-sky-500/32"
+                    className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-sky-500/20 px-2 text-[13px] font-semibold text-sky-200 ring-1 ring-sky-400/35 transition hover:bg-sky-500/32"
                     title="复制结构化升级提示词，直接发给 AI 程序员新增因子/升级策略代码"
                   >
                     {copiedPrompt ? (
@@ -505,7 +505,7 @@ export default function QuantLearningJournalCard() {
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                          className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
                             p.priority === 'P0'
                               ? 'bg-rose-500/25 text-rose-200'
                               : p.priority === 'P1'
@@ -516,7 +516,7 @@ export default function QuantLearningJournalCard() {
                           {p.priority}
                         </span>
                         <span
-                          className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold ${
                             p.layer === 'LAYER2_CODE'
                               ? 'bg-indigo-500/25 text-indigo-200'
                               : 'bg-sky-500/20 text-sky-200'
@@ -526,11 +526,11 @@ export default function QuantLearningJournalCard() {
                         </span>
                         <span className="font-semibold text-white">{p.title}</span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-snug text-slate-300">
+                      <p className="mt-1 text-[13px] leading-snug text-slate-300">
                         <span className="text-slate-400">证据：</span>
                         {p.evidence}
                       </p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-sky-200/90">
+                      <p className="mt-0.5 text-[13px] leading-snug text-sky-200/90">
                         <span className="text-slate-400">动作：</span>
                         {p.action}
                       </p>
@@ -550,13 +550,13 @@ export default function QuantLearningJournalCard() {
                     <span className="whitespace-nowrap font-bold text-indigo-200">
                       华尔街四维机构归因（Beta / Alpha / 摩擦 / 止损）
                     </span>
-                    <span className="shrink-0 whitespace-nowrap rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-200">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-xs font-bold text-indigo-200">
                       Alpha 质量 {active.attribution4D.alphaQualityScore}/100
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[13px]">
                     <div className="rounded bg-[#0d121d] px-2 py-1.5">
-                      <div className="font-sans text-[10px] text-slate-400">多头 / 空头 Beta 拆分</div>
+                      <div className="font-sans text-xs text-slate-400">多头 / 空头 Beta 拆分</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         <span
                           className={
@@ -576,7 +576,7 @@ export default function QuantLearningJournalCard() {
                       </div>
                     </div>
                     <div className="rounded bg-[#0d121d] px-2 py-1.5">
-                      <div className="font-sans text-[10px] text-slate-400">手续费 + 滑点摩擦</div>
+                      <div className="font-sans text-xs text-slate-400">手续费 + 滑点摩擦</div>
                       <div className="mt-0.5 text-amber-200">
                         ¥{Math.round(active.attribution4D.executionFrictionRmb).toLocaleString('zh-CN')}
                         {active.attribution4D.frictionDragPctOfGross !== null
@@ -585,7 +585,7 @@ export default function QuantLearningJournalCard() {
                       </div>
                     </div>
                     <div className="rounded bg-[#0d121d] px-2 py-1.5">
-                      <div className="font-sans text-[10px] text-slate-400">MFE 利润捕获率</div>
+                      <div className="font-sans text-xs text-slate-400">MFE 利润捕获率</div>
                       <div className="mt-0.5 text-sky-200">
                         {active.attribution4D.avgMfeCapturePct !== null
                           ? `${active.attribution4D.avgMfeCapturePct}%`
@@ -593,7 +593,7 @@ export default function QuantLearningJournalCard() {
                       </div>
                     </div>
                     <div className="rounded bg-[#0d121d] px-2 py-1.5">
-                      <div className="font-sans text-[10px] text-slate-400">噪波洗损占比</div>
+                      <div className="font-sans text-xs text-slate-400">噪波洗损占比</div>
                       <div
                         className={`mt-0.5 ${
                           (active.attribution4D.whipsawLossRatePct ?? 0) >= 40
@@ -607,11 +607,11 @@ export default function QuantLearningJournalCard() {
                       </div>
                     </div>
                   </div>
-                  <p className="mt-2 rounded bg-white/[0.03] px-2 py-1.5 text-[11px] leading-snug text-slate-300">
+                  <p className="mt-2 rounded bg-white/[0.03] px-2 py-1.5 text-[13px] leading-snug text-slate-300">
                     {active.attribution4D.diagnosis}
                   </p>
                   {active.negativeIcShields && active.negativeIcShields.length > 0 && (
-                    <div className="mt-2 space-y-1 rounded border border-amber-400/20 bg-amber-500/[0.06] px-2 py-1.5 text-[11px]">
+                    <div className="mt-2 space-y-1 rounded border border-amber-400/20 bg-amber-500/[0.06] px-2 py-1.5 text-[13px]">
                       <div className="font-semibold text-amber-200">负 IC 因子自动熔断保护（已生效）</div>
                       {active.negativeIcShields.map((s) => (
                         <div key={s.market} className="text-slate-300">
@@ -630,7 +630,7 @@ export default function QuantLearningJournalCard() {
                     <span className="whitespace-nowrap font-bold text-emerald-200">
                       Online Bandit 多策略 Pod 实时资金路由
                     </span>
-                    <span className="shrink-0 whitespace-nowrap rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-xs text-emerald-200">
                       体制 {active.banditRouting.regime}
                     </span>
                   </div>
@@ -638,7 +638,7 @@ export default function QuantLearningJournalCard() {
                     {active.banditRouting.summaryList.map((pod) => (
                       <div
                         key={pod.sleeveId}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#0d121d] px-2 py-1.5 text-[11px]"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#0d121d] px-2 py-1.5 text-[13px]"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -646,7 +646,7 @@ export default function QuantLearningJournalCard() {
                               {pod.label}
                             </span>
                             <span
-                              className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                              className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
                                 pod.status === 'BOOST'
                                   ? 'bg-red-500/20 text-red-200'
                                   : pod.status === 'THROTTLE'
@@ -657,9 +657,9 @@ export default function QuantLearningJournalCard() {
                               {pod.sizingMultiplier.toFixed(2)}x
                             </span>
                           </div>
-                          <div className="mt-0.5 truncate text-[10px] text-slate-400">{pod.note}</div>
+                          <div className="mt-0.5 truncate text-xs text-slate-400">{pod.note}</div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px]">
+                        <div className="flex shrink-0 items-center gap-2.5 font-mono text-[13px]">
                           <span className="text-slate-400">{pod.samples}笔</span>
                           <span className="w-12 text-right text-sky-300">
                             {pod.targetWeightPct.toFixed(1)}%

@@ -361,7 +361,7 @@ export default function CommandPaletteModal({
             className="flex-1 bg-transparent font-mono text-sm text-white placeholder:font-sans placeholder:text-slate-500 focus:outline-none"
           />
           {loadingA && <Loader2 className="h-4 w-4 animate-spin text-amber-400" />}
-          <kbd className="hidden rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline">
+          <kbd className="hidden rounded border border-white/[0.12] bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-slate-400 sm:inline">
             ESC
           </kbd>
           <button
@@ -440,7 +440,7 @@ export default function CommandPaletteModal({
                           深度研判
                         </button>
                       )}
-                      <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${item.badgeCls}`}>
+                      <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${item.badgeCls}`}>
                         {item.badge}
                       </span>
                       {isActive && <ArrowRight className="h-3.5 w-3.5 text-sky-300" />}
@@ -463,7 +463,7 @@ export default function CommandPaletteModal({
             <span>Enter 交易</span>
             <span>Shift+Enter A股深度研判</span>
           </div>
-          <span className="font-mono text-[10px] text-slate-500">
+          <span className="font-mono text-[11px] text-slate-500">
             8 MARKETS LIVE TELEMETRY
           </span>
         </div>

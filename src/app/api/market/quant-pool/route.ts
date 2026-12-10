@@ -44,14 +44,14 @@ async function handleGET(req: NextRequest) {
     const force = req.nextUrl.searchParams.get('force') === '1';
     const snap = await fetchAShareQuantPool(force);
 
-    // 30s lightweight live reprice on Top 200 promoted finalists & 15m cached daily K-lines on Top 64
+    // 30s lightweight live reprice on Top 360 promoted finalists & 15m cached daily K-lines on Top 120
     const topCodes = [
-      ...snap.stocks.slice(0, 160).map((s) => s.tsCode),
-      ...snap.etfs.slice(0, 40).map((e) => e.tsCode),
+      ...snap.stocks.slice(0, 300).map((s) => s.tsCode),
+      ...snap.etfs.slice(0, 60).map((e) => e.tsCode),
     ];
     const barTargetCodes = [
-      ...snap.stocks.slice(0, 48).map((s) => s.tsCode),
-      ...snap.etfs.slice(0, 16).map((e) => e.tsCode),
+      ...snap.stocks.slice(0, 96).map((s) => s.tsCode),
+      ...snap.etfs.slice(0, 24).map((e) => e.tsCode),
     ];
     const fetchBarsInWaves = async (codes: string[]) => {
       const entries: (readonly [string, Awaited<ReturnType<typeof fetchEtfDailyBars>>])[] = [];

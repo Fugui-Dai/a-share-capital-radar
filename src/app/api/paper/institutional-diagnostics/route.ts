@@ -11,6 +11,7 @@ import { getStrategyPlaybook } from '@/lib/strategy-playbook';
 import { readQuantModelStore } from '@/lib/quant-ml-trainer';
 import { reconcileAllEightMarkets } from '@/lib/ledger-reconciler';
 import { getMarketFirewallSummary } from '@/lib/market-data-firewall';
+import { readAutoLearningState } from '@/lib/auto-learning-orchestrator';
 import { safeDiv } from '@/lib/financial-math';
 import {
   evaluateChallengerPromotion,
@@ -178,6 +179,7 @@ export const GET = withTenantRoute(async (req: NextRequest) => {
     },
     championChallenger: ccState,
     promotionGate,
+    autoLearning: readAutoLearningState(),
     updatedAt: new Date().toISOString(),
   });
 });

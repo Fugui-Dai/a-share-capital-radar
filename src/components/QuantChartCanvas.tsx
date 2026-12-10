@@ -1184,7 +1184,7 @@ export function QuantChartCanvas({
 
             {/* FQT Adjustment Switcher for A-share K-line */}
             {isA && onFqtChange && !isIntradayChart && (
-              <div className="inline-flex rounded-md border border-white/[0.08] bg-[#0b0f17] p-0.5 text-[10px]">
+              <div className="inline-flex rounded-md border border-white/[0.08] bg-[#0b0f17] p-0.5 text-[11px]">
                 {(
                   [
                     { id: 1, label: '前复权' },
@@ -1359,7 +1359,7 @@ export function QuantChartCanvas({
                   chartRef.current?.timeScale().fitContent();
                 }}
                 title="重置 K 线缩放至全览视野"
-                className="cursor-pointer rounded-md border border-white/[0.08] bg-[#0b0f17] px-2 py-0.5 font-sans text-[10px] text-slate-300 transition hover:border-sky-400/45 hover:text-white"
+                className="cursor-pointer rounded-md border border-white/[0.08] bg-[#0b0f17] px-2 py-0.5 font-sans text-[11px] text-slate-300 transition hover:border-sky-400/45 hover:text-white"
               >
                 重置视野
               </button>
@@ -1432,7 +1432,7 @@ export function QuantChartCanvas({
 
         {/* Drawing Mode Helper Prompt */}
         {drawTool !== 'cursor' && (
-          <div className="pointer-events-none absolute right-14 top-2 z-20 rounded border border-amber-400/40 bg-[#0d1320]/95 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+          <div className="pointer-events-none absolute right-14 top-2 z-20 rounded border border-amber-400/40 bg-[#0d1320]/95 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
             {drawTool === 'hline'
               ? '点击图上任意价位放置水平预警线'
               : pendingAnchor
@@ -1782,7 +1782,7 @@ export function QuantUnderwaterChartCanvas({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between px-1 text-[10px] text-slate-400">
+      <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
         <span className="font-semibold text-slate-300">水下回撤曲线 (Underwater Drawdown %)</span>
         <span className="font-mono text-rose-300">
           最大回撤 {Math.min(...ddPts.map((d) => d.ddPct)).toFixed(2)}%

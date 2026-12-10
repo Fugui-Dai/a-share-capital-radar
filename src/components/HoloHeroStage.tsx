@@ -32,7 +32,7 @@ import {
 } from '@/lib/portfolio-telemetry';
 import type { InstitutionalAlphaReport } from '@/lib/quant-alpha-engine';
 import type { MarketFlowPayload } from '@/lib/types';
-import { LiveFlashNumber } from './LiveTickerValue';
+import { AnimatedNumber, LiveFlashNumber } from './LiveTickerValue';
 import { ShimmerBlock } from './TelemetryLoader';
 
 interface HoloHeroStageProps {
@@ -471,9 +471,9 @@ export default function HoloHeroStage({
   const capLinePct = (exposureMatrix.sectorCapPct / capScaleMax) * 100;
 
   return (
-    <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
-      {/* LEFT 5 COLS: PORTFOLIO VAULT + Capital Allocation Stacked Bar + Dual KPI Rings */}
-      <div className="v5-hud-panel flex h-full flex-col justify-between gap-2.5 rounded-2xl p-4 lg:col-span-5">
+    <div className="v6-stage-enter grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+      {/* LEFT 5 COLS: PORTFOLIO VAULT + Capital Allocation Stacked Bar + Dual KPI Rings (Zero-CLS locked min-h) */}
+      <div className="v5-hud-panel flex h-full min-h-[268px] flex-col justify-between gap-2.5 rounded-2xl p-4 lg:col-span-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-xs bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]" />
@@ -513,25 +513,38 @@ export default function HoloHeroStage({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-2">
             <div>
-              <div className="font-mono text-2xl font-black tracking-tight text-white tabular-nums sm:text-[29px] sm:leading-none">
+              <div className="min-h-[30px] font-mono text-2xl font-black tracking-tight text-white tabular-nums sm:text-[29px] sm:leading-none">
                 {agg.readinessReady ? (
-                  <LiveFlashNumber value={agg.totalAssetsAll} format={fmtRmbExact} />
+                  <span className="v6-data-reveal inline-block">
+                    <LiveFlashNumber
+                      value={agg.totalAssetsAll}
+                      format={fmtRmbExact}
+                      animateOnMount
+                    />
+                  </span>
                 ) : (
-                  '--'
+                  <ShimmerBlock className="h-7 w-40 rounded-md" />
                 )}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
                 <span className="text-slate-400">
                   {MARKET_SHORT[activeMarketTab]}池({MARKET_CURRENCY_META[activeMarketTab].shortLabel}){' '}
                   <strong className="font-mono text-white">
-                    {agg.readinessReady
-                      ? formatRmbAsMarketNative(agg.activeEquity, activeMarketTab, globalFeeds?.fx, {
-                          compact: true,
-                        })
-                      : '--'}
+                    {agg.readinessReady ? (
+                      <AnimatedNumber
+                        value={agg.activeEquity}
+                        format={(v) =>
+                          formatRmbAsMarketNative(v, activeMarketTab, globalFeeds?.fx, {
+                            compact: true,
+                          })
+                        }
+                      />
+                    ) : (
+                      '--'
+                    )}
                   </strong>
                   {!isA && agg.readinessReady && (
-                    <span className="ml-1 font-mono text-[10px] text-slate-500">
+                    <span className="ml-1 font-mono text-[11px] text-slate-500">
                       (≈{fmtRmbCompact(agg.activeEquity)})
                     </span>
                   )}
@@ -543,14 +556,20 @@ export default function HoloHeroStage({
                       agg.activeUnrealized >= 0 ? 'text-red-400' : 'text-emerald-400'
                     }`}
                   >
-                    {agg.readinessReady
-                      ? formatRmbAsMarketNative(
-                          agg.activeUnrealized,
-                          activeMarketTab,
-                          globalFeeds?.fx,
-                          { compact: true, signed: true }
-                        )
-                      : '--'}
+                    {agg.readinessReady ? (
+                      <LiveFlashNumber
+                        value={agg.activeUnrealized}
+                        format={(v) =>
+                          formatRmbAsMarketNative(v, activeMarketTab, globalFeeds?.fx, {
+                            compact: true,
+                            signed: true,
+                          })
+                        }
+                        flashPill={false}
+                      />
+                    ) : (
+                      '--'
+                    )}
                   </strong>
                 </span>
               </div>
@@ -626,7 +645,14 @@ export default function HoloHeroStage({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center font-mono leading-tight">
                   <span className="text-xs font-black text-white">
-                    {agg.readinessReady ? `${agg.portfolioLoadPct}%` : '--'}
+                    {agg.readinessReady ? (
+                      <AnimatedNumber
+                        value={agg.portfolioLoadPct}
+                        format={(v) => `${Math.round(v)}%`}
+                      />
+                    ) : (
+                      '--'
+                    )}
                   </span>
                   <span className="text-[11px] text-slate-400">负载</span>
                 </div>
@@ -652,7 +678,14 @@ export default function HoloHeroStage({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center font-mono leading-tight">
                   <span className="text-xs font-black text-white">
-                    {agg.activeSharpe !== null ? agg.activeSharpe.toFixed(2) : '--'}
+                    {agg.activeSharpe !== null ? (
+                      <AnimatedNumber
+                        value={agg.activeSharpe}
+                        format={(v) => v.toFixed(2)}
+                      />
+                    ) : (
+                      '--'
+                    )}
                   </span>
                   <span className="text-[11px] text-slate-400">夏普</span>
                 </div>
@@ -666,7 +699,7 @@ export default function HoloHeroStage({
           <div className="h-[64px] w-full overflow-visible rounded-lg bg-white/[0.015] px-1.5 py-1">
             {curveSvg ? (
               <div className="relative h-full w-full overflow-visible">
-                <svg viewBox="0 0 280 58" preserveAspectRatio="none" className="v6-data-reveal h-full w-full overflow-visible">
+                <svg viewBox="0 0 280 58" preserveAspectRatio="none" className="v6-spark-draw h-full w-full overflow-visible">
                   <defs>
                     <linearGradient id="v4VaultGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop
@@ -763,7 +796,7 @@ export default function HoloHeroStage({
                 </strong>
               </span>
               {isA && (summaryA?.totalMarginDebtRmb ?? 0) > 0 && (
-                <span className="rounded bg-purple-500/18 px-1.5 py-0.5 text-[10px] text-purple-200">
+                <span className="rounded bg-purple-500/18 px-1.5 py-0.5 text-[11px] text-purple-200">
                   两融负债 {fmtRmbCompact(summaryA?.totalMarginDebtRmb ?? 0)}
                   {summaryA?.collateralRatioPct != null ? ` · 担保${summaryA.collateralRatioPct}%` : ''}
                 </span>
@@ -789,8 +822,8 @@ export default function HoloHeroStage({
         </div>
       </div>
 
-      {/* RIGHT 7 COLS: 4x2 Anti-Clipping Market Cards + Citadel Portfolio Exposure & Risk Matrix */}
-      <div className="v5-hud-panel flex flex-col justify-between gap-3 rounded-2xl p-4 lg:col-span-7">
+      {/* RIGHT 7 COLS: 4x2 Anti-Clipping Market Cards + Citadel Portfolio Exposure & Risk Matrix (Zero-CLS locked min-h) */}
+      <div className="v5-hud-panel flex min-h-[268px] flex-col justify-between gap-3 rounded-2xl p-4 lg:col-span-7">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {agg.marketItems.map((mk) => {
             const selected = activeMarketTab === mk.market;
@@ -809,7 +842,7 @@ export default function HoloHeroStage({
                 <div className="relative z-10 flex items-center justify-between gap-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="whitespace-nowrap text-xs font-extrabold text-white">{mk.label}</span>
-                    <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-slate-400">
+                    <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[11px] font-semibold leading-none text-slate-400">
                       {MARKET_CURRENCY_META[mk.market].shortLabel}
                     </span>
                     {mk.positionsCount > 0 && (
@@ -828,29 +861,43 @@ export default function HoloHeroStage({
                   />
                 </div>
 
-                <div className="relative z-10 mt-1 flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 font-mono">
-                  <span className={`text-xs font-bold ${up ? 'text-red-400' : 'text-emerald-400'}`}>
-                    {up ? '+' : ''}
-                    {mk.returnPct.toFixed(1)}% {up ? '▲' : '▼'}
-                  </span>
-                  <span
-                    className="text-[11px] font-semibold text-slate-300"
-                    title={
-                      mk.market === 'A'
-                        ? undefined
-                        : `折合人民币 ≈ ${fmtRmbCompact(mk.equityRmb)}`
-                    }
-                  >
-                    {agg.readinessReady
-                      ? formatRmbAsMarketNative(mk.equityRmb, mk.market, globalFeeds?.fx, {
-                          compact: true,
-                        })
-                      : '--'}
-                  </span>
+                <div className="relative z-10 mt-1 flex min-h-[18px] flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 font-mono">
+                  {agg.readinessReady ? (
+                    <>
+                      <span className={`v6-data-reveal text-xs font-bold ${up ? 'text-red-400' : 'text-emerald-400'}`}>
+                        <AnimatedNumber
+                          value={mk.returnPct}
+                          format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}% ${v >= 0 ? '▲' : '▼'}`}
+                        />
+                      </span>
+                      <span
+                        className="v6-data-reveal text-[11px] font-semibold text-slate-300"
+                        title={
+                          mk.market === 'A'
+                            ? undefined
+                            : `折合人民币 ≈ ${fmtRmbCompact(mk.equityRmb)}`
+                        }
+                      >
+                        <AnimatedNumber
+                          value={mk.equityRmb}
+                          format={(v) =>
+                            formatRmbAsMarketNative(v, mk.market, globalFeeds?.fx, {
+                              compact: true,
+                            })
+                          }
+                        />
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <ShimmerBlock className="h-3.5 w-14 rounded" />
+                      <ShimmerBlock className="h-3.5 w-12 rounded" delayMs={60} />
+                    </>
+                  )}
                 </div>
 
                 {spark ? (
-                  <svg viewBox="0 0 96 22" preserveAspectRatio="none" className="mt-1.5 h-[20px] w-full">
+                  <svg viewBox="0 0 96 22" preserveAspectRatio="none" className="v6-spark-draw mt-1.5 h-[20px] w-full">
                     <path d={spark.area} fill={strokeCol} fillOpacity={spark.isFlat ? '0.05' : '0.12'} />
                     <path
                       d={spark.line}

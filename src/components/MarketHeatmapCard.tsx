@@ -155,7 +155,7 @@ export default function MarketHeatmapCard({
             </button>
           </div>
 
-          <div className="hidden items-center gap-1 font-mono text-[10px] text-slate-400 md:flex">
+          <div className="hidden items-center gap-1 font-mono text-[11px] text-slate-400 md:flex">
             <span className="rounded bg-emerald-600/80 px-1.5 py-0.5 text-white">-3%+</span>
             <span className="rounded bg-emerald-500/30 px-1.5 py-0.5 text-emerald-100">-1%</span>
             <span className="rounded bg-slate-700 px-1.5 py-0.5 text-slate-200">0%</span>
@@ -197,7 +197,7 @@ export default function MarketHeatmapCard({
                       {sec.changePct >= 0 ? '+' : ''}
                       {sec.changePct.toFixed(2)}%
                     </div>
-                    <div className="mt-1 flex items-center justify-between font-mono text-[10px] opacity-85">
+                    <div className="mt-1 flex items-center justify-between font-mono text-[11px] opacity-85">
                       <span>
                         净{sec.mainNetInflowYi >= 0 ? '+' : ''}
                         {sec.mainNetInflowYi.toFixed(1)}亿
@@ -241,7 +241,7 @@ export default function MarketHeatmapCard({
                 <div className="flex items-start justify-between gap-1">
                   <div className="min-w-0">
                     <div className="truncate text-xs font-bold leading-tight">{st.name}</div>
-                    <div className="font-mono text-[10px] opacity-80">{st.code}</div>
+                    <div className="font-mono text-[11px] opacity-80">{st.code}</div>
                   </div>
                   <ArrowUpRight className="h-3 w-3 shrink-0 opacity-0 transition group-hover:opacity-100" />
                 </div>
@@ -250,7 +250,7 @@ export default function MarketHeatmapCard({
                     {st.changePct >= 0 ? '+' : ''}
                     {st.changePct.toFixed(2)}%
                   </div>
-                  <div className="mt-1 flex items-center justify-between font-mono text-[10px] opacity-85">
+                  <div className="mt-1 flex items-center justify-between font-mono text-[11px] opacity-85">
                     <span>¥{st.price.toFixed(2)}</span>
                     <span>{st.turnoverYi.toFixed(1)}亿</span>
                   </div>

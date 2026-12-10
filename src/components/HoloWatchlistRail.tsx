@@ -187,10 +187,10 @@ export default function HoloWatchlistRail({
               智能选股雷达
             </div>
             <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
-              <span className="shrink-0 font-mono text-[10px] tracking-wider text-slate-400">
+              <span className="shrink-0 font-mono text-[11px] tracking-wider text-slate-400">
                 SCANNER
               </span>
-              <span className="truncate rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums text-slate-200">
+              <span className="truncate rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums text-slate-200">
                 {rows.length}
                 {isA && totalUniverseCount
                   ? `/${totalUniverseCount}`
@@ -203,7 +203,7 @@ export default function HoloWatchlistRail({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <label className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-white/[0.08] bg-[#080c13] px-1.5 text-[10px] text-slate-300">
+          <label className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-white/[0.08] bg-[#080c13] px-1.5 text-[11px] text-slate-300">
             <ArrowUpDown className="h-3 w-3 text-sky-400" />
             <select
               value={sortBy}
@@ -299,7 +299,8 @@ export default function HoloWatchlistRail({
             ))}
           </div>
         ) : (
-          displayRows.map((row) => {
+          <div className="v6-data-reveal space-y-1.5">
+          {displayRows.map((row) => {
           const selected = row.symbol === activeSymbol;
           const isPinned = pinnedSymbols.includes(row.symbol);
           const tag = getAnalystTag(row);
@@ -331,7 +332,7 @@ export default function HoloWatchlistRail({
             >
               {/* Top-Right Corner Ribbon Badge (THS-style) for Held Positions */}
               {row.isHeld && (
-                <span className="pointer-events-none absolute right-0 top-0 rounded-bl-lg border-b border-l border-amber-300/45 bg-gradient-to-r from-amber-500/90 to-orange-500/85 px-2 py-0.5 text-[10px] font-bold leading-none tracking-wide text-slate-950 shadow-sm">
+                <span className="pointer-events-none absolute right-0 top-0 rounded-bl-lg border-b border-l border-amber-300/45 bg-gradient-to-r from-amber-500/90 to-orange-500/85 px-2 py-0.5 text-[11px] font-bold leading-none tracking-wide text-slate-950 shadow-sm">
                   持仓
                 </span>
               )}
@@ -380,11 +381,11 @@ export default function HoloWatchlistRail({
                   >
                     {row.symbol}
                   </span>
-                  <span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none ${tag.cls}`}>
+                  <span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none ${tag.cls}`}>
                     {tag.text}
                   </span>
                   {isA && (typeof row.roePct === 'number' || typeof row.profitYoYPct === 'number') && (
-                    <span className="hidden truncate font-mono text-[10px] text-slate-300 2xl:inline">
+                    <span className="hidden truncate font-mono text-[11px] text-slate-300 2xl:inline">
                       {typeof row.roePct === 'number' ? `ROE ${row.roePct.toFixed(0)}%` : ''}
                       {typeof row.roePct === 'number' && typeof row.profitYoYPct === 'number' ? ' · ' : ''}
                       {typeof row.profitYoYPct === 'number'
@@ -441,7 +442,8 @@ export default function HoloWatchlistRail({
               </div>
             </div>
           );
-        })
+        })}
+          </div>
         )}
 
         {!scanQuery.trim() && rows.length > visibleLimit && (

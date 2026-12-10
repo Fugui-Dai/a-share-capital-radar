@@ -84,6 +84,32 @@ function toneTextCls(tone: WarRoomTone): string {
   }
 }
 
+/**
+ * Greedy shortest-column Two-Column Masonry distributor.
+ * Keeps two independent vertical columns with consistent gap and automatically places
+ * each item into whichever column is currently shorter, eliminating uniform-row whitespace.
+ */
+function distributeTwoColumnMasonry<T>(
+  items: readonly T[],
+  estimateHeight: (item: T) => number
+): [T[], T[]] {
+  const left: T[] = [];
+  const right: T[] = [];
+  let leftH = 0;
+  let rightH = 0;
+  for (const item of items) {
+    const h = Math.max(40, estimateHeight(item));
+    if (leftH <= rightH) {
+      left.push(item);
+      leftH += h;
+    } else {
+      right.push(item);
+      rightH += h;
+    }
+  }
+  return [left, right];
+}
+
 export default function FourCampWarRoomView({
   marketFlow,
   marketNews = null,
@@ -186,6 +212,28 @@ export default function FourCampWarRoomView({
       ? report.buckets
       : report.buckets.filter((b) => b.id === activeBucket);
 
+  const [campLeftCol, campRightCol] = useMemo(
+    () =>
+      distributeTwoColumnMasonry(
+        report.camps,
+        (c) =>
+          150 +
+          Math.ceil(c.summary.length / 26) * 20 +
+          c.buyingFocus.length * 16 +
+          c.sellingFocus.length * 16
+      ),
+    [report.camps]
+  );
+
+  const [bucketLeftCol, bucketRightCol] = useMemo(
+    () =>
+      distributeTwoColumnMasonry(
+        visibleBuckets,
+        (b) => 96 + (b.items.length === 0 ? 52 : b.items.length * 64)
+      ),
+    [visibleBuckets]
+  );
+
   const highlightTsCodes = useMemo(() => {
     const codes: string[] = [];
     for (const pos of paperSummary?.positions ?? []) {
@@ -222,7 +270,7 @@ export default function FourCampWarRoomView({
             业绩报告 & 利好/利空雷达
           </button>
         </div>
-        <span className="hidden shrink-0 whitespace-nowrap text-[11px] text-slate-400 md:inline">
+        <span className="hidden shrink-0 whitespace-nowrap text-[13px] text-slate-400 md:inline">
           实时联动东财正式财报 · 业绩预告 · 重大利好/利空公告 · AI 事前排雷
         </span>
       </div>
@@ -257,7 +305,7 @@ export default function FourCampWarRoomView({
             <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-xs font-bold text-amber-200">
               目标仓位 {report.positionRangeText}
             </span>
-            <span className="rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+            <span className="rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[13px] font-semibold text-slate-300">
               {report.playbook.phaseLabel}
             </span>
           </div>
@@ -291,11 +339,11 @@ export default function FourCampWarRoomView({
           <div className="space-y-1 md:col-span-8">
             <div className="font-bold text-amber-200">自有资金本金纪律（视同真金白银）</div>
             <p className="leading-relaxed text-slate-200">{report.capitalPlan.fiduciaryOath}</p>
-            <p className="text-[11px] text-amber-200/85">
+            <p className="text-[13px] text-amber-200/85">
               强制停手条件：{report.capitalPlan.vetoCondition}
             </p>
           </div>
-          <div className="flex flex-col justify-center gap-1.5 border-t border-amber-400/20 pt-2 font-mono text-[11px] tabular-nums md:col-span-4 md:border-t-0 md:border-l md:pl-3 md:pt-0">
+          <div className="flex flex-col justify-center gap-1.5 border-t border-amber-400/20 pt-2 font-mono text-[13px] tabular-nums md:col-span-4 md:border-t-0 md:border-l md:pl-3 md:pt-0">
             <div className="flex items-center justify-between">
               <span className="font-sans text-slate-400">总仓位红线</span>
               <span className="font-bold text-white">≤ {report.capitalPlan.maxTotalPositionPct}%</span>
@@ -322,7 +370,7 @@ export default function FourCampWarRoomView({
         </div>
       </div>
 
-      {/* 2. Four-Camp Intent Matrix (2x2) */}
+      {/* 2. Four-Camp Intent Matrix (Two-Column Masonry) */}
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
@@ -330,63 +378,68 @@ export default function FourCampWarRoomView({
             <span>四大阵营真实意图拆解（国家队 / 主力 / 机构游资 / 散户情绪）</span>
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-          {report.camps.map((camp) => (
-            <div
-              key={camp.id}
-              className="flex flex-col justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0b101a] p-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-xs font-bold text-white">{camp.name}</div>
-                  <div className="text-[11px] text-slate-400">{camp.roleTag}</div>
-                </div>
-                <span
-                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-bold ${toneBadgeCls(
-                    camp.tone
-                  )}`}
+        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+          {[campLeftCol, campRightCol].map((col, colIdx) => (
+            <div key={`camp-col-${colIdx}`} className="flex min-w-0 flex-col gap-3">
+              {col.map((camp, cardIdx) => (
+                <div
+                  key={camp.id}
+                  style={{ '--stagger': Math.min(colIdx + cardIdx * 2, 5) } as React.CSSProperties}
+                  className="v6-stagger-item flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[#0b101a] p-3"
                 >
-                  {camp.stanceLabel}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-white/[0.03] px-2 py-1.5 font-mono text-[11px] tabular-nums">
-                {camp.metrics.map((m) => (
-                  <div key={m.label}>
-                    <div className="font-sans text-[10px] text-slate-400">{m.label}</div>
-                    <div className={`font-bold ${toneTextCls(m.tone)}`}>{m.value}</div>
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-xs leading-relaxed text-slate-300">{camp.summary}</p>
-
-              <div className="space-y-1 border-t border-white/[0.06] pt-1.5 text-[11px]">
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="font-semibold text-red-300">买入/主攻：</span>
-                  {camp.buyingFocus.map((tag, i) => (
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-white">{camp.name}</div>
+                      <div className="text-[13px] text-slate-400">{camp.roleTag}</div>
+                    </div>
                     <span
-                      key={i}
-                      className="rounded bg-red-500/12 px-1.5 py-0.5 text-red-200"
+                      className={`shrink-0 rounded-md border px-2 py-0.5 text-[13px] font-bold ${toneBadgeCls(
+                        camp.tone
+                      )}`}
                     >
-                      {tag}
+                      {camp.stanceLabel}
                     </span>
-                  ))}
-                </div>
-                {camp.sellingFocus.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="font-semibold text-emerald-300">撤离/警惕：</span>
-                    {camp.sellingFocus.map((tag, i) => (
-                      <span
-                        key={i}
-                        className="rounded bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200"
-                      >
-                        {tag}
-                      </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-white/[0.03] px-2 py-1.5 font-mono text-[13px] tabular-nums">
+                    {camp.metrics.map((m) => (
+                      <div key={m.label}>
+                        <div className="font-sans text-xs text-slate-400">{m.label}</div>
+                        <div className={`font-bold ${toneTextCls(m.tone)}`}>{m.value}</div>
+                      </div>
                     ))}
                   </div>
-                )}
-              </div>
+
+                  <p className="text-xs leading-relaxed text-slate-300">{camp.summary}</p>
+
+                  <div className="space-y-1 border-t border-white/[0.06] pt-1.5 text-[13px]">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="font-semibold text-red-300">买入/主攻：</span>
+                      {camp.buyingFocus.map((tag, i) => (
+                        <span
+                          key={i}
+                          className="rounded bg-red-500/12 px-1.5 py-0.5 text-red-200"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    {camp.sellingFocus.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="font-semibold text-emerald-300">撤离/警惕：</span>
+                        {camp.sellingFocus.map((tag, i) => (
+                          <span
+                            key={i}
+                            className="rounded bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -399,7 +452,7 @@ export default function FourCampWarRoomView({
             <TrendingUp className="h-3.5 w-3.5 text-amber-300" />
             <span>五档实盘作战清单（100% 实盘数据初筛 · 点击直达诊股/交易）</span>
           </span>
-          <div className="flex flex-wrap gap-1 text-[11px]">
+          <div className="flex flex-wrap gap-1 text-[13px]">
             {(
               [
                 { id: 'ALL', label: '全部' },
@@ -432,100 +485,104 @@ export default function FourCampWarRoomView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-2.5 lg:grid-cols-2">
-          {visibleBuckets.map((bucket) => (
-            <div
-              key={bucket.id}
-              className="rounded-xl border border-white/[0.08] bg-[#0b101a] p-3"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/[0.07] pb-1.5">
-                <div>
-                  <div className={`text-xs font-bold ${toneTextCls(bucket.tone)}`}>
-                    {bucket.title}
-                  </div>
-                  <div className="text-[11px] text-slate-400">{bucket.subtitle}</div>
-                </div>
-                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
-                  {bucket.items.length}只
-                </span>
-              </div>
-
-              {bucket.items.length === 0 ? (
-                <div className="py-4 text-center text-[11px] text-slate-400">
-                  {bucket.emptyHint}
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {bucket.items.map((st) => (
-                    <div
-                      key={`${bucket.id}-${st.tsCode}`}
-                      onClick={() => onSelectStock?.(st.tsCode)}
-                      className="flex cursor-pointer flex-col gap-1 rounded-lg border border-white/[0.06] bg-[#101624] px-2.5 py-2 transition hover:border-sky-400/45"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-xs font-bold text-white">
-                            {st.name}
-                          </span>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {st.tsCode}
-                          </span>
-                          <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-slate-300">
-                            {st.boardTag}
-                          </span>
-                          <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${toneBadgeCls(
-                              bucket.tone
-                            )}`}
-                          >
-                            {st.tag}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
-                          {st.price > 0 && (
-                            <span className="text-slate-200">{st.price.toFixed(2)}</span>
-                          )}
-                          {st.price > 0 && (
-                            <span
-                              className={
-                                st.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
-                              }
-                            >
-                              {formatArrowPct(st.changePct, 2)}
-                            </span>
-                          )}
-                          {onTradeStock && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onTradeStock(st.tsCode);
-                              }}
-                              className="inline-flex h-6 cursor-pointer items-center gap-0.5 rounded border border-sky-400/35 bg-sky-500/15 px-1.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/30"
-                            >
-                              <Zap className="h-2.5 w-2.5" />
-                              <span>交易</span>
-                            </button>
-                          )}
-                        </div>
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+          {[bucketLeftCol, bucketRightCol].map((col, colIdx) => (
+            <div key={`bucket-col-${colIdx}`} className="flex min-w-0 flex-col gap-3">
+              {col.map((bucket) => (
+                <div
+                  key={bucket.id}
+                  className="rounded-xl border border-white/[0.08] bg-[#0b101a] p-3"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/[0.07] pb-1.5">
+                    <div>
+                      <div className={`text-xs font-bold ${toneTextCls(bucket.tone)}`}>
+                        {bucket.title}
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
-                        <span className="truncate">{st.reason}</span>
-                        <span className="shrink-0 font-mono text-slate-400">
-                          {st.metricText}
-                        </span>
-                      </div>
+                      <div className="text-[13px] text-slate-400">{bucket.subtitle}</div>
                     </div>
-                  ))}
+                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[13px] text-slate-300">
+                      {bucket.items.length}只
+                    </span>
+                  </div>
+
+                  {bucket.items.length === 0 ? (
+                    <div className="py-4 text-center text-[13px] text-slate-400">
+                      {bucket.emptyHint}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {bucket.items.map((st) => (
+                        <div
+                          key={`${bucket.id}-${st.tsCode}`}
+                          onClick={() => onSelectStock?.(st.tsCode)}
+                          className="flex cursor-pointer flex-col gap-1 rounded-lg border border-white/[0.06] bg-[#101624] px-2.5 py-2 transition hover:border-sky-400/45"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-xs font-bold text-white">
+                                {st.name}
+                              </span>
+                              <span className="font-mono text-[13px] text-slate-400">
+                                {st.tsCode}
+                              </span>
+                              <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-xs text-slate-300">
+                                {st.boardTag}
+                              </span>
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-xs font-bold ${toneBadgeCls(
+                                  bucket.tone
+                                )}`}
+                              >
+                                {st.tag}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5 font-mono text-[13px] tabular-nums">
+                              {st.price > 0 && (
+                                <span className="text-slate-200">{st.price.toFixed(2)}</span>
+                              )}
+                              {st.price > 0 && (
+                                <span
+                                  className={
+                                    st.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
+                                  }
+                                >
+                                  {formatArrowPct(st.changePct, 2)}
+                                </span>
+                              )}
+                              {onTradeStock && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onTradeStock(st.tsCode);
+                                  }}
+                                  className="inline-flex h-6 cursor-pointer items-center gap-0.5 rounded border border-sky-400/35 bg-sky-500/15 px-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/30"
+                                >
+                                  <Zap className="h-2.5 w-2.5" />
+                                  <span>交易</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[13px] text-slate-300">
+                            <span className="truncate">{st.reason}</span>
+                            <span className="shrink-0 font-mono text-slate-400">
+                              {st.metricText}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
+              ))}
             </div>
           ))}
         </div>
       </div>
 
       {/* 4. Restricted-Share Lock-up Expiry Alert + Current Holdings T+1 Sellable Diagnosis */}
-      <div className="grid grid-cols-1 items-stretch gap-2.5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         {/* Market Lock-up Expiry List */}
         <div className="rounded-xl border border-amber-400/25 bg-[#0b101a] p-3">
           <div className="mb-2 flex items-center justify-between border-b border-white/[0.07] pb-1.5">
@@ -533,7 +590,7 @@ export default function FourCampWarRoomView({
               <Unlock className="h-3.5 w-3.5 text-amber-300" />
               <span>限售股锁定到期 / 近期解禁可售排雷榜</span>
             </span>
-            <span className="font-mono text-[11px] text-slate-400">±21日大额解禁</span>
+            <span className="font-mono text-[13px] text-slate-400">±21日大额解禁</span>
           </div>
 
           {unlocksLoading ? (
@@ -552,14 +609,14 @@ export default function FourCampWarRoomView({
                 <div
                   key={`${u.tsCode}-${u.unlockDate}`}
                   onClick={() => onSelectStock?.(u.tsCode)}
-                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#101624] px-2.5 py-1.5 text-[11px] transition hover:border-amber-400/45"
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#101624] px-2.5 py-1.5 text-[13px] transition hover:border-amber-400/45"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-white">{u.name}</span>
                       <span className="font-mono text-slate-400">{u.tsCode}</span>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-1.5 py-0.5 text-xs font-bold ${
                           u.status === 'EXPIRED_RECENT'
                             ? 'bg-red-500/20 text-red-200'
                             : 'bg-amber-500/20 text-amber-200'
@@ -579,7 +636,7 @@ export default function FourCampWarRoomView({
                       {u.unlockMarketCapYi.toFixed(1)}亿
                     </div>
                     {u.ratioOfFloatPct !== null && (
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         占流通 {u.ratioOfFloatPct.toFixed(1)}%
                       </div>
                     )}
@@ -597,7 +654,7 @@ export default function FourCampWarRoomView({
               <Lock className="h-3.5 w-3.5 text-sky-400" />
               <span>当前 A 股持仓逐只诊断 & T+1 可售状态</span>
             </span>
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[13px] text-slate-400">
               {report.portfolioActions.length}只持仓
             </span>
           </div>
@@ -612,14 +669,14 @@ export default function FourCampWarRoomView({
                 <div
                   key={pos.tsCode}
                   onClick={() => onSelectStock?.(pos.tsCode)}
-                  className="cursor-pointer rounded-lg border border-white/[0.06] bg-[#101624] px-2.5 py-2 text-[11px] transition hover:border-sky-400/45"
+                  className="cursor-pointer rounded-lg border border-white/[0.06] bg-[#101624] px-2.5 py-2 text-[13px] transition hover:border-sky-400/45"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-white">{pos.name}</span>
                       <span className="font-mono text-slate-400">{pos.boardTag}</span>
                       <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${toneBadgeCls(
+                        className={`rounded border px-1.5 py-0.5 text-xs font-bold ${toneBadgeCls(
                           pos.tone
                         )}`}
                       >
@@ -635,7 +692,7 @@ export default function FourCampWarRoomView({
                       {pos.pnlPct.toFixed(2)}%
                     </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-300">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-slate-300">
                     <span>可售 {pos.sellableShares} 股</span>
                     {pos.lockedTodayShares > 0 && (
                       <span className="text-amber-300">
@@ -664,7 +721,7 @@ export default function FourCampWarRoomView({
               className="rounded-lg border border-white/[0.07] bg-[#101624] p-2.5 text-xs"
             >
               <div className={`font-bold ${toneTextCls(sc.tone)}`}>{sc.title}</div>
-              <div className="mt-1 text-[11px] text-slate-400">触发：{sc.trigger}</div>
+              <div className="mt-1 text-[13px] text-slate-400">触发：{sc.trigger}</div>
               <p className="mt-1.5 leading-relaxed text-slate-200">{sc.action}</p>
             </div>
           ))}

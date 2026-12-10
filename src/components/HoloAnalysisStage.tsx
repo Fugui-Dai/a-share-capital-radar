@@ -416,8 +416,8 @@ export default function HoloAnalysisStage({
     <div className="v5-hud-panel relative flex min-h-[460px] flex-col overflow-hidden rounded-xl p-3 sm:p-3.5 xl:h-full xl:min-h-0">
       {/* Header Bar (Fixed 2-row structure: Row 1 Quote Identity, Row 2 View & Action Toolbar — zero squeeze/overlap) */}
       <div className="mb-1.5 flex shrink-0 flex-col gap-1.5 border-b border-white/[0.08] pb-2">
-        {/* Row 1: Ticker Stepper + Name + Code + Badges + Live Price */}
-        <div className="flex min-w-0 items-center justify-between gap-2">
+        {/* Row 1: Ticker Stepper + Name + Code + Badges + Live Price (Zero-CLS locked 32px height) */}
+        <div className="flex min-h-[32px] min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             {onStepTicker && (
               <div className="inline-flex shrink-0 items-center rounded-lg bg-white/[0.04] p-0.5">
@@ -452,11 +452,11 @@ export default function HoloAnalysisStage({
               {ticker?.symbol ?? '--'}
             </span>
             {limitStatus === 'ONE_WORD_UP' || limitStatus === 'LIMIT_UP' ? (
-              <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/50 bg-red-500/30 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+              <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/50 bg-red-500/30 px-1.5 py-0.5 text-xs font-black text-amber-200">
                 {limitStatus === 'ONE_WORD_UP' ? '一字涨停' : '涨停板'}
               </span>
             ) : limitStatus === 'ONE_WORD_DOWN' || limitStatus === 'LIMIT_DOWN' ? (
-              <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/50 bg-emerald-500/25 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+              <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/50 bg-emerald-500/25 px-1.5 py-0.5 text-xs font-black text-emerald-200">
                 {limitStatus === 'ONE_WORD_DOWN' ? '一字跌停' : '跌停板'}
               </span>
             ) : null}
@@ -594,101 +594,111 @@ export default function HoloAnalysisStage({
         </div>
       </div>
 
-      {/* High-Density Institutional Ticker Tape Header */}
-      {ticker && (
-        <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-white/[0.06] bg-[#080c13] px-2.5 py-1 font-mono text-[11px] tabular-nums">
-          <span>
-            <span className="text-slate-500">今开 </span>
-            <strong className="text-slate-200">{tapeOpen ? fmtPx(tapeOpen) : '--'}</strong>
-          </span>
-          <span>
-            <span className="text-slate-500">最高 </span>
-            <strong className="text-red-300">{tapeHigh ? fmtPx(tapeHigh) : '--'}</strong>
-          </span>
-          <span>
-            <span className="text-slate-500">最低 </span>
-            <strong className="text-emerald-300">{tapeLow ? fmtPx(tapeLow) : '--'}</strong>
-          </span>
-          {isA ? (
-            <>
-              <span>
-                <span className="text-slate-500">涨停 </span>
-                <strong className="text-red-400">
-                  {quoteSnapshot?.limitUpPrice ? fmtPx(quoteSnapshot.limitUpPrice) : '--'}
-                </strong>
-              </span>
-              <span>
-                <span className="text-slate-500">跌停 </span>
-                <strong className="text-emerald-400">
-                  {quoteSnapshot?.limitDownPrice ? fmtPx(quoteSnapshot.limitDownPrice) : '--'}
-                </strong>
-              </span>
-              <span>
-                <span className="text-slate-500">换手 </span>
-                <strong className="text-slate-200">
-                  {tapeTurnover !== null ? `${tapeTurnover.toFixed(2)}%` : '--'}
-                </strong>
-              </span>
-              <span>
-                <span className="text-slate-500">量比 </span>
-                <strong className={(tapeVolRatio ?? 0) >= 1.5 ? 'text-amber-300' : 'text-slate-200'}>
-                  {tapeVolRatio !== null ? `${tapeVolRatio.toFixed(2)}x` : '--'}
-                </strong>
-              </span>
-              <span className="hidden sm:inline">
-                <span className="text-slate-500">委比 </span>
-                <strong
-                  className={
-                    tapeCommittee === null
-                      ? 'text-slate-400'
-                      : tapeCommittee >= 0
-                        ? 'text-red-300'
-                        : 'text-emerald-300'
-                  }
-                >
-                  {tapeCommittee !== null ? `${tapeCommittee >= 0 ? '+' : ''}${tapeCommittee.toFixed(1)}%` : '--'}
-                </strong>
-              </span>
-              <span className="hidden md:inline">
-                <span className="text-slate-500">总/流 </span>
-                <strong className="text-slate-200">
-                  {tapeTotalMv ? `${Math.round(tapeTotalMv)}亿` : '--'}/
-                  {tapeFloatMv ? `${Math.round(tapeFloatMv)}亿` : '--'}
-                </strong>
-              </span>
-            </>
-          ) : (
-            <>
-              <span>
-                <span className="text-slate-500">ATR14 </span>
-                <strong className="text-amber-300">
-                  {typeof ticker.atr14Pct === 'number' ? `${ticker.atr14Pct.toFixed(2)}%` : '--'}
-                </strong>
-              </span>
-              <span>
-                <span className="text-slate-500">RSI14 </span>
-                <strong className="text-sky-200">
-                  {typeof ticker.rsi14 === 'number' ? ticker.rsi14.toFixed(1) : '--'}
-                </strong>
-              </span>
-              {typeof ticker.fundingRatePct === 'number' && (
+      {/* High-Density Institutional Ticker Tape Header (Zero-CLS fixed 34px slot) */}
+      <div className="mb-2 flex min-h-[34px] shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-white/[0.06] bg-[#080c13] px-2.5 py-1 font-mono text-[13px] tabular-nums">
+        {ticker ? (
+          <div className="v6-data-reveal flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              <span className="text-slate-500">今开 </span>
+              <strong className="text-slate-200">{tapeOpen ? fmtPx(tapeOpen) : '--'}</strong>
+            </span>
+            <span>
+              <span className="text-slate-500">最高 </span>
+              <strong className="text-red-300">{tapeHigh ? fmtPx(tapeHigh) : '--'}</strong>
+            </span>
+            <span>
+              <span className="text-slate-500">最低 </span>
+              <strong className="text-emerald-300">{tapeLow ? fmtPx(tapeLow) : '--'}</strong>
+            </span>
+            {isA ? (
+              <>
                 <span>
-                  <span className="text-slate-500">资金费率 </span>
-                  <strong className={ticker.fundingRatePct >= 0 ? 'text-red-300' : 'text-emerald-300'}>
-                    {ticker.fundingRatePct >= 0 ? '+' : ''}
-                    {ticker.fundingRatePct.toFixed(4)}%
+                  <span className="text-slate-500">涨停 </span>
+                  <strong className="text-red-400">
+                    {quoteSnapshot?.limitUpPrice ? fmtPx(quoteSnapshot.limitUpPrice) : '--'}
                   </strong>
                 </span>
-              )}
-            </>
-          )}
-        </div>
-      )}
+                <span>
+                  <span className="text-slate-500">跌停 </span>
+                  <strong className="text-emerald-400">
+                    {quoteSnapshot?.limitDownPrice ? fmtPx(quoteSnapshot.limitDownPrice) : '--'}
+                  </strong>
+                </span>
+                <span>
+                  <span className="text-slate-500">换手 </span>
+                  <strong className="text-slate-200">
+                    {tapeTurnover !== null ? `${tapeTurnover.toFixed(2)}%` : '--'}
+                  </strong>
+                </span>
+                <span>
+                  <span className="text-slate-500">量比 </span>
+                  <strong className={(tapeVolRatio ?? 0) >= 1.5 ? 'text-amber-300' : 'text-slate-200'}>
+                    {tapeVolRatio !== null ? `${tapeVolRatio.toFixed(2)}x` : '--'}
+                  </strong>
+                </span>
+                <span className="hidden sm:inline">
+                  <span className="text-slate-500">委比 </span>
+                  <strong
+                    className={
+                      tapeCommittee === null
+                        ? 'text-slate-400'
+                        : tapeCommittee >= 0
+                          ? 'text-red-300'
+                          : 'text-emerald-300'
+                    }
+                  >
+                    {tapeCommittee !== null ? `${tapeCommittee >= 0 ? '+' : ''}${tapeCommittee.toFixed(1)}%` : '--'}
+                  </strong>
+                </span>
+                <span className="hidden md:inline">
+                  <span className="text-slate-500">总/流 </span>
+                  <strong className="text-slate-200">
+                    {tapeTotalMv ? `${Math.round(tapeTotalMv)}亿` : '--'}/
+                    {tapeFloatMv ? `${Math.round(tapeFloatMv)}亿` : '--'}
+                  </strong>
+                </span>
+              </>
+            ) : (
+              <>
+                <span>
+                  <span className="text-slate-500">ATR14 </span>
+                  <strong className="text-amber-300">
+                    {typeof ticker.atr14Pct === 'number' ? `${ticker.atr14Pct.toFixed(2)}%` : '--'}
+                  </strong>
+                </span>
+                <span>
+                  <span className="text-slate-500">RSI14 </span>
+                  <strong className="text-sky-200">
+                    {typeof ticker.rsi14 === 'number' ? ticker.rsi14.toFixed(1) : '--'}
+                  </strong>
+                </span>
+                {typeof ticker.fundingRatePct === 'number' && (
+                  <span>
+                    <span className="text-slate-500">资金费率 </span>
+                    <strong className={ticker.fundingRatePct >= 0 ? 'text-red-300' : 'text-emerald-300'}>
+                      {ticker.fundingRatePct >= 0 ? '+' : ''}
+                      {ticker.fundingRatePct.toFixed(4)}%
+                    </strong>
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="flex w-full items-center gap-3 overflow-hidden">
+            <ShimmerBlock className="h-3.5 w-20" />
+            <ShimmerBlock className="h-3.5 w-20" delayMs={50} />
+            <ShimmerBlock className="h-3.5 w-20" delayMs={100} />
+            <ShimmerBlock className="h-3.5 w-20" delayMs={150} />
+            <ShimmerBlock className="hidden h-3.5 w-24 sm:block" delayMs={200} />
+          </div>
+        )}
+      </div>
 
       {stageMode === 'kline' ? (
         <>
           {splitView && (
-            <div className="mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400/25 bg-sky-500/[0.06] px-2.5 py-1 text-[11px]">
+            <div className="mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-400/25 bg-sky-500/[0.06] px-2.5 py-1 text-[13px]">
               <span className="font-semibold text-sky-200">双图对比标的：</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {(isA
@@ -711,7 +721,7 @@ export default function HoloAnalysisStage({
                     key={preset.sym}
                     type="button"
                     onClick={() => setCompareSym(preset.sym)}
-                    className={`cursor-pointer rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    className={`cursor-pointer rounded px-2 py-0.5 font-mono text-xs font-semibold ${
                       effectiveCompareSym === preset.sym
                         ? 'bg-sky-500/30 text-white'
                         : 'bg-white/[0.05] text-slate-300 hover:text-white'
@@ -725,7 +735,7 @@ export default function HoloAnalysisStage({
                   value={compareSym}
                   onChange={(e) => setCompareSym(e.target.value)}
                   placeholder={defaultCompareSym}
-                  className="h-6 w-24 rounded border border-white/[0.12] bg-[#070b12] px-2 font-mono text-[10px] text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+                  className="h-6 w-24 rounded border border-white/[0.12] bg-[#070b12] px-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
                 />
               </div>
             </div>
@@ -773,10 +783,10 @@ export default function HoloAnalysisStage({
             )}
           </div>
 
-          {/* 3-Second Main-Force Tactic & Buy/Sell Decision Strip */}
-          {ticker && threeSecDecision && (
+          {/* 3-Second Main-Force Tactic & Buy/Sell Decision Strip (Zero-CLS locked 46px height) */}
+          {ticker && threeSecDecision ? (
             <div
-              className={`mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+              className={`v6-data-reveal mt-2 flex min-h-[46px] shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
                 threeSecDecision.tone === 'danger'
                   ? 'border-emerald-400/35 bg-emerald-500/[0.08]'
                   : threeSecDecision.tone === 'opportunity'
@@ -804,10 +814,10 @@ export default function HoloAnalysisStage({
                 >
                   {threeSecDecision.actionLabel}
                 </span>
-                <span className="shrink-0 whitespace-nowrap rounded border border-white/[0.12] bg-black/25 px-1.5 py-0.5 text-[11px] font-bold text-slate-200">
+                <span className="shrink-0 whitespace-nowrap rounded border border-white/[0.12] bg-black/25 px-1.5 py-0.5 text-[13px] font-bold text-slate-200">
                   手法：{threeSecDecision.tactic.name}
                 </span>
-                <span className="min-w-0 truncate text-[11px] text-slate-200">
+                <span className="min-w-0 truncate text-[13px] text-slate-200">
                   {threeSecDecision.tactic.evidence} · {threeSecDecision.tactic.counterMove}
                 </span>
               </div>
@@ -825,7 +835,7 @@ export default function HoloAnalysisStage({
                         );
                       }}
                       title="自动把建议低吸限价、止损价和止盈价填入右侧下单票"
-                      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-sky-500/25 px-2.5 text-[11px] font-bold text-sky-100 ring-1 ring-sky-400/45 transition hover:bg-sky-500/35"
+                      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-sky-500/25 px-2.5 text-[13px] font-bold text-sky-100 ring-1 ring-sky-400/45 transition hover:bg-sky-500/35"
                     >
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                       <span>
@@ -836,18 +846,30 @@ export default function HoloAnalysisStage({
                 <button
                   type="button"
                   onClick={() => setShowTacticsGuide(true)}
-                  className="inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 text-[11px] font-semibold text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 text-[13px] font-semibold text-slate-300 transition hover:bg-white/[0.1] hover:text-white"
                 >
                   8大套路图鉴
                 </button>
               </div>
             </div>
+          ) : (
+            <div className="mt-2 flex min-h-[46px] shrink-0 items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <ShimmerBlock className="h-5 w-16 rounded" />
+                <ShimmerBlock className="h-5 w-24 rounded" delayMs={60} />
+                <ShimmerBlock className="hidden h-4 w-48 rounded sm:block" delayMs={120} />
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <ShimmerBlock className="h-7 w-24 rounded-lg" delayMs={150} />
+                <ShimmerBlock className="h-7 w-20 rounded-lg" delayMs={190} />
+              </div>
+            </div>
           )}
 
-          {/* 20D Support / Resistance & 1-Click Stop-Loss/Take-Profit Fill */}
-          <div className="mt-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-xl bg-white/[0.03] px-3 py-2.5">
+          {/* 20D Support / Resistance & 1-Click Stop-Loss/Take-Profit Fill (Zero-CLS locked 52px height) */}
+          <div className="mt-2.5 flex min-h-[52px] shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-xl bg-white/[0.03] px-3 py-2.5">
             {ticker && intelPacket?.priceStructure ? (
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="v6-data-reveal min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="text-slate-400">
                     20日支撑{' '}
@@ -978,7 +1000,7 @@ export default function HoloAnalysisStage({
               {activeValuation.companyProfile && (
                 <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/[0.08] bg-[#0a0f1a] p-2.5 lg:grid-cols-2">
                   <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
                       <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-bold text-sky-200">
                         {activeValuation.companyProfile.exchange} · {activeValuation.companyProfile.board}
                       </span>
@@ -997,7 +1019,7 @@ export default function HoloAnalysisStage({
                       )}
                     </div>
                     {activeValuation.companyProfile.mainBusiness && (
-                      <p className="line-clamp-2 text-[11px] leading-relaxed text-slate-300">
+                      <p className="line-clamp-2 text-[13px] leading-relaxed text-slate-300">
                         <span className="font-semibold text-slate-200">主营：</span>
                         {activeValuation.companyProfile.mainBusiness}
                       </p>
@@ -1008,7 +1030,7 @@ export default function HoloAnalysisStage({
                           <span
                             key={th.name}
                             title={th.reason}
-                            className="rounded border border-sky-400/20 bg-sky-500/10 px-1.5 py-0.5 text-[11px] text-sky-200"
+                            className="rounded border border-sky-400/20 bg-sky-500/10 px-1.5 py-0.5 text-[13px] text-sky-200"
                           >
                             {th.name}
                           </span>
@@ -1020,9 +1042,9 @@ export default function HoloAnalysisStage({
                   <div className="space-y-1.5 border-t border-white/[0.07] pt-2 lg:border-t-0 lg:border-l lg:pl-2.5 lg:pt-0">
                     {activeValuation.companyProfile.partnerHighlights.length > 0 && (
                       <div className="space-y-0.5">
-                        <div className="text-[11px] font-bold text-amber-200">合作生态 / 产业链披露</div>
+                        <div className="text-[13px] font-bold text-amber-200">合作生态 / 产业链披露</div>
                         {activeValuation.companyProfile.partnerHighlights.slice(0, 2).map((line, i) => (
-                          <p key={i} className="line-clamp-1 text-[11px] text-slate-300" title={line}>
+                          <p key={i} className="line-clamp-1 text-[13px] text-slate-300" title={line}>
                             · {line}
                           </p>
                         ))}
@@ -1030,7 +1052,7 @@ export default function HoloAnalysisStage({
                     )}
 
                     <div className="space-y-1">
-                      <div className="text-[11px] font-bold text-slate-200">限售股解禁 / 锁定到期追踪</div>
+                      <div className="text-[13px] font-bold text-slate-200">限售股解禁 / 锁定到期追踪</div>
                       {activeValuation.companyProfile.unlockEvents.length > 0 ? (
                         <div className="space-y-1">
                           {activeValuation.companyProfile.unlockEvents.slice(0, 3).map((ev, idx) => {
@@ -1039,7 +1061,7 @@ export default function HoloAnalysisStage({
                             return (
                               <div
                                 key={`${ev.unlockDate}-${idx}`}
-                                className={`flex flex-wrap items-center justify-between gap-1 rounded px-1.5 py-1 font-mono text-[11px] ${
+                                className={`flex flex-wrap items-center justify-between gap-1 rounded px-1.5 py-1 font-mono text-[13px] ${
                                   isHot
                                     ? 'border border-amber-400/30 bg-amber-500/12 text-amber-200'
                                     : 'bg-white/[0.03] text-slate-300'
@@ -1065,7 +1087,7 @@ export default function HoloAnalysisStage({
                           })}
                         </div>
                       ) : (
-                        <p className="text-[11px] text-slate-400">暂无公开限售股解禁记录</p>
+                        <p className="text-[13px] text-slate-400">暂无公开限售股解禁记录</p>
                       )}
                     </div>
                   </div>
@@ -1211,7 +1233,7 @@ export default function HoloAnalysisStage({
                         if (ocfRatio === null) return null;
                         return (
                           <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
                               ocfRatio >= 1
                                 ? 'bg-emerald-500/20 text-emerald-300'
                                 : ocfRatio >= 0.5
@@ -1225,7 +1247,7 @@ export default function HoloAnalysisStage({
                         );
                       })()}
                     </div>
-                    <div className="inline-flex rounded-md border border-white/[0.08] bg-[#0b0f17] p-0.5 text-[10px]">
+                    <div className="inline-flex rounded-md border border-white/[0.08] bg-[#0b0f17] p-0.5 text-xs">
                       <button
                         type="button"
                         onClick={() => setFinChartMetric('rev')}
@@ -1286,7 +1308,7 @@ export default function HoloAnalysisStage({
                                   title={`${finChartMetric === 'rev' ? '归母净利' : 'ROE'}: ${v2}`}
                                 />
                               </div>
-                              <span className="mt-1 truncate font-mono text-[10px] text-slate-400">
+                              <span className="mt-1 truncate font-mono text-xs text-slate-400">
                                 {q.reportDate.slice(2, 7)}
                               </span>
                             </div>
@@ -1298,9 +1320,9 @@ export default function HoloAnalysisStage({
 
                   {/* Quarterly Financial Table */}
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                    <table className="w-full border-collapse font-mono text-[13px] tabular-nums">
                       <thead>
-                        <tr className="border-b border-white/[0.07] text-right text-[10px] text-slate-400">
+                        <tr className="border-b border-white/[0.07] text-right text-xs text-slate-400">
                           <th className="py-1 pr-2 text-left font-sans">报告期</th>
                           <th className="px-1.5 py-1">营收(亿)</th>
                           <th className="px-1.5 py-1">同比</th>
@@ -1595,11 +1617,11 @@ export default function HoloAnalysisStage({
               <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
                 <div>
                   <div className="text-xs font-bold text-white">信号平衡三角 & 五维因子雷达</div>
-                  <div className="font-mono text-[11px] text-slate-400">
+                  <div className="font-mono text-[13px] text-slate-400">
                     {factorRadar.hasLiveReport ? '18因子截面中性 Z 映射' : '实时行情因子体检'}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-[11px]">
+                <div className="flex items-center gap-2 font-mono text-[13px]">
                   <span className="inline-flex items-center gap-1 text-sky-300">
                     <span className="h-2 w-2 rounded-full bg-sky-400" />
                     当前 {factorRadar.compositeScore}
@@ -1668,16 +1690,16 @@ export default function HoloAnalysisStage({
 
                 <div className="min-w-0 flex-1 space-y-1 text-xs">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-[10px] tracking-wider text-slate-400">SIGNAL DECIDER</span>
-                    <span className="rounded bg-amber-500/18 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200">
+                    <span className="font-mono text-xs tracking-wider text-slate-400">SIGNAL DECIDER</span>
+                    <span className="rounded bg-amber-500/18 px-1.5 py-0.5 font-mono text-xs font-bold text-amber-200">
                       {signalTriangle.dominantAxis}
                     </span>
                   </div>
                   <div className="font-mono text-lg font-black text-white">
                     {signalTriangle.convictionScore}{' '}
-                    <span className="text-[11px] font-semibold text-sky-300">/ 100 合力分</span>
+                    <span className="text-[13px] font-semibold text-sky-300">/ 100 合力分</span>
                   </div>
-                  <div className="text-[11px] leading-snug text-slate-400">
+                  <div className="text-[13px] leading-snug text-slate-400">
                     光球偏向哪一顶点即代表当前主驱动因子
                   </div>
                 </div>
@@ -1797,7 +1819,7 @@ export default function HoloAnalysisStage({
                           <span className="text-slate-200">{ax.label}</span>
                           <div className="flex items-center gap-2 font-mono">
                             <span
-                              className={`text-[11px] font-semibold ${
+                              className={`text-[13px] font-semibold ${
                                 ax.portfolioScore >= 55
                                   ? 'text-red-300'
                                   : ax.portfolioScore <= 42

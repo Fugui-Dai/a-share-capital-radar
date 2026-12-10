@@ -18,6 +18,7 @@ import {
   type AllMarketTabId,
   type GlobalMarketId,
 } from '@/lib/global-markets';
+import { readClientSwrCache, writeClientSwrCache } from '@/lib/client-swr-cache';
 import {
   formatNativeMoney,
   formatRmbAsMarketNative,
@@ -241,7 +242,13 @@ export default function QuantTradingWorkspace({
       if (!r.ok) return;
       const json = await r.json();
       if (json?.ok) {
-        setQuantPool({ stats: json.stats, etfs: json.etfs ?? [], stocks: json.stocks ?? [] });
+        const nextPool = { stats: json.stats, etfs: json.etfs ?? [], stocks: json.stocks ?? [] };
+        setQuantPool(nextPool);
+        writeClientSwrCache('a-quant-pool', {
+          stats: nextPool.stats,
+          etfs: nextPool.etfs.slice(0, 60),
+          stocks: nextPool.stocks.slice(0, 180),
+        });
       }
     } catch {
       // ignore transient quant-pool errors
@@ -251,8 +258,17 @@ export default function QuantTradingWorkspace({
   useEffect(() => {
     if (!isA) return;
     let cancelled = false;
+    const swrHit = readClientSwrCache<{
+      stats: AShareFunnelStats;
+      etfs: ASharePoolEtfItem[];
+      stocks: ASharePoolStockItem[];
+    }>('a-quant-pool', 30 * 60_000);
     const initRaf = requestAnimationFrame(() => {
-      if (!cancelled) void refreshQuantPool(false);
+      if (cancelled) return;
+      if (swrHit?.data) {
+        setQuantPool((prev) => prev ?? swrHit.data);
+      }
+      void refreshQuantPool(false);
     });
     const timer = setInterval(() => {
       if (!cancelled && document.visibilityState === 'visible') {
@@ -288,7 +304,7 @@ export default function QuantTradingWorkspace({
   const [scanQuery, setScanQuery] = useState('');
   const [scanFilter, setScanFilter] = useState<WatchFilterId>('ALL');
   const [pinnedSymbols, setPinnedSymbols] = useState<string[]>([]);
-  const [scannerVisibleLimit, setScannerVisibleLimit] = useState<number>(120);
+  const [scannerVisibleLimit, setScannerVisibleLimit] = useState<number>(200);
   const [customInjectedRows, setCustomInjectedRows] = useState<Record<string, UnifiedTickerRow>>({});
   const [fullSearchLoading, setFullSearchLoading] = useState(false);
 
@@ -1754,7 +1770,7 @@ export default function QuantTradingWorkspace({
     : null;
 
   return (
-    <section className="vfx-panel-enter space-y-3 text-[13px] tabular-nums">
+    <section className="v6-stage-enter space-y-3 text-[13px] tabular-nums">
       {curKillSwitch && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200">
           <span>注意：当前市场已触发风控回撤熔断保护，系统暂停开新仓（你可以平仓或前往「策略与风控」解除）</span>
@@ -1829,33 +1845,40 @@ export default function QuantTradingWorkspace({
         formatPrice={(px) => fmtSmartPx(px, activeTicker?.decimals ?? 2)}
       />
 
-      {/* H5 Mobile Trading Sub-View Switcher (< xl) */}
+      {/* H5 Mobile Trading Sub-View Switcher (< xl) — Zero-CLS locked header slot */}
       <div className="v5-hud-panel space-y-2 rounded-xl p-2.5 xl:hidden">
-        {tickerForStage && (
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <strong className="truncate text-sm font-black text-white">
-                {tickerForStage.name}
-              </strong>
-              <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                {tickerForStage.symbol}
-              </span>
+        <div className="flex min-h-[24px] items-center justify-between gap-2 px-1">
+          {tickerForStage ? (
+            <>
+              <div className="v6-data-reveal flex min-w-0 items-center gap-1.5">
+                <strong className="truncate text-sm font-black text-white">
+                  {tickerForStage.name}
+                </strong>
+                <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
+                  {tickerForStage.symbol}
+                </span>
+              </div>
+              <div className="v6-data-reveal flex shrink-0 items-baseline gap-1.5 font-mono">
+                <span className="text-sm font-black text-white">
+                  {fmtSmartPx(tickerForStage.price, tickerForStage.decimals)}
+                </span>
+                <span
+                  className={`text-xs font-bold ${
+                    tickerForStage.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
+                  }`}
+                >
+                  {tickerForStage.changePct >= 0 ? '+' : ''}
+                  {tickerForStage.changePct.toFixed(2)}%
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="flex w-full items-center justify-between gap-2">
+              <div className="h-4 w-32 rounded v6-skeleton" />
+              <div className="h-4 w-24 rounded v6-skeleton" />
             </div>
-            <div className="flex shrink-0 items-baseline gap-1.5 font-mono">
-              <span className="text-sm font-black text-white">
-                {fmtSmartPx(tickerForStage.price, tickerForStage.decimals)}
-              </span>
-              <span
-                className={`text-xs font-bold ${
-                  tickerForStage.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
-                }`}
-              >
-                {tickerForStage.changePct >= 0 ? '+' : ''}
-                {tickerForStage.changePct.toFixed(2)}%
-              </span>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-[#070b14] p-1 text-xs">
           {(
             [
@@ -1907,7 +1930,7 @@ export default function QuantTradingWorkspace({
               scanFilter={scanFilter}
               onScanFilterChange={setScanFilter}
               visibleLimit={scannerVisibleLimit}
-              onExpandMore={() => setScannerVisibleLimit((n) => n + 150)}
+              onExpandMore={() => setScannerVisibleLimit((n) => n + 200)}
               onExpandAll={() => setScannerVisibleLimit(filteredScannerRows.length)}
               loading={isA ? !quantPool : !globalFeeds}
               fullSearchLoading={fullSearchLoading}
@@ -2333,7 +2356,7 @@ export default function QuantTradingWorkspace({
                     </button>
                   ))}
                   {!isA && Number(getMarketFxToCny(activeMarketTab, globalFeeds?.fx)) > 0 && (
-                    <span className="ml-auto self-center font-mono text-[10px] text-slate-500">
+                    <span className="ml-auto self-center font-mono text-[11px] text-slate-500">
                       1 {MARKET_CURRENCY_META[activeMarketTab].shortLabel} ≈ ¥
                       {getMarketFxToCny(activeMarketTab, globalFeeds?.fx).toFixed(4)}
                     </span>

@@ -3,6 +3,7 @@ import https from 'https';
 import { isAShareTradingDay } from './ashare-time';
 import { getDynamicCacheTtlMs } from './market-utils';
 import { registerServerCacheClearer } from './server-cache-registry';
+import { getAShareDailyDiskCache } from './disk-cache';
 import { EtfDailyBar } from './types';
 
 export interface EastmoneyDailyEntry extends EtfDailyBar {
@@ -343,6 +344,16 @@ export async function fetchEtfDailyBars(
     return cached.bars;
   }
 
+  const diskCache = getAShareDailyDiskCache<EastmoneyDailyEntry[]>();
+  const diskMeta = diskCache.getMeta(key);
+  if (diskMeta && diskMeta.value.length > 0 && now - diskMeta.savedAt < 15 * 60_000) {
+    dailyCache.set(key, {
+      expiresAt: now + 5 * 60 * 1000,
+      bars: diskMeta.value,
+    });
+    return diskMeta.value;
+  }
+
   const inflight = dailyInflight.get(key);
   if (inflight) return inflight;
 
@@ -403,6 +414,9 @@ export async function fetchEtfDailyBars(
           expiresAt: Date.now() + 5 * 60 * 1000,
           bars,
         });
+        diskCache.set(key, bars);
+      } else if (diskMeta && diskMeta.value.length > 0) {
+        return diskMeta.value;
       }
       return bars;
     } finally {
@@ -428,6 +442,16 @@ export async function fetchEtfWeeklyBars(
   const cached = dailyCache.get(key);
   if (cached && now < cached.expiresAt && cached.bars.length > 0) {
     return cached.bars;
+  }
+
+  const diskCache = getAShareDailyDiskCache<EastmoneyDailyEntry[]>();
+  const diskMeta = diskCache.getMeta(key);
+  if (diskMeta && diskMeta.value.length > 0 && now - diskMeta.savedAt < 15 * 60_000) {
+    dailyCache.set(key, {
+      expiresAt: now + 5 * 60 * 1000,
+      bars: diskMeta.value,
+    });
+    return diskMeta.value;
   }
 
   const inflight = dailyInflight.get(key);
@@ -1012,7 +1036,7 @@ export async function fetchAShareQuantPool(
       }
 
       eligibleStocks.sort((a, b) => (b.funnelScore ?? 0) - (a.funnelScore ?? 0));
-      const promotedStocks = eligibleStocks.slice(0, 420);
+      const promotedStocks = eligibleStocks.slice(0, 600);
       await enrichStocksWithFinancialSnapshot(promotedStocks).catch(() => undefined);
       const scanMs = Date.now() - t0;
 
