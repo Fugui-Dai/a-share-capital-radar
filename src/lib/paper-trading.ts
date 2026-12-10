@@ -45,6 +45,9 @@ export function withPaperAccountLock<T>(task: () => Promise<T>): Promise<T> {
   const prev = g[key] ?? Promise.resolve();
   const next = prev.catch(() => undefined).then(() => task());
   g[key] = next;
+  next.finally(() => {
+    if (g[key] === next) delete g[key];
+  }).catch(() => undefined);
   return next;
 }
 
@@ -976,6 +979,58 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
       return {
         ok: false,
         error: `扣除融券卖出费用后保证金不足 1 手 ${name}`,
+        account,
+      };
+    }
+
+    const todayUnrealizedNow = account.positions.reduce((s, p) => {
+      const mktVal = p.shares * p.lastPrice;
+      const costVal = p.shares * p.avgCost;
+      return s + (p.positionSide === 'SHORT' ? costVal - mktVal : mktVal - costVal);
+    }, 0);
+    const totalEquityNow =
+      account.cash +
+      account.positions.reduce((s, p) => {
+        if (p.positionSide === 'SHORT') {
+          return s + (p.marginUsedRmb ?? p.shares * p.avgCost) + (p.avgCost - p.lastPrice) * p.shares;
+        }
+        return s + p.shares * p.lastPrice - (p.borrowedRmb ?? 0);
+      }, 0);
+    const todayRealizedNow = account.trades
+      .filter((t) => t.date === today && typeof t.realizedPnl === 'number')
+      .reduce((s, t) => s + (t.realizedPnl ?? 0), 0);
+    const preTradeGate = evaluatePreTradeGate({
+      actor,
+      isRiskReducing: false,
+      price,
+      dataHealthy: true,
+      orderNotionalRmb: amount,
+      totalEquityRmb: totalEquityNow,
+      todayRealizedPnlRmb: todayRealizedNow,
+      todayUnrealizedPnlRmb: todayUnrealizedNow,
+      stopLossPct,
+      stopLossPrice,
+      side: 'SHORT',
+      leverage: effLeverage,
+      riskControls: account.riskControls,
+    });
+    if (preTradeGate.verdict === 'NO_GO') {
+      appendTradeAuditLog({
+        event: 'ORDER_REJECTED',
+        market: 'A',
+        actor,
+        symbol: tsCode,
+        side: 'SHORT_OPEN',
+        orderType,
+        notionalRmb: amount,
+        price,
+        gateVerdict: 'NO_GO',
+        lossAtStopRmb: preTradeGate.lossAtStopRmb,
+        reason: preTradeGate.blockedReason ?? 'Pre-Trade 门控拦截',
+      });
+      return {
+        ok: false,
+        error: preTradeGate.blockedReason ?? 'Pre-Trade 门控拦截',
         account,
       };
     }

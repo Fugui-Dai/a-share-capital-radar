@@ -23,6 +23,14 @@ export function withTenantRoute(
           { status: 403 }
         );
       }
-      return handler(req);
+      const res = await handler(req);
+      if (req.method === 'GET' && !res.headers.has('Cache-Control')) {
+        try {
+          res.headers.set('Cache-Control', 'no-store, max-age=0');
+        } catch {
+          // immutable headers on some edge responses
+        }
+      }
+      return res;
     });
 }

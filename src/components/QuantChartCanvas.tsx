@@ -985,7 +985,12 @@ export function QuantChartCanvas({
         dayBarsMap.set(day, list);
       }
     }
-    const sortedMarkers: SeriesMarker<Time>[] = [];
+    // 同一根 K 线同一方向（上方/下方）的多次分批成交/TWAP 拆单合并为一个清晰角标（如 AI·平×18），
+    // 避免几十个箭头竖向叠成高楼遮挡价格轴与 K 线。
+    const grouped = new Map<
+      string,
+      { marker: SeriesMarker<Time>; count: number; baseLabel: string }
+    >();
     for (const m of markers) {
       const day = m.date.slice(0, 10);
       let targetTime: Time | undefined = exactLookup.get(m.date);
@@ -1011,14 +1016,35 @@ export function QuantChartCanvas({
       if (targetTime === undefined) continue;
       const isBuyLike = m.side === 'B' || m.side === 'T+';
       const isSwingT = m.side === 'T+' || m.side === 'T-';
-      sortedMarkers.push({
-        time: targetTime,
-        position: isBuyLike ? 'belowBar' : 'aboveBar',
-        color: isSwingT ? '#f59e0b' : isBuyLike ? '#38bdf8' : '#c084fc',
-        shape: isBuyLike ? 'arrowUp' : 'arrowDown',
-        text: m.label ?? m.side,
-      });
+      const position: 'belowBar' | 'aboveBar' = isBuyLike ? 'belowBar' : 'aboveBar';
+      const baseLabel = m.label ?? m.side;
+      const groupKey = `${String(targetTime)}::${position}`;
+      const existing = grouped.get(groupKey);
+      if (existing) {
+        existing.count += 1;
+        existing.baseLabel = baseLabel;
+        existing.marker = {
+          time: targetTime,
+          position,
+          color: isSwingT ? '#f59e0b' : isBuyLike ? '#38bdf8' : '#c084fc',
+          shape: isBuyLike ? 'arrowUp' : 'arrowDown',
+          text: `${baseLabel}×${existing.count}`,
+        };
+      } else {
+        grouped.set(groupKey, {
+          count: 1,
+          baseLabel,
+          marker: {
+            time: targetTime,
+            position,
+            color: isSwingT ? '#f59e0b' : isBuyLike ? '#38bdf8' : '#c084fc',
+            shape: isBuyLike ? 'arrowUp' : 'arrowDown',
+            text: baseLabel,
+          },
+        });
+      }
     }
+    const sortedMarkers: SeriesMarker<Time>[] = Array.from(grouped.values()).map((g) => g.marker);
     sortedMarkers.sort((a, b) => {
       if (typeof a.time === 'number' && typeof b.time === 'number') return a.time - b.time;
       return String(a.time).localeCompare(String(b.time));

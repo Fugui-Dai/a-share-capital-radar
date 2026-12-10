@@ -421,7 +421,7 @@ export default function HoloOrderTicket({
                   <button
                     type="button"
                     onClick={() => onASideChange('BUY')}
-                    className={`flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-black transition ${
+                    className={`flex h-10 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-xs font-black transition ${
                       aSide === 'BUY'
                         ? isAShort
                           ? 'holo-btn-short text-white'
@@ -429,36 +429,36 @@ export default function HoloOrderTicket({
                         : 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white'
                     }`}
                   >
-                    {isAShort ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
-                    <span>
+                    {isAShort ? <TrendingDown className="h-3.5 w-3.5 shrink-0" /> : <TrendingUp className="h-3.5 w-3.5 shrink-0" />}
+                    <span className="truncate">
                       {isAShort
                         ? '融券卖出'
                         : aMarginMode === 'FINANCING'
-                          ? `融资买入 (${effLev}x)`
+                          ? `融资买(${effLev}x)`
                           : '买入做多'}
                     </span>
-                    <kbd className="rounded border border-white/[0.18] px-1 font-mono text-[11px] opacity-80">
+                    <kbd className="shrink-0 rounded border border-white/[0.18] px-1 font-mono text-[10px] opacity-80">
                       B
                     </kbd>
                   </button>
                   <button
                     type="button"
                     onClick={() => onASideChange('SELL')}
-                    className={`flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-black transition ${
+                    className={`flex h-10 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl px-1.5 text-xs font-black transition ${
                       aSide === 'SELL'
                         ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400'
                         : 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white'
                     }`}
                   >
-                    <TrendingDown className="h-4 w-4" />
-                    <span>
+                    <TrendingDown className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
                       {isAShort
                         ? '买券还券'
                         : aMarginMode === 'FINANCING'
                           ? '卖券还款'
                           : '卖出平仓'}
                     </span>
-                    <kbd className="rounded border border-white/[0.18] px-1 font-mono text-[11px] opacity-80">
+                    <kbd className="shrink-0 rounded border border-white/[0.18] px-1 font-mono text-[10px] opacity-80">
                       S
                     </kbd>
                   </button>
@@ -694,9 +694,9 @@ export default function HoloOrderTicket({
                   </button>
                 ))}
               </div>
-              <div className="flex items-center justify-between pt-0.5 text-xs">
-                <span className="text-slate-400">可用({nativeCurrencyCode}) {formatRmb(curCash)}</span>
-                <span className="font-mono font-semibold text-white">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-0.5 text-[11px]">
+                <span className="whitespace-nowrap text-slate-400">可用({nativeCurrencyCode}) {formatRmb(curCash)}</span>
+                <span className="whitespace-nowrap font-mono font-semibold text-white">
                   {isClosingMode ? '预计回款' : effLev > 1 ? `买入力(${effLev}x)` : '预计投入'}{' '}
                   {formatRmb(isClosingMode ? estOrderRmb : estOrderRmb * effLev)}
                 </span>

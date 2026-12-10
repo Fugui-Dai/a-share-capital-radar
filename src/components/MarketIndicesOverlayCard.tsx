@@ -140,7 +140,7 @@ export function HeaderIndicesStrip({
   if (indices.length === 0) {
     return (
       <section aria-label="核心大盘指数实时走势" className="space-y-1.5">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
@@ -192,7 +192,7 @@ export function HeaderIndicesStrip({
       aria-label="核心大盘指数实时走势"
       className="space-y-1.5"
     >
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {indices.map((idx) => {
           const up = idx.changePct > 0;
           const down = idx.changePct < 0;
@@ -260,26 +260,26 @@ export function HeaderIndicesStrip({
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 text-[12px]">
-                <span className="flex items-center gap-1.5 font-semibold text-slate-200">
+                <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap font-semibold text-slate-200">
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: idx.color }}
                   />
-                  {idx.name}
+                  <span className="truncate">{idx.name}</span>
                 </span>
-                <span className="font-mono text-xs font-semibold text-slate-300">
+                <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-slate-300">
                   {idx.turnoverYi >= 1000
                     ? `${idx.turnoverYi.toFixed(0)}亿`
                     : `${idx.turnoverYi.toFixed(1)}亿`}
                 </span>
               </div>
 
-              <div className="mt-0.5 flex items-baseline justify-between gap-1.5">
-                <span className="font-mono text-lg sm:text-[19px] font-black tracking-tight text-white">
+              <div className="mt-0.5 flex items-baseline justify-between gap-1">
+                <span className="whitespace-nowrap font-mono text-base font-black tracking-tight text-white 2xl:text-[19px]">
                   {idx.price.toFixed(2)}
                 </span>
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[13px] font-extrabold ${
+                  className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-xs font-extrabold 2xl:text-[13px] ${
                     displayUp
                       ? 'bg-red-500/20 text-red-300'
                       : displayDown
@@ -364,6 +364,7 @@ export function HeaderIndicesStrip({
                           strokeWidth={1.7}
                           strokeLinejoin="round"
                           strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
                         />
                         {hoveredCoord && (
                           <line
@@ -398,8 +399,8 @@ export function HeaderIndicesStrip({
                       <span
                         className={
                           hoveredCoord
-                            ? 'font-semibold text-cyan-200'
-                            : 'hidden text-slate-400 sm:inline'
+                            ? 'whitespace-nowrap font-semibold text-cyan-200'
+                            : 'hidden whitespace-nowrap text-slate-400 2xl:inline'
                         }
                       >
                         {hoveredCoord ? formatHHMM(hoveredCoord.time) : '11:30/13:00'}

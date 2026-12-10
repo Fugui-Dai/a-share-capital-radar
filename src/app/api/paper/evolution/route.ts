@@ -1,4 +1,5 @@
 import { withTenantRoute } from '@/lib/tenant-route';
+import { isCurrentTenantOwner } from '@/lib/tenant-context';
 import { connection, NextRequest, NextResponse } from 'next/server';
 import { runMarketHistoricalBacktest, type BacktestHorizonDays } from '@/lib/backtest-engine';
 import {
@@ -39,7 +40,9 @@ async function handleGET() {
         ),
       };
       const pb = getStrategyPlaybook(true);
-      syncStrategyFactorsMarkdown(pb, allProfiles as Record<EvolutionMarketId, typeof aProfile>);
+      if (isCurrentTenantOwner()) {
+        syncStrategyFactorsMarkdown(pb, allProfiles as Record<EvolutionMarketId, typeof aProfile>);
+      }
       return { profiles: allProfiles, playbook: pb };
     });
 

@@ -57,6 +57,9 @@ export function withGlobalPaperLock<T>(task: () => Promise<T>): Promise<T> {
   const prev = g[key] ?? Promise.resolve();
   const next = prev.catch(() => undefined).then(() => task());
   g[key] = next;
+  next.finally(() => {
+    if (g[key] === next) delete g[key];
+  }).catch(() => undefined);
   return next;
 }
 
@@ -808,7 +811,11 @@ export function openGlobalMarginPosition(
     asset.exchangeMaxLeverage ??
       (spec ? resolveExchangeMaxLeverage(spec) : meta.maxLeverage)
   );
-  const lev = Math.max(1, Math.min(exchangeMaxLev, Number(params.leverage.toFixed(2))));
+  const safeRequestedLev =
+    typeof params.leverage === 'number' && Number.isFinite(params.leverage) && params.leverage > 0
+      ? params.leverage
+      : 1;
+  const lev = Math.max(1, Math.min(exchangeMaxLev, Number(safeRequestedLev.toFixed(2))));
   const feeRate = meta.feeRate;
   const maxSafeMargin = acc.cashRmb * 0.985;
   const targetMarginRmb = Number(Math.min(marginBudgetRmb, maxSafeMargin).toFixed(2));

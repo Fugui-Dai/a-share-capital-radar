@@ -179,12 +179,12 @@ export default function EarningsCatalystPanel({
     <div className="space-y-3 text-xs tabular-nums">
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className="rounded-xl border border-white/[0.08] bg-[#0b0f17] p-3">
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span className="whitespace-nowrap">最新正式业绩报告</span>
+        <div className="min-w-0 rounded-xl border border-white/[0.08] bg-[#0b0f17] p-3">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400">
+            <span className="truncate">最新正式业绩报告</span>
             <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-sky-400" />
           </div>
-          <div className="mt-1 flex items-baseline gap-2 font-mono">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
             <span className="text-lg font-black text-white">
               {digest?.summaryStats.releaseCount ?? '--'}
             </span>
@@ -197,12 +197,12 @@ export default function EarningsCatalystPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-red-400/20 bg-red-500/[0.06] p-3">
-          <div className="flex items-center justify-between text-[11px] text-red-200/80">
-            <span className="whitespace-nowrap">业绩预增 / 扭亏 (利好)</span>
+        <div className="min-w-0 rounded-xl border border-red-400/20 bg-red-500/[0.06] p-3">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-red-200/80">
+            <span className="truncate">业绩预增 / 扭亏 (利好)</span>
             <TrendingUp className="h-3.5 w-3.5 shrink-0 text-red-400" />
           </div>
-          <div className="mt-1 flex items-baseline gap-2 font-mono">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
             <span className="text-lg font-black text-red-300">
               {digest?.summaryStats.forecastBullCount ?? '--'}
             </span>
@@ -212,12 +212,12 @@ export default function EarningsCatalystPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
-          <div className="flex items-center justify-between text-[11px] text-emerald-200/80">
-            <span className="whitespace-nowrap">业绩预亏 / 暴雷 (利空)</span>
+        <div className="min-w-0 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] p-3">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-emerald-200/80">
+            <span className="truncate">业绩预亏 / 暴雷 (利空)</span>
             <TrendingDown className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
           </div>
-          <div className="mt-1 flex items-baseline gap-2 font-mono">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
             <span className="text-lg font-black text-emerald-300">
               {digest?.summaryStats.forecastBearCount ?? '--'}
             </span>
@@ -227,12 +227,12 @@ export default function EarningsCatalystPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-3">
-          <div className="flex items-center justify-between text-[11px] text-amber-200/80">
-            <span className="whitespace-nowrap">5日内待披露 & 持仓命中</span>
+        <div className="min-w-0 rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-3">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-amber-200/80">
+            <span className="truncate">5日内待披露 & 持仓命中</span>
             <CalendarClock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
           </div>
-          <div className="mt-1 flex items-baseline gap-2 font-mono">
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
             <span className="text-lg font-black text-amber-200">
               {digest?.summaryStats.upcomingCount ?? '--'}
             </span>
@@ -542,12 +542,12 @@ export default function EarningsCatalystPanel({
         <div className="grid grid-cols-1 items-stretch gap-3 xl:h-[520px] xl:grid-cols-2">
           {/* Left: Bullish Notices */}
           <div className="flex min-h-0 flex-col rounded-xl border border-red-400/25 bg-[#0b0f17] p-3">
-            <div className="mb-2 flex shrink-0 items-center justify-between border-b border-white/[0.07] pb-2">
-              <div className="flex items-center gap-1.5 font-bold text-red-200">
+            <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-white/[0.07] pb-2">
+              <div className="flex min-w-0 items-center gap-1.5 font-bold text-red-200">
                 <TrendingUp className="h-4 w-4 shrink-0 text-red-400" />
                 <span className="whitespace-nowrap">重大利好公告墙 ({filteredBullNotices.length})</span>
               </div>
-              <span className="whitespace-nowrap text-[11px] text-slate-400">
+              <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
                 回购 / 增持 / 重大合同 / 并购 / 预增
               </span>
             </div>
@@ -607,13 +607,13 @@ export default function EarningsCatalystPanel({
 
           {/* Right: Bearish / Toxic Notices */}
           <div className="flex min-h-0 flex-col rounded-xl border border-emerald-400/25 bg-[#0b0f17] p-3">
-            <div className="mb-2 flex shrink-0 items-center justify-between border-b border-white/[0.07] pb-2">
-              <div className="flex items-center gap-1.5 font-bold text-emerald-200">
+            <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-white/[0.07] pb-2">
+              <div className="flex min-w-0 items-center gap-1.5 font-bold text-emerald-200">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-emerald-400" />
                 <span className="whitespace-nowrap">重大利空 / 排雷公告墙 ({filteredBearNotices.length})</span>
               </div>
-              <span className="whitespace-nowrap text-[11px] text-slate-400">
-                立案 / 减持 / 问询 / 首亏 / 退市 (S级AI自动拦截)
+              <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+                立案 / 减持 / 问询 / 首亏 / 退市 (S级AI拦截)
               </span>
             </div>
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">

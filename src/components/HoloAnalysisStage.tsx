@@ -1434,7 +1434,7 @@ export default function HoloAnalysisStage({
                   return (
                     <>
                       <div className="my-1.5 min-h-[175px] flex-1" onMouseLeave={() => setConeHoverIdx(null)}>
-                        <svg viewBox="0 0 345 144" className="h-full w-full">
+                        <svg viewBox="0 0 368 144" className="h-full w-full overflow-visible">
                           <defs>
                             <linearGradient id="panConeOut" x1="0" y1="0" x2="1" y2="0">
                               <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.22" />

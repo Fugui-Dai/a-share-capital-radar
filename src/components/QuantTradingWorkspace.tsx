@@ -132,6 +132,7 @@ interface QuantTradingWorkspaceProps {
 type UnifiedTickerRow = HoloTickerItem;
 
 function fmtRmb(val: number): string {
+  if (!Number.isFinite(val)) return '--';
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
   if (abs >= 1e8) return `${sign}¥${(abs / 1e8).toFixed(2)}亿`;
@@ -145,11 +146,21 @@ function fmtRmb(val: number): string {
 function fmtSmartPx(px: number, decimals = 2): string {
   if (!Number.isFinite(px)) return '--';
   const d =
-    decimals > 2 ? decimals : px < 0.001 ? 7 : px < 0.1 ? 5 : px < 10 ? 3 : 2;
+    decimals > 2 ? decimals : px < 0.001 ? 7 : px < 0.1 ? 5 : px < 1 ? 4 : 2;
   return px.toLocaleString('en-US', {
     minimumFractionDigits: Math.min(d, 2),
     maximumFractionDigits: d,
   });
+}
+
+function fmtCompactQty(qty: number): string {
+  if (!Number.isFinite(qty)) return '0';
+  const abs = Math.abs(qty);
+  if (abs >= 1_000_000) return `${(qty / 1_000_000).toFixed(2)}M`;
+  if (abs >= 10_000) return `${(qty / 1_000).toFixed(1)}K`;
+  if (abs >= 100) return Math.round(qty).toLocaleString('zh-CN');
+  if (abs >= 1) return Number(qty.toFixed(2)).toString();
+  return Number(qty.toFixed(4)).toString();
 }
 
 function createClientOrderId(prefix: string): string {
@@ -448,12 +459,7 @@ export default function QuantTradingWorkspace({
         isHot: Boolean(a.isDynamicHot),
         isHeld: Boolean(heldPos),
         heldQtyText: heldPos
-          ? `${
-              Math.abs(heldPos.qty) >= 100 &&
-              Math.abs(heldPos.qty - Math.round(heldPos.qty)) < 1e-6
-                ? Math.round(heldPos.qty).toLocaleString('zh-CN')
-                : Number(heldPos.qty.toFixed(4)).toString()
-            } (${heldPos.leverage}x)`
+          ? `${fmtCompactQty(heldPos.qty)} (${heldPos.leverage}x)`
           : undefined,
         heldAmountText: heldPos
           ? formatRmbAsMarketNative(heldPos.notionalRmb, activeMarketTab, globalFeeds?.fx, {
@@ -626,16 +632,33 @@ export default function QuantTradingWorkspace({
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
           if (!cancelled) {
-            setKlineState({
-              key: reqKey,
-              bars: Array.isArray(json?.bars) ? json.bars : [],
-              prevClose: typeof json?.prevClose === 'number' ? json.prevClose : null,
-              loading: false,
+            const incomingBars = Array.isArray(json?.bars) ? json.bars : [];
+            setKlineState((prev) => {
+              if (incomingBars.length === 0 && prev.key === reqKey && prev.bars.length > 0) {
+                return { ...prev, loading: false };
+              }
+              return {
+                key: reqKey,
+                bars: incomingBars,
+                prevClose:
+                  typeof json?.prevClose === 'number'
+                    ? json.prevClose
+                    : prev.key === reqKey
+                      ? prev.prevClose
+                      : null,
+                loading: false,
+              };
             });
           }
         })
         .catch(() => {
-          if (!cancelled) setKlineState({ key: reqKey, bars: [], prevClose: null, loading: false });
+          if (!cancelled) {
+            setKlineState((prev) =>
+              prev.key === reqKey && prev.bars.length > 0
+                ? { ...prev, loading: false }
+                : { key: reqKey, bars: [], prevClose: null, loading: false }
+            );
+          }
         });
     };
     fetchKline();
@@ -1858,12 +1881,12 @@ export default function QuantTradingWorkspace({
         </div>
       </div>
 
-      {/* Main 4-Column Execution Workbench (Scanner | Chart/F10 | Standalone L2 Orderbook | Order Ticket) */}
+      {/* Main 3/4-Column Execution Workbench (1280px 3-Col spacious chart | 1536px+ 4-Col with L2 Orderbook) */}
       <div
         className={`grid grid-cols-1 items-stretch gap-3 ${
           focusChart
-            ? 'xl:grid-cols-[minmax(0,1fr)_240px_296px] 2xl:grid-cols-[minmax(0,1fr)_256px_316px]'
-            : 'xl:grid-cols-[276px_minmax(0,1fr)_232px_292px] 2xl:grid-cols-[296px_minmax(0,1fr)_248px_310px]'
+            ? 'xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_256px_316px]'
+            : 'xl:grid-cols-[272px_minmax(0,1fr)_296px] 2xl:grid-cols-[296px_minmax(0,1fr)_248px_310px]'
         }`}
       >
         {!focusChart && (
@@ -1969,11 +1992,11 @@ export default function QuantTradingWorkspace({
           />
         </div>
 
-        {/* Dedicated Column 3: Standalone Full-Height L2 Orderbook & Large-Order Tape */}
+        {/* Dedicated Column 3: Standalone Full-Height L2 Orderbook & Large-Order Tape (2xl+ or mobile book tab) */}
         <div
           className={`min-w-0 overflow-hidden ${
             mobilePane === 'book' ? 'block h-[62dvh] min-h-[420px]' : 'hidden'
-          } xl:block xl:h-[760px]`}
+          } 2xl:block 2xl:h-[760px]`}
         >
           <OrderbookLadderPanel
             market={activeMarketTab}
@@ -1986,7 +2009,7 @@ export default function QuantTradingWorkspace({
               activePositionA?.avgCost ?? activePositionGlobal?.avgEntryPrice ?? null
             }
             canSellForT={Boolean(activePositionA || activePositionGlobal)}
-            inTradingSession={inTradingSession}
+            inTradingSession={activeMarketSessionOpen}
             onBookUpdate={(payload) => {
               if (
                 payload.quoteSnapshot &&

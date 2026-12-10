@@ -2039,7 +2039,7 @@ export default function MonitorTerminal() {
       <div className="flex min-w-0 flex-1 flex-col">
       {/* Slim Top Command Header (Desktop + Compact H5 Top Bar) */}
       <header className="h5-safe-top sticky top-0 z-30 border-b border-white/[0.08] bg-[#050810]/94 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 lg:flex-nowrap lg:gap-2.5">
+        <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 xl:flex-nowrap xl:gap-2.5">
           <div className="flex shrink-0 items-center gap-2">
             <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/40 bg-gradient-to-br from-sky-500/20 to-indigo-500/10 text-sky-300 lg:hidden">
               <Radar className="h-4 w-4" aria-hidden="true" />
@@ -2053,14 +2053,14 @@ export default function MonitorTerminal() {
                   v6.0
                 </span>
               </div>
-              <div className="hidden whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.1em] text-slate-400 sm:block">
+              <div className="hidden whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.1em] text-slate-400 xl:block">
                 量化交易雷达 · INSTITUTIONAL WORKSTATION
               </div>
             </div>
           </div>
 
           {/* Search + Command Palette Pill */}
-          <div className="order-4 flex w-full flex-nowrap items-center gap-2 lg:order-none lg:w-auto lg:min-w-0">
+          <div className="order-4 flex w-full flex-nowrap items-center gap-2 xl:order-none xl:w-auto xl:min-w-0">
             <GlobalStockSearch
               onSelectStock={openDeepStock}
               onTradeStock={jumpToAShareTrade}
@@ -2329,7 +2329,7 @@ export default function MonitorTerminal() {
 
             {/* Clean 3-Tab Radar Sub-View Switcher (Heatmap unified into StarMap toggle) */}
             <div className="holo-glass flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 sm:flex-nowrap">
-              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-xs">
+              <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto text-xs">
                 {(
                   [
                     { id: 'flow', label: '星图与榜单' },

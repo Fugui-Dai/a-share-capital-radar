@@ -67,7 +67,7 @@ export default function GlobalStockSearch({
     !loading && searchedQuery === trimmedQuery && items.length > 0;
 
   return (
-    <div ref={boxRef} className="relative w-full max-w-[440px] sm:w-[240px] xl:w-[300px]">
+    <div ref={boxRef} className="relative w-full max-w-[440px] sm:w-[220px] xl:w-[270px] 2xl:w-[300px]">
       <div className="relative flex items-center">
         <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
         <input

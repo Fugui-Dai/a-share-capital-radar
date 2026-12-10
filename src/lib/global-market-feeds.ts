@@ -710,7 +710,10 @@ async function fetchSinaBatchSpotQuotes(
         const text = new TextDecoder('gbk').decode(buf);
         for (const key of chunk) {
           const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const m = text.match(new RegExp(`hq_str_${escaped}="([^"]*)"`));
+          const altEscaped = key.includes('.') ? key.replace(/\./g, '\\$') : null;
+          const m =
+            text.match(new RegExp(`hq_str_${escaped}="([^"]*)"`)) ??
+            (altEscaped ? text.match(new RegExp(`hq_str_${altEscaped}="([^"]*)"`)) : null);
           if (!m || !m[1]) continue;
           const arr = m[1].split(',');
           const meta = keyToSym.get(key);
@@ -757,6 +760,146 @@ async function fetchSinaBatchSpotQuotes(
     })
   );
 
+  return out;
+}
+
+/**
+ * 批量拉取日股 (.T) 与韩股 (.KS/.KQ) 的 Naver Finance 实时现价（国内直连 ~250ms）。
+ */
+async function fetchNaverJpKrSpotQuotes(
+  specs: GlobalInstrumentSpec[]
+): Promise<Map<string, { price: number; prevClose: number; changePct: number }>> {
+  const out = new Map<string, { price: number; prevClose: number; changePct: number }>();
+  const targets = specs.filter(
+    (s) =>
+      (s.market === 'JP' && /^[0-9A-Z]{4}\.T$/i.test(s.symbol)) ||
+      (s.market === 'KR' && /^\d{6}\.(KS|KQ)$/i.test(s.symbol))
+  );
+  if (targets.length === 0) return out;
+
+  const parseNum = (v: unknown) => {
+    const n = Number(String(v ?? '').replace(/,/g, '').trim());
+    return Number.isFinite(n) ? n : NaN;
+  };
+
+  const batchSize = 25;
+  for (let i = 0; i < targets.length; i += batchSize) {
+    const slice = targets.slice(i, i + batchSize);
+    await Promise.all(
+      slice.map(async (spec) => {
+        try {
+          const url =
+            spec.market === 'JP'
+              ? `https://api.stock.naver.com/stock/${encodeURIComponent(spec.symbol)}/basic`
+              : `https://m.stock.naver.com/api/stock/${encodeURIComponent(
+                  spec.symbol.split('.')[0]
+                )}/basic`;
+          const res = await fetch(url, {
+            cache: 'no-store',
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            signal: AbortSignal.timeout(4000),
+          });
+          if (!res.ok) return;
+          const json = (await res.json()) as {
+            closePrice?: string | number;
+            compareToPreviousClosePrice?: string | number;
+            fluctuationsRatio?: string | number;
+          };
+          const price = parseNum(json?.closePrice);
+          const pct = parseNum(json?.fluctuationsRatio);
+          const delta = parseNum(json?.compareToPreviousClosePrice);
+          if (!Number.isFinite(price) || price <= 0) return;
+          const changePct = Number.isFinite(pct) ? Number(pct.toFixed(2)) : 0;
+          const prevClose =
+            Number.isFinite(delta) && price - delta > 0
+              ? price - delta
+              : changePct > -99.9
+                ? price / (1 + changePct / 100)
+                : price;
+          out.set(spec.symbol, { price, prevClose, changePct });
+        } catch {
+          // non-fatal
+        }
+      })
+    );
+  }
+  return out;
+}
+
+/**
+ * 批量拉取全部台股 (.TW / .TWO) 的台湾证交所官方实时现价（分批防超限，支持撮合间隙回退最优买一/卖一）。
+ */
+async function fetchTwseBatchSpotQuotes(
+  specs: GlobalInstrumentSpec[]
+): Promise<Map<string, { price: number; prevClose: number; changePct: number }>> {
+  const out = new Map<string, { price: number; prevClose: number; changePct: number }>();
+  const codeToSym = new Map<string, string>();
+  const channels: string[] = [];
+  for (const spec of specs) {
+    if (spec.market !== 'TW') continue;
+    const m = /^(\d{4,6})\.(TW|TWO)$/i.exec(spec.symbol);
+    if (!m) continue;
+    const code = m[1];
+    const exPrefix = m[2].toUpperCase() === 'TWO' ? 'otc' : 'tse';
+    if (!codeToSym.has(code)) {
+      codeToSym.set(code, spec.symbol);
+      channels.push(`${exPrefix}_${code}.tw`);
+    }
+  }
+  if (channels.length === 0) return out;
+  const firstLevel = (raw?: string) => {
+    const n = Number(String(raw ?? '').split('_')[0]);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const chunks: string[][] = [];
+  for (let i = 0; i < channels.length; i += 40) {
+    chunks.push(channels.slice(i, i + 40));
+  }
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const res = await fetch(
+          `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${encodeURIComponent(
+            chunk.join('|')
+          )}&json=1&delay=0`,
+          {
+            cache: 'no-store',
+            headers: {
+              'User-Agent': 'Mozilla/5.0',
+              Referer: 'https://mis.twse.com.tw/stock/index.jsp',
+            },
+            signal: AbortSignal.timeout(4500),
+          }
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          msgArray?: { c?: string; z?: string; y?: string; o?: string; b?: string; a?: string }[];
+        };
+        for (const row of json?.msgArray ?? []) {
+          const code = String(row.c ?? '').trim();
+          const sym = codeToSym.get(code);
+          if (!sym) continue;
+          const prev = Number(row.y) || 0;
+          const rawZ = Number(row.z);
+          const price =
+            (Number.isFinite(rawZ) && rawZ > 0 ? rawZ : 0) ||
+            firstLevel(row.b) ||
+            firstLevel(row.a) ||
+            Number(row.o) ||
+            prev;
+          if (price > 0 && prev > 0) {
+            out.set(sym, {
+              price,
+              prevClose: prev,
+              changePct: Number((((price - prev) / prev) * 100).toFixed(2)),
+            });
+          }
+        }
+      } catch {
+        // non-fatal
+      }
+    })
+  );
   return out;
 }
 
@@ -1632,6 +1775,103 @@ async function fetchOkxPerpMarket(
     // ignore transient OKX errors
   }
 
+  // OKX 不可达时，自动无缝切换 Gate.io USDT 永续合约全量实时行情（国内直连 200 OK）
+  if (tickers.size === 0) {
+    try {
+      const gateRes = await fetch('https://api.gateio.ws/api/v4/futures/usdt/tickers', {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (gateRes.ok) {
+        const rows = (await gateRes.json()) as {
+          contract?: string;
+          last?: string;
+          change_percentage?: string;
+          volume_24h_quote?: string;
+          volume_24h_settle?: string;
+          funding_rate?: string;
+          index_price?: string;
+          highest_bid?: string;
+          lowest_ask?: string;
+          highest_size?: string;
+          lowest_size?: string;
+        }[];
+        const wanted = new Set(instIds);
+        const gateHotCandidates: {
+          instId: string;
+          symbol: string;
+          coinName: string;
+          ticker: OkxTickerInfo;
+          score: number;
+        }[] = [];
+        let usdtCount = 0;
+        for (const row of Array.isArray(rows) ? rows : []) {
+          const c = String(row.contract ?? '');
+          if (!c.endsWith('_USDT')) continue;
+          usdtCount++;
+          const base = c.replace('_USDT', '');
+          const id = `${base}-USDT-SWAP`;
+          const last = Number(row.last);
+          const pct = Number(row.change_percentage);
+          if (!Number.isFinite(last) || last <= 0 || !Number.isFinite(pct)) continue;
+          const volUsd = Math.round(Number(row.volume_24h_quote ?? row.volume_24h_settle) || 0);
+          const isWanted = wanted.has(id);
+          if (!isWanted && volUsd < 2_000_000) continue;
+          const open24 = pct > -99.9 ? last / (1 + pct / 100) : last;
+          const tickerInfo: OkxTickerInfo = {
+            price: last,
+            prev24h: open24,
+            changePct: Number(pct.toFixed(2)),
+            volume24hUsd: volUsd,
+          };
+          tickers.set(id, tickerInfo);
+          const fr = Number(row.funding_rate);
+          if (Number.isFinite(fr)) {
+            fundingRates.set(id, Number((fr * 100).toFixed(4)));
+          }
+          const idxPx = Number(row.index_price);
+          if (Number.isFinite(idxPx) && idxPx > 0) {
+            basisMap.set(id, Number((((last - idxPx) / idxPx) * 100).toFixed(3)));
+          }
+          const bid1 = Number(row.highest_bid);
+          const ask1 = Number(row.lowest_ask);
+          if (Number.isFinite(bid1) && bid1 > 0 && Number.isFinite(ask1) && ask1 > 0) {
+            const mid = (bid1 + ask1) / 2;
+            const spreadBps = mid > 0 ? Number((((ask1 - bid1) / mid) * 10_000).toFixed(2)) : 0;
+            const bSz = Number(row.highest_size) || 0;
+            const aSz = Number(row.lowest_size) || 0;
+            const obi = bSz + aSz > 0 ? Number(((bSz - aSz) / (bSz + aSz)).toFixed(3)) : 0;
+            bookMap.set(id, { obi, spreadBps });
+          }
+          if (!isWanted && /^[A-Z0-9]{2,12}$/.test(base) && !['USDC', 'FDUSD', 'DAI', 'USDE', 'TUSD'].includes(base)) {
+            gateHotCandidates.push({
+              instId: id,
+              symbol: `${base}-USDT`,
+              coinName: `${base} 热点永续`,
+              ticker: tickerInfo,
+              score: Math.log10(Math.max(10, volUsd)) * 2 + Math.abs(pct) * 0.45,
+            });
+          }
+        }
+        if (hotDiscoveries.length === 0 && gateHotCandidates.length > 0) {
+          gateHotCandidates.sort((a, b) => b.score - a.score);
+          for (const hc of gateHotCandidates.slice(0, 120)) {
+            hotDiscoveries.push({
+              instId: hc.instId,
+              symbol: hc.symbol,
+              coinName: hc.coinName,
+              ticker: hc.ticker,
+            });
+          }
+        }
+        if (usdtCount > 0) totalUsdtSwaps = usdtCount;
+      }
+    } catch {
+      // ignore Gate.io fallback error
+    }
+  }
+
   return { tickers, fundingRates, maxLeverages, oiMap, basisMap, bookMap, hotDiscoveries, totalUsdtSwaps };
 }
 
@@ -1729,10 +1969,10 @@ export function buildAssetFactor(
   const atr14Pct = calcAtr14Pct(bars, price);
   const rsi14 = calcRsi14(closes);
 
+  // 只要真实实时现货价与实时汇率有效即允许行情健康与人工下单，不因 Yahoo 历史 K 线 403 熔断导致全市场停摆
   const dataHealthy =
     price > 0 &&
     prevClose > 0 &&
-    bars.length >= 20 &&
     params.fx.fxLive !== false &&
     fxToCny > 0;
 
@@ -1964,6 +2204,8 @@ export function buildAssetFactor(
  * Fetches live multi-asset real quotes, K-line indicators, FX rates, and macro drivers
  * across all 6 overseas/derivative markets (US, JP, KR, TW, FUT, CRYPTO).
  */
+const bundleInflightKey = '__globalMarketFeedInflight__' as const;
+
 export async function getGlobalMarketFeedBundle(
   forceRefresh = false
 ): Promise<GlobalMarketFeedBundle> {
@@ -1971,6 +2213,30 @@ export async function getGlobalMarketFeedBundle(
     const cached = getBundleCache();
     if (cached) return cached.data;
   }
+
+  const g = globalThis as unknown as Record<
+    string,
+    Promise<GlobalMarketFeedBundle> | undefined
+  >;
+  if (!forceRefresh && g[bundleInflightKey]) {
+    return g[bundleInflightKey]!;
+  }
+
+  const task = computeGlobalMarketFeedBundle(forceRefresh);
+  if (!forceRefresh) {
+    g[bundleInflightKey] = task;
+    task
+      .finally(() => {
+        if (g[bundleInflightKey] === task) delete g[bundleInflightKey];
+      })
+      .catch(() => undefined);
+  }
+  return task;
+}
+
+async function computeGlobalMarketFeedBundle(
+  forceRefresh: boolean
+): Promise<GlobalMarketFeedBundle> {
 
   const okxInstIds = GLOBAL_ANCHOR_INSTRUMENTS.filter((s) => s.source === 'okx_swap').map(
     (s) => s.sourceSymbol
@@ -2044,13 +2310,15 @@ export async function getGlobalMarketFeedBundle(
   const extraHeldYahooSpecs = heldDynamicSpecs.filter((s) => !hotYahooSet.has(s.symbol));
   const yahooSpecs = [...baseYahooSpecs, ...hotYahooSpecs, ...extraHeldYahooSpecs];
 
-  // Stage-1 fast batch /v8/finance/spark + parallel Sina real-time US/HK spot quotes
-  const [sparkMap, sinaBatchSpotMap] = await Promise.all([
+  // Stage-1 fast batch /v8/finance/spark + parallel real-time spot overlays (Sina US/HK + Naver JP/KR + TWSE TW)
+  const [sparkMap, sinaBatchSpotMap, naverSpotMap, twseBatchSpotMap] = await Promise.all([
     fetchYahooSparkBatch(
       yahooSpecs.map((s) => s.sourceSymbol),
       forceRefresh
     ),
     fetchSinaBatchSpotQuotes(yahooSpecs),
+    fetchNaverJpKrSpotQuotes(yahooSpecs),
+    fetchTwseBatchSpotQuotes(yahooSpecs),
   ]);
 
   // Stage-2 high-precision /v8/finance/chart (full OHLC for ATR14) on held + core ETF/futures + top 16 movers per market
@@ -2203,8 +2471,11 @@ export async function getGlobalMarketFeedBundle(
     // Yahoo-backed ETF / Global Futures (plus Sina / TWSE ultra-fresh spot override when available)
     const y = yahooMap.get(spec.symbol);
     const bars = y?.bars ?? [];
-    const twLive = spec.twseExCh ? twseQuotes.get(spec.twseExCh) : undefined;
+    const twLive =
+      twseBatchSpotMap.get(spec.symbol) ??
+      (spec.twseExCh ? twseQuotes.get(spec.twseExCh) : undefined);
     const sinaBatchLive = sinaBatchSpotMap.get(spec.symbol);
+    const naverLive = naverSpotMap.get(spec.symbol);
     const sinaUsLive = spec.sinaQuoteKey ? sinaPacket.usEtfQuotes.get(spec.sinaQuoteKey) : undefined;
     const sinaHfLive = spec.sinaQuoteKey ? sinaPacket.hfFutures.get(spec.sinaQuoteKey) : undefined;
 
@@ -2227,6 +2498,10 @@ export async function getGlobalMarketFeedBundle(
       price = sinaBatchLive.price;
       prevClose = sinaBatchLive.prevClose;
       changePct = sinaBatchLive.changePct;
+    } else if (naverLive) {
+      price = naverLive.price;
+      prevClose = naverLive.prevClose;
+      changePct = naverLive.changePct;
     } else if (sinaUsLive) {
       price = sinaUsLive.price;
       changePct = sinaUsLive.changePct;

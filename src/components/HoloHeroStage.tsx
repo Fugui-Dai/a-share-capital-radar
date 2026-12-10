@@ -103,10 +103,12 @@ const DISPLAY_MARKET_ORDER: AllMarketTabId[] = [
 ];
 
 function fmtRmbExact(v: number): string {
+  if (!Number.isFinite(v)) return '--';
   return `¥${Math.round(v).toLocaleString('zh-CN')}`;
 }
 
 function fmtRmbCompact(v: number): string {
+  if (!Number.isFinite(v)) return '--';
   const abs = Math.abs(v);
   const sign = v < 0 ? '-' : '';
   if (abs >= 1e8) return `${sign}¥${(abs / 1e8).toFixed(2)}亿`;
@@ -116,6 +118,7 @@ function fmtRmbCompact(v: number): string {
 }
 
 function fmtSignedRmb(v: number): string {
+  if (!Number.isFinite(v)) return '--';
   const abs = Math.abs(Math.round(v)).toLocaleString('zh-CN');
   return v > 0 ? `+¥${abs}` : v < 0 ? `-¥${abs}` : '¥0';
 }
@@ -601,9 +604,9 @@ export default function HoloHeroStage({
 
         {/* Full-Width Embedded Phosphor Area Vault Curve + True-Circle Live Beacon (Zero-CLS locked 64px) */}
         <div className="space-y-1.5 border-t border-white/[0.07] pt-2">
-          <div className="relative h-[64px] w-full overflow-visible rounded-lg bg-white/[0.015] px-1">
+          <div className="h-[64px] w-full overflow-visible rounded-lg bg-white/[0.015] px-1.5 py-1">
             {curveSvg ? (
-              <>
+              <div className="relative h-full w-full overflow-visible">
                 <svg viewBox="0 0 280 58" preserveAspectRatio="none" className="v6-data-reveal h-full w-full overflow-visible">
                   <defs>
                     <linearGradient id="v4VaultGrad" x1="0" y1="0" x2="0" y2="1">
@@ -679,7 +682,7 @@ export default function HoloHeroStage({
                     }`}
                   />
                 </span>
-              </>
+              </div>
             ) : (
               <div className="relative flex h-full w-full items-center overflow-hidden rounded-lg border border-white/[0.05] bg-[#080c14]/70">
                 <div className="v6-skeleton h-full w-full opacity-75" />
@@ -718,9 +721,9 @@ export default function HoloHeroStage({
             <button
               type="button"
               onClick={onOpenCapitalModal}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-amber-500/18 px-2.5 font-sans text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/28"
+              className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-amber-500/18 px-2.5 font-sans text-[11px] font-bold text-amber-200 transition hover:bg-amber-500/28"
             >
-              <Wallet className="h-3.5 w-3.5" />
+              <Wallet className="h-3.5 w-3.5 shrink-0" />
               <span>出入金</span>
             </button>
           </div>
@@ -745,13 +748,13 @@ export default function HoloHeroStage({
                 }`}
               >
                 <div className="relative z-10 flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-extrabold text-white">{mk.label}</span>
-                    <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-slate-400">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="whitespace-nowrap text-xs font-extrabold text-white">{mk.label}</span>
+                    <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px] font-semibold leading-none text-slate-400">
                       {MARKET_CURRENCY_META[mk.market].shortLabel}
                     </span>
                     {mk.positionsCount > 0 && (
-                      <span className="rounded bg-amber-500/22 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-amber-200">
+                      <span className="shrink-0 whitespace-nowrap rounded bg-amber-500/22 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-amber-200">
                         {mk.positionsCount}
                       </span>
                     )}
@@ -790,7 +793,14 @@ export default function HoloHeroStage({
                 {spark ? (
                   <svg viewBox="0 0 96 22" preserveAspectRatio="none" className="mt-1.5 h-[20px] w-full">
                     <path d={spark.area} fill={strokeCol} fillOpacity="0.12" />
-                    <path d={spark.line} fill="none" stroke={strokeCol} strokeWidth="1.4" strokeLinecap="round" />
+                    <path
+                      d={spark.line}
+                      fill="none"
+                      stroke={strokeCol}
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
                   </svg>
                 ) : (
                   <div className="mt-1.5 h-[20px] border-b border-dashed border-white/[0.06]" />
@@ -901,7 +911,7 @@ export default function HoloHeroStage({
             </span>
           </div>
 
-          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto">
+          <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto sm:shrink-0">
             {onToggleDaemon && (
               <button
                 type="button"

@@ -282,7 +282,9 @@ export default function CommandPaletteModal({
           kind: 'GLOBAL',
           title: `${g.name} (${g.symbol})`,
           subtitle: `${GLOBAL_MARKET_META[g.market as Exclude<AllMarketTabId, 'A'>].shortLabel} · ${g.category}${
-            typeof g.price === 'number' && g.price > 0 ? ` · 现价 ${g.price}` : ''
+            typeof g.price === 'number' && Number.isFinite(g.price) && g.price > 0
+              ? ` · 现价 ${g.price < 1 ? g.price.toFixed(4) : g.price.toFixed(2)}`
+              : ''
           }`,
           badge: g.market,
           badgeCls: 'bg-sky-500/20 text-sky-200',

@@ -329,7 +329,9 @@ async function handleGET(req: NextRequest) {
           fetchAShareRecentTicks(secid),
         ]);
         if (bookRes && bookRes.ok) {
-          const json = (await bookRes.json()) as { data?: Record<string, unknown> };
+          const json = (await bookRes.json().catch(() => null)) as {
+            data?: Record<string, unknown>;
+          } | null;
           const d = json?.data;
           if (d) {
             const num = (k: string) => {
@@ -467,9 +469,9 @@ async function handleGET(req: NextRequest) {
         fetchOkxRecentTicks(instId),
       ]);
       if (bookRes && bookRes.ok) {
-        const json = (await bookRes.json()) as {
+        const json = (await bookRes.json().catch(() => null)) as {
           data?: { asks?: string[][]; bids?: string[][] }[];
-        };
+        } | null;
         const book = json?.data?.[0];
         if (book && ((book.asks?.length ?? 0) > 0 || (book.bids?.length ?? 0) > 0)) {
           const parsedAsks = (book.asks ?? [])
@@ -528,8 +530,115 @@ async function handleGET(req: NextRequest) {
           return NextResponse.json(payload);
         }
       }
+      // OKX 不可达时自动降级 Gate.io 永续合约实时盘口与逐笔
+      const gateContract = clean.includes('-USDT')
+        ? clean.replace('-USDT', '_USDT')
+        : `${clean}_USDT`;
+      const [gateBookRes, gateTradesRes] = await Promise.all([
+        fetch(
+          `https://api.gateio.ws/api/v4/futures/usdt/order_book?contract=${encodeURIComponent(gateContract)}&limit=6`,
+          {
+            cache: 'no-store',
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            signal: AbortSignal.timeout(4500),
+          }
+        ).catch(() => null),
+        fetch(
+          `https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${encodeURIComponent(gateContract)}&limit=12`,
+          {
+            cache: 'no-store',
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            signal: AbortSignal.timeout(4500),
+          }
+        ).catch(() => null),
+      ]);
+      const gateTicks: OrderbookPayload['trades'] = [...ticks];
+      if (gateTicks.length === 0 && gateTradesRes && gateTradesRes.ok) {
+        const tRows = (await gateTradesRes.json().catch(() => null)) as
+          | { create_time?: number; price?: string; size?: number }[]
+          | null;
+        for (const [idx, tr] of (Array.isArray(tRows) ? tRows.slice(0, 12) : []).entries()) {
+          const px = Number(tr.price) || 0;
+          const sz = Number(tr.size) || 0;
+          if (px <= 0 || sz === 0) continue;
+          const dt = new Date((tr.create_time ?? Date.now() / 1000) * 1000);
+          const hh = String((dt.getUTCHours() + 8) % 24).padStart(2, '0');
+          const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+          const ss = String(dt.getUTCSeconds()).padStart(2, '0');
+          const absSz = Math.abs(sz);
+          gateTicks.push({
+            id: `gate-${tr.create_time ?? 0}-${idx}`,
+            time: `${hh}:${mm}:${ss}`,
+            price: px,
+            size: absSz,
+            side: sz > 0 ? 'BUY' : 'SELL',
+            isWhale: px * absSz >= 50_000,
+          });
+        }
+      }
+      if (gateBookRes && gateBookRes.ok) {
+        const gBook = (await gateBookRes.json().catch(() => null)) as {
+          asks?: { p?: string; s?: number }[];
+          bids?: { p?: string; s?: number }[];
+        } | null;
+        if (gBook && ((gBook.asks?.length ?? 0) > 0 || (gBook.bids?.length ?? 0) > 0)) {
+          const parsedAsks = (gBook.asks ?? [])
+            .slice(0, 5)
+            .map((r, idx) => ({
+              label: `卖${idx + 1}`,
+              price: Number(r.p) || 0,
+              size: Math.abs(Number(r.s) || 0),
+            }))
+            .filter((x) => x.price > 0)
+            .reverse();
+          const parsedBids = (gBook.bids ?? [])
+            .slice(0, 5)
+            .map((r, idx) => ({
+              label: `买${idx + 1}`,
+              price: Number(r.p) || 0,
+              size: Math.abs(Number(r.s) || 0),
+            }))
+            .filter((x) => x.price > 0);
+          const maxVol = Math.max(
+            1,
+            ...parsedAsks.map((x) => x.size),
+            ...parsedBids.map((x) => x.size)
+          );
+          const totalAsk = parsedAsks.reduce((s, x) => s + x.size, 0);
+          const totalBid = parsedBids.reduce((s, x) => s + x.size, 0);
+          const bidRatioPct =
+            totalAsk + totalBid > 0
+              ? Math.round((totalBid / (totalAsk + totalBid)) * 100)
+              : 50;
+          const bestAsk = parsedAsks[parsedAsks.length - 1]?.price ?? 0;
+          const bestBid = parsedBids[0]?.price ?? 0;
+          const spreadBps =
+            bestAsk > 0 && bestBid > 0
+              ? Number((((bestAsk - bestBid) / bestBid) * 10_000).toFixed(1))
+              : null;
+          const payload: OrderbookPayload = {
+            ok: true,
+            mode: 'LIVE_BOOK',
+            symbol: symbolRaw.toUpperCase(),
+            lastPrice: fallbackPrice || bestBid || bestAsk,
+            spreadBps,
+            bidRatioPct,
+            asks: parsedAsks.map((x) => ({
+              ...x,
+              depthPct: Math.max(8, Math.round((x.size / maxVol) * 100)),
+            })),
+            bids: parsedBids.map((x) => ({
+              ...x,
+              depthPct: Math.max(8, Math.round((x.size / maxVol) * 100)),
+            })),
+            trades: gateTicks,
+            updatedAt: new Date().toISOString(),
+          };
+          return NextResponse.json(payload);
+        }
+      }
       if (fallbackPrice > 0) {
-        return NextResponse.json(buildTechnicalLadder(symbolRaw, fallbackPrice, atrPct, ticks));
+        return NextResponse.json(buildTechnicalLadder(symbolRaw, fallbackPrice, atrPct, gateTicks));
       }
     }
   } catch {

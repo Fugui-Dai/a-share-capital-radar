@@ -212,7 +212,12 @@ async function fetchAShareMultiTf(
               ? 101
               : 102;
   const url = `http://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=${klt}&fqt=${fqt}&end=20500101&lmt=${limit}`;
-  const json = await httpGetJsonWithRetry<{ data?: { klines?: string[] } }>(url, 1);
+  let json: { data?: { klines?: string[] } } | null = null;
+  try {
+    json = await httpGetJsonWithRetry<{ data?: { klines?: string[] } }>(url, 1);
+  } catch {
+    json = null;
+  }
   const klines = json?.data?.klines ?? [];
   const out: MultiTfBar[] = [];
   const isIntraday = tf === '5m' || tf === '15m' || tf === '30m' || tf === '1h';
@@ -524,7 +529,7 @@ async function fetchGlobalMultiTf(
     const hkRes = await fetchTencentHkKline(symbol, tf, limit);
     if (hkRes.bars.length >= 2) return hkRes;
   }
-  if ((tf === '1d' || symbol === 'CHA50') && tf !== 'intraday') {
+  if ((tf === '1d' || symbol === 'CHA50') && tf !== 'intraday' && market !== 'CRYPTO') {
     const bars = await fetchSymbolHistoryForChart(market, symbol);
     const sliced = bars.slice(-limit).map((b) => ({
       time: b.date,
@@ -554,49 +559,137 @@ async function fetchGlobalMultiTf(
               ? '30m'
               : tf === '1h'
                 ? '1H'
-                : '1W';
+                : tf === '1d'
+                  ? '1D'
+                  : '1W';
     const effLimit = tf === 'intraday' ? 240 : limit;
-    const res = await fetch(
-      `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(
-        instId
-      )}&bar=${okxBar}&limit=${effLimit}`,
-      { cache: 'no-store', signal: AbortSignal.timeout(6000) }
-    );
-    if (!res.ok) return { bars: [], prevClose: null };
-    const json = (await res.json()) as { data?: string[][] };
-    const raw = json?.data ?? [];
-    const out: MultiTfBar[] = [];
-    let cumPV = 0;
-    let cumV = 0;
-    for (let i = raw.length - 1; i >= 0; i--) {
-      const row = raw[i];
-      const ms = Number(row?.[0]);
-      const o = Number(row?.[1]);
-      const h = Number(row?.[2]);
-      const l = Number(row?.[3]);
-      const c = Number(row?.[4]);
-      const vol = Number(row?.[7] ?? row?.[5]) || 0;
-      if (!Number.isFinite(ms) || !Number.isFinite(c) || c <= 0) continue;
-      const dateIso = new Date(ms + 8 * 3600_000).toISOString();
-      const typical = ((o > 0 ? o : c) + (h > 0 ? h : c) + (l > 0 ? l : c) + c) / 4;
-      const vSafe = Math.max(0, vol);
-      cumPV += typical * vSafe;
-      cumV += vSafe;
-      out.push({
-        time: tf === '1w' ? dateIso.slice(0, 10) : Math.floor(ms / 1000),
-        date: tf === '1w' ? dateIso.slice(0, 10) : dateIso.slice(0, 16).replace('T', ' '),
-        open: o > 0 ? o : c,
-        high: h > 0 ? h : c,
-        low: l > 0 ? l : c,
-        close: c,
-        volume: vol,
-        vwap: tf === 'intraday' ? (cumV > 0 ? cumPV / cumV : c) : undefined,
-      });
+    try {
+      const res = await fetch(
+        `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(
+          instId
+        )}&bar=${okxBar}&limit=${effLimit}`,
+        { cache: 'no-store', signal: AbortSignal.timeout(5000) }
+      );
+      if (res.ok) {
+        const json = (await res.json().catch(() => null)) as { data?: string[][] } | null;
+        const raw = json?.data ?? [];
+        const out: MultiTfBar[] = [];
+        let cumPV = 0;
+        let cumV = 0;
+        for (let i = raw.length - 1; i >= 0; i--) {
+          const row = raw[i];
+          const ms = Number(row?.[0]);
+          const o = Number(row?.[1]);
+          const h = Number(row?.[2]);
+          const l = Number(row?.[3]);
+          const c = Number(row?.[4]);
+          const vol = Number(row?.[7] ?? row?.[5]) || 0;
+          if (!Number.isFinite(ms) || !Number.isFinite(c) || c <= 0) continue;
+          const dateIso = new Date(ms + 8 * 3600_000).toISOString();
+          const typical = ((o > 0 ? o : c) + (h > 0 ? h : c) + (l > 0 ? l : c) + c) / 4;
+          const vSafe = Math.max(0, vol);
+          cumPV += typical * vSafe;
+          cumV += vSafe;
+          out.push({
+            time: tf === '1w' || tf === '1d' ? dateIso.slice(0, 10) : Math.floor(ms / 1000),
+            date:
+              tf === '1w' || tf === '1d'
+                ? dateIso.slice(0, 10)
+                : dateIso.slice(0, 16).replace('T', ' '),
+            open: o > 0 ? o : c,
+            high: h > 0 ? h : c,
+            low: l > 0 ? l : c,
+            close: c,
+            volume: vol,
+            vwap: tf === 'intraday' ? (cumV > 0 ? cumPV / cumV : c) : undefined,
+          });
+        }
+        if (out.length >= 2) {
+          return {
+            bars: out,
+            prevClose: out[0].open,
+          };
+        }
+      }
+    } catch {
+      // OKX timeout/failure: fall through to Gate.io candlesticks
     }
-    return {
-      bars: out,
-      prevClose: out.length > 0 ? out[0].open : null,
-    };
+
+    // Gate.io 永续合约 K 线兜底（国内直连稳定）
+    try {
+      const clean = symbol.toUpperCase().replace(/-SWAP$/, '');
+      const contract = clean.includes('-USDT')
+        ? clean.replace('-USDT', '_USDT')
+        : `${clean}_USDT`;
+      const gateInterval =
+        tf === 'intraday'
+          ? '1m'
+          : tf === '5m'
+            ? '5m'
+            : tf === '15m'
+              ? '15m'
+              : tf === '30m'
+                ? '30m'
+                : tf === '1h'
+                  ? '1h'
+                  : tf === '1d'
+                    ? '1d'
+                    : '7d';
+      const gRes = await fetch(
+        `https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${encodeURIComponent(
+          contract
+        )}&interval=${gateInterval}&limit=${Math.min(effLimit, 300)}`,
+        {
+          cache: 'no-store',
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(5000),
+        }
+      );
+      if (gRes.ok) {
+        const rows = (await gRes.json().catch(() => null)) as
+          | { t?: number; o?: string; h?: string; l?: string; c?: string; v?: number; sum?: string }[]
+          | null;
+        const out: MultiTfBar[] = [];
+        let cumPV = 0;
+        let cumV = 0;
+        for (const row of Array.isArray(rows) ? rows : []) {
+          const sec = Number(row.t);
+          const o = Number(row.o);
+          const h = Number(row.h);
+          const l = Number(row.l);
+          const c = Number(row.c);
+          const vol = Number(row.sum ?? row.v) || 0;
+          if (!Number.isFinite(sec) || !Number.isFinite(c) || c <= 0) continue;
+          const dateIso = new Date(sec * 1000 + 8 * 3600_000).toISOString();
+          const typical = ((o > 0 ? o : c) + (h > 0 ? h : c) + (l > 0 ? l : c) + c) / 4;
+          const vSafe = Math.max(0, vol);
+          cumPV += typical * vSafe;
+          cumV += vSafe;
+          out.push({
+            time: tf === '1w' || tf === '1d' ? dateIso.slice(0, 10) : sec,
+            date:
+              tf === '1w' || tf === '1d'
+                ? dateIso.slice(0, 10)
+                : dateIso.slice(0, 16).replace('T', ' '),
+            open: o > 0 ? o : c,
+            high: h > 0 ? h : c,
+            low: l > 0 ? l : c,
+            close: c,
+            volume: vol,
+            vwap: tf === 'intraday' ? (cumV > 0 ? cumPV / cumV : c) : undefined,
+          });
+        }
+        if (out.length > 0) {
+          return {
+            bars: out,
+            prevClose: out[0].open,
+          };
+        }
+      }
+    } catch {
+      // non-fatal
+    }
+    return { bars: [], prevClose: null };
   }
 
   // Yahoo Finance multi-timeframe & intraday
@@ -624,16 +717,21 @@ async function fetchGlobalMultiTf(
             : tf === '1h'
               ? '1mo'
               : '2y';
-  const res = await fetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
-      symbol
-    )}?range=${yRange}&interval=${yInterval}`,
-    {
-      cache: 'no-store',
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(6000),
-    }
-  );
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+        symbol
+      )}?range=${yRange}&interval=${yInterval}`,
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+  } catch {
+    return { bars: [], prevClose: null };
+  }
   if (!res.ok) return { bars: [], prevClose: null };
   const json = (await res.json()) as {
     chart?: {

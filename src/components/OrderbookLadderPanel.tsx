@@ -268,8 +268,8 @@ export default function OrderbookLadderPanel({
             </div>
 
             {/* Mid-Price Hero Flash Strip */}
-            <div className="flex items-center justify-between rounded-lg border border-white/[0.09] bg-[#0f1522] px-2.5 py-1.5">
-              <div className="flex items-baseline gap-1.5">
+            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.09] bg-[#0f1522] px-2 py-1.5">
+              <div className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
                 <LiveFlashNumber
                   value={lastPrice}
                   format={(n) => fmtPx(n, decimals)}
@@ -278,7 +278,7 @@ export default function OrderbookLadderPanel({
                   }`}
                 />
                 <span
-                  className={`font-mono text-xs font-bold ${
+                  className={`font-mono text-[11px] font-bold ${
                     changePct >= 0 ? 'text-red-300' : 'text-emerald-300'
                   }`}
                 >
@@ -287,11 +287,13 @@ export default function OrderbookLadderPanel({
                 </span>
               </div>
               {entryPrice && entryPrice > 0 ? (
-                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
+                <span className="shrink-0 whitespace-nowrap rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
                   成本 {fmtPx(entryPrice, decimals)}
                 </span>
               ) : (
-                <span className="font-mono text-[11px] text-slate-400">点选填限价</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-slate-400">
+                  点选填限价
+                </span>
               )}
             </div>
 
@@ -336,7 +338,7 @@ export default function OrderbookLadderPanel({
             <div className="min-h-[26px] space-y-0.5 pt-0.5">
               {book ? (
                 <div className="v6-data-reveal space-y-0.5">
-                  <div className="flex items-center justify-between font-mono text-[10px]">
+                  <div className="flex items-center justify-between gap-1 whitespace-nowrap font-mono text-[10px]">
                     <span className="text-red-300">买力 {book.bidRatioPct}%</span>
                     {committeePct !== null && (
                       <span

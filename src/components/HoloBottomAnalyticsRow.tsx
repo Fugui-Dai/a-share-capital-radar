@@ -47,6 +47,7 @@ interface HoloBottomAnalyticsRowProps {
 }
 
 function defaultFmtRmb(val: number): string {
+  if (!Number.isFinite(val)) return '--';
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
   if (abs >= 1e8) return `${sign}¥${(abs / 1e8).toFixed(2)}亿`;
@@ -117,8 +118,8 @@ export default function HoloBottomAnalyticsRow({
   return (
     <div className="v5-hud-panel flex min-h-[220px] flex-col justify-between rounded-2xl p-3.5">
       {/* Header Bar */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 sm:flex-nowrap">
-        <div className="flex flex-nowrap items-center gap-1 overflow-x-auto rounded-xl bg-white/[0.04] p-1 text-xs">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 xl:flex-nowrap">
+        <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl bg-white/[0.04] p-1 text-xs">
           {(
             [
               { id: 'positions', label: `当前持仓 (${posCount})` },
@@ -139,7 +140,7 @@ export default function HoloBottomAnalyticsRow({
           ))}
         </div>
 
-        <div className="flex shrink-0 flex-nowrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
           {dockTab === 'positions' && posCount > 0 && (
             <div className="inline-flex shrink-0 flex-nowrap rounded-lg border border-white/[0.08] bg-[#080c13] p-0.5 text-[11px]">
               <button
@@ -165,7 +166,7 @@ export default function HoloBottomAnalyticsRow({
             </div>
           )}
           {posCount > 0 && (
-            <div className="inline-flex h-8 items-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 font-mono text-xs text-slate-300">
+            <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 font-mono text-xs text-slate-300">
               <span className="font-sans text-slate-400">
                 {isA ? '总持仓金额' : '名义持仓'}
               </span>
@@ -184,9 +185,9 @@ export default function HoloBottomAnalyticsRow({
             <button
               type="button"
               onClick={onOpenFlattenConfirm}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-red-500/16 px-3.5 text-xs font-bold text-red-200 ring-1 ring-red-400/40 transition hover:bg-red-500/28"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-red-500/16 px-3.5 text-xs font-bold text-red-200 ring-1 ring-red-400/40 transition hover:bg-red-500/28"
             >
-              <AlertTriangle className="h-3.5 w-3.5" />
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>一键全平与撤单</span>
             </button>
           )}

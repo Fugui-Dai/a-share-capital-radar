@@ -1012,7 +1012,7 @@ export default function StrategyLabWorkspace({
               <FlaskConical className="h-4 w-4 text-sky-400" />
               <h3 className="text-sm font-bold text-white">历史实盘回测检验</h3>
             </div>
-            <div className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto">
+            <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto sm:shrink-0">
               {activeMarket === 'A' && (
                 <button
                   type="button"

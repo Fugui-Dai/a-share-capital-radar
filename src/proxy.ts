@@ -7,7 +7,17 @@ const GUEST_ID_RE = /^u_[a-f0-9]{16}$/;
 function isLoopbackHost(host: string): boolean {
   const h = host.trim().toLowerCase();
   const bare = h.startsWith('[') ? h.slice(1, Math.max(1, h.indexOf(']'))) : h.split(':')[0];
-  return bare === 'localhost' || bare === '::1' || /^127\./.test(bare);
+  return bare === 'localhost' || bare === '::1' || bare === '::ffff:127.0.0.1' || /^127\./.test(bare);
+}
+
+function isRequestFromLoopback(request: NextRequest): boolean {
+  const host = request.headers.get('host') ?? '';
+  if (!isLoopbackHost(host)) return false;
+  const xff = (request.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() ?? '';
+  if (xff && !isLoopbackHost(xff)) return false;
+  const xRealIp = (request.headers.get('x-real-ip') ?? '').trim();
+  if (xRealIp && !isLoopbackHost(xRealIp)) return false;
+  return true;
 }
 
 function newGuestId(): string {
@@ -32,10 +42,9 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.delete(TENANT_HEADER_NAME);
 
-  const host = request.headers.get('host') ?? '';
   const existing = request.cookies.get(TENANT_COOKIE_NAME)?.value ?? '';
   let issuedId: string | null = null;
-  if (!isLoopbackHost(host) && !GUEST_ID_RE.test(existing)) {
+  if (!isRequestFromLoopback(request) && !GUEST_ID_RE.test(existing)) {
     issuedId = newGuestId();
     headers.set(TENANT_HEADER_NAME, issuedId);
   }

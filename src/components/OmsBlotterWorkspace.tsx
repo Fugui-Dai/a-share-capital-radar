@@ -654,7 +654,7 @@ export default function OmsBlotterWorkspace({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-nowrap items-center gap-2 overflow-x-auto">
+        <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto lg:shrink-0">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
@@ -801,7 +801,7 @@ export default function OmsBlotterWorkspace({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex flex-nowrap overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0b0f17] p-1 text-xs">
+        <div className="flex min-w-0 max-w-full flex-nowrap overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0b0f17] p-1 text-xs">
           <button
             type="button"
             onClick={() => setViewTab('roundtrips')}
