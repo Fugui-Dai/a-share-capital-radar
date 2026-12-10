@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T07:26:42.608Z",
+  "updatedAt": "2026-12-10T09:50:22.174Z",
   "markets": {
     "JP": {
       "market": "JP",
@@ -121,6 +121,46 @@
       "stage": "CANARY_15",
       "canaryAllocationPct": 15,
       "champion": {
+        "id": "chal-A-mxhcuoig",
+        "label": "自动进化模型 (12-10 09:28)",
+        "createdAt": "2026-12-10T09:28:59.032Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": -0.81,
+        "oosIc": 0.056,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": -0.81,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "challenger": {
+        "id": "chal-A-mxhdm6kv",
+        "label": "自动进化模型 (12-10 09:50)",
+        "createdAt": "2026-12-10T09:50:22.159Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": -0.75,
+        "oosIc": 0.057,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": -0.75,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "previousChampion": {
         "id": "chal-A-mxh31xd1",
         "label": "候选挑战者 (12-10 04:54)",
         "createdAt": "2026-12-10T04:54:40.933Z",
@@ -140,47 +180,37 @@
           "netPnlRmb": 0
         }
       },
-      "challenger": {
-        "id": "chal-A-mxh8hfoc",
-        "label": "自动进化模型 (12-10 07:26)",
-        "createdAt": "2026-12-10T07:26:42.588Z",
-        "multipliers": {
-          "trendScale": 1,
-          "momentumScale": 1,
-          "flowOrVolScale": 1,
-          "macroOrNewsScale": 1
-        },
-        "oosSharpe": -0.84,
-        "oosIc": 0.095,
-        "metrics": {
-          "trades": 0,
-          "winRatePct": null,
-          "sharpeProxy": -0.84,
-          "maxDrawdownPct": 0,
-          "netPnlRmb": 0
-        }
-      },
-      "previousChampion": {
-        "id": "champ-A-base",
-        "label": "现役冠军基线 (v1.0)",
-        "createdAt": "2026-12-10T04:53:37.090Z",
-        "multipliers": {
-          "trendScale": 1,
-          "momentumScale": 1,
-          "flowOrVolScale": 1,
-          "macroOrNewsScale": 1
-        },
-        "oosSharpe": 0,
-        "oosIc": 0,
-        "metrics": {
-          "trades": 0,
-          "winRatePct": null,
-          "sharpeProxy": 0,
-          "maxDrawdownPct": 0,
-          "netPnlRmb": 0
-        }
-      },
       "history": [
+        {
+          "time": "2026-12-10T09:50:22.174Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：自动进化模型 (12-10 09:50)"
+        },
+        {
+          "time": "2026-12-10T09:50:22.159Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 自动进化模型 (12-10 09:50) (OOS Sharpe -0.75, IC 0.057)"
+        },
+        {
+          "time": "2026-12-10T09:29:04.959Z",
+          "action": "PROMOTE",
+          "note": "[人工覆盖] 晋级新冠军：自动进化模型 (12-10 09:28)"
+        },
+        {
+          "time": "2026-12-10T09:28:59.056Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：自动进化模型 (12-10 09:28)"
+        },
+        {
+          "time": "2026-12-10T09:28:59.032Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 自动进化模型 (12-10 09:28) (OOS Sharpe -0.81, IC 0.056)"
+        },
+        {
+          "time": "2026-12-10T09:28:57.630Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 候选挑战者 (12-10 09:28) (OOS Sharpe -0.84, IC 0.095)"
+        },
         {
           "time": "2026-12-10T07:26:42.608Z",
           "action": "START_CANARY",
@@ -250,34 +280,127 @@
           "time": "2026-12-10T04:53:47.687Z",
           "action": "PROMOTE",
           "note": "[人工覆盖] 晋级新冠军：候选挑战者 (12-10 04:53)"
-        },
-        {
-          "time": "2026-12-10T04:53:46.214Z",
-          "action": "START_CANARY",
-          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:53)"
-        },
-        {
-          "time": "2026-12-10T04:53:45.081Z",
-          "action": "REGISTER_SHADOW",
-          "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
-        },
-        {
-          "time": "2026-12-10T04:53:44.229Z",
-          "action": "REGISTER_SHADOW",
-          "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
-        },
-        {
-          "time": "2026-12-10T04:53:39.311Z",
-          "action": "START_CANARY",
-          "note": "启动 15% 灰度资金赛马：候选挑战者 (12-10 04:53)"
-        },
-        {
-          "time": "2026-12-10T04:53:37.090Z",
-          "action": "REGISTER_SHADOW",
-          "note": "注册影子挑战者 候选挑战者 (12-10 04:53) (OOS Sharpe -0.66, IC 0.144)"
         }
       ],
-      "updatedAt": "2026-12-10T07:26:42.608Z"
+      "updatedAt": "2026-12-10T09:50:22.174Z"
+    },
+    "KR": {
+      "market": "KR",
+      "stage": "CANARY_15",
+      "canaryAllocationPct": 15,
+      "champion": {
+        "id": "champ-KR-base",
+        "label": "现役冠军基线 (v1.0)",
+        "createdAt": "2026-12-10T07:28:31.640Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": 0,
+        "oosIc": 0,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": 0,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "challenger": {
+        "id": "chal-KR-mxh8jrtk",
+        "label": "自动进化模型 (12-10 07:28)",
+        "createdAt": "2026-12-10T07:28:31.640Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": -0.59,
+        "oosIc": -0.042,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": -0.59,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "previousChampion": null,
+      "history": [
+        {
+          "time": "2026-12-10T07:28:31.664Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：自动进化模型 (12-10 07:28)"
+        },
+        {
+          "time": "2026-12-10T07:28:31.640Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 自动进化模型 (12-10 07:28) (OOS Sharpe -0.59, IC -0.042)"
+        }
+      ],
+      "updatedAt": "2026-12-10T07:28:31.664Z"
+    },
+    "TW": {
+      "market": "TW",
+      "stage": "CANARY_15",
+      "canaryAllocationPct": 15,
+      "champion": {
+        "id": "champ-TW-base",
+        "label": "现役冠军基线 (v1.0)",
+        "createdAt": "2026-12-10T07:28:35.783Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": 0,
+        "oosIc": 0,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": 0,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "challenger": {
+        "id": "chal-TW-mxh8jv0n",
+        "label": "自动进化模型 (12-10 07:28)",
+        "createdAt": "2026-12-10T07:28:35.783Z",
+        "multipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "oosSharpe": -0.5,
+        "oosIc": 0.044,
+        "metrics": {
+          "trades": 0,
+          "winRatePct": null,
+          "sharpeProxy": -0.5,
+          "maxDrawdownPct": 0,
+          "netPnlRmb": 0
+        }
+      },
+      "previousChampion": null,
+      "history": [
+        {
+          "time": "2026-12-10T07:28:35.798Z",
+          "action": "START_CANARY",
+          "note": "启动 15% 灰度资金赛马：自动进化模型 (12-10 07:28)"
+        },
+        {
+          "time": "2026-12-10T07:28:35.783Z",
+          "action": "REGISTER_SHADOW",
+          "note": "注册影子挑战者 自动进化模型 (12-10 07:28) (OOS Sharpe -0.50, IC 0.044)"
+        }
+      ],
+      "updatedAt": "2026-12-10T07:28:35.798Z"
     }
   }
 }
