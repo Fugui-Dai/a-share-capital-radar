@@ -49,6 +49,13 @@ import {
 import { isManualOwnedPosition } from './paper-types';
 import { syncAShareEvolution } from './strategy-evolution';
 import { getStrategyPlaybook } from './strategy-playbook';
+import { computeBanditPodRouting, type RouterMacroRegime } from './pod-bandit-router';
+import {
+  computeImplementationShortfallBps,
+  selectSmartOrderRoute,
+} from './smart-order-router';
+import { evaluateMarketDataFirewall } from './market-data-firewall';
+import { reconcileAShareAccount } from './ledger-reconciler';
 
 export interface QuantEtfCandidate {
   tsCode: string;
@@ -617,10 +624,32 @@ export async function runWallStreetQuantCycle(
   const today = getShanghaiDateStr();
   const sleeves = account.strategySleeves ?? createDefaultStrategySleeves();
 
-  const pbActive = getStrategyPlaybook().active;
+  const pbStore = getStrategyPlaybook();
+  const pbActive = pbStore.active;
   const exitCalA = pbActive.exitCalibrations.A;
   const evoBefore = syncAShareEvolution(account);
   const evoMutIdBefore = evoBefore.evolutionHistory[0]?.id ?? null;
+
+  // Institutional Online Bandit Multi-Strategy Pod Router for A-Share
+  const aRouterRegime: RouterMacroRegime =
+    input.cautionLevel === 'evacuate' || input.cyclePhase?.includes('退潮')
+      ? 'RISK_OFF'
+      : input.resonanceScore >= 65 && (input.breadthAdvancePct ?? 50) >= 55
+        ? 'TREND'
+        : 'CHOP';
+  const aClosedSamples = account.trades
+    .filter((t) => typeof t.realizedPnl === 'number')
+    .slice(0, 80)
+    .map((t) => ({
+      strategyId: t.strategyId ?? 'trend_cta',
+      realizedPnlRmb: t.realizedPnl ?? 0,
+      rMultiple: t.rMultiple ?? null,
+    }));
+  const aBanditRouting = computeBanditPodRouting({
+    trades: aClosedSamples,
+    regime: aRouterRegime,
+    scorecard: pbActive.factorScorecards?.A,
+  });
 
   const rawRegime = evaluateAutonomousRegime(input);
   const kellyMultPre = Math.max(0.55, Math.min(1.15, baseAccount.kellyMultiplier ?? 1.0));
@@ -1353,9 +1382,12 @@ export async function runWallStreetQuantCycle(
           (account.kellyMultiplier ?? 1.0) * evoBefore.leverageScale
         );
         const sleeveScale = sleeveCfg ? Math.max(0.5, Math.min(1.5, sleeveCfg.weightPct / 25)) : 1;
+        const aBanditScale = aBanditRouting.allocations[effSleeveId]?.sizingMultiplier ?? 1.0;
         const rpScale = candAlpha ? candAlpha.riskParityScale : 1;
         const metaProbScale = Math.max(0.55, Math.min(1.25, 0.55 + (aWinProb - 0.5) * 2.0));
-        const heuristicAllocPct = Math.round(rawAllocPct * sleeveScale * rpScale * metaProbScale);
+        const heuristicAllocPct = Math.round(
+          rawAllocPct * sleeveScale * aBanditScale * rpScale * metaProbScale
+        );
         const mvoTargetW = aMvoWeights.get(cand.tsCode);
         const mvoAllocPct =
           typeof mvoTargetW === 'number' && mvoTargetW > 0
@@ -1415,11 +1447,53 @@ export async function runWallStreetQuantCycle(
             advSamples.length > 0
               ? advSamples.reduce((s, v) => s + v, 0) / advSamples.length
               : undefined;
+          const fwA = evaluateMarketDataFirewall({
+            symbol: cand.tsCode,
+            market: 'A',
+            price: cand.price,
+            recentCloses: candBarsForAdv.map((b) => b.close),
+          });
+          if (fwA.quarantined) {
+            appendDecisionLog(account, {
+              tag: 'RISK',
+              title: `[行情防火墙拦截] ${cand.name}(${cand.tsCode}) 已隔离`,
+              detail: fwA.reason ?? '异常报价触发防火墙隔离',
+              tone: 'amber',
+            });
+            continue;
+          }
+          const reconA = reconcileAShareAccount(runningSummary);
+          if (reconA.aiEntryPaused) {
+            appendDecisionLog(account, {
+              tag: 'RISK',
+              title: `[复式对账熔断] A 股账户暂停 AI 新开仓`,
+              detail: reconA.diagnostics[0] ?? 'A 股账户结构恒等式不平',
+              tone: 'amber',
+            });
+            break;
+          }
+          const sorRouteA = selectSmartOrderRoute({
+            side: 'BUY',
+            urgency: 'NORMAL_ENTRY',
+            notionalRmb: budgetYuan,
+            lastPrice: cand.price,
+            avgDailyTurnoverRmb,
+            spreadBps: cand.assetType === 'etf' ? 2.5 : 4.5,
+          });
+          if (sorRouteA.shouldDefer) {
+            appendDecisionLog(account, {
+              tag: 'RISK',
+              title: `[VPIN 逆向选择保护] ${cand.name} 延迟入场`,
+              detail: sorRouteA.reason,
+              tone: 'amber',
+            });
+            continue;
+          }
           const orderRes = executePaperOrder({
             account,
             actor: 'AI',
             strategyId: effSleeveId,
-            orderType: 'MARKET',
+            orderType: sorRouteA.orderType,
             avgDailyTurnoverRmb,
             side: 'BUY',
             tsCode: cand.tsCode,
@@ -1430,12 +1504,23 @@ export async function runWallStreetQuantCycle(
             budgetYuan,
             stopLossPct: appliedStopPct,
             trailingDropPct: appliedTrailPct,
-            reason: `[${sleeveCfg?.label ?? '量化'}·${tierLabel}·${mvoAllocPct !== null ? 'MVO' : '自主'}定仓${allocPct}%] ${candReasonFull} · ${candTrendNote} [分:${cand.score}]`,
+            reason: `[${sleeveCfg?.label ?? '量化'}·${tierLabel}·SOR:${sorRouteA.executionAlgo}·${mvoAllocPct !== null ? 'MVO' : '自主'}定仓${allocPct}%] ${candReasonFull} · ${candTrendNote} [分:${cand.score}]`,
             entrySnapshot: isTDipBuyback ? undefined : cand.factorSnapshot,
             preserveSnapshotOnAdd: isTDipBuyback,
           });
 
           if (orderRes.ok && orderRes.fill) {
+            orderRes.fill.arrivalPrice = cand.price;
+            orderRes.fill.executionAlgo = sorRouteA.executionAlgo;
+            orderRes.fill.implementationShortfallBps = computeImplementationShortfallBps({
+              side: 'BUY',
+              arrivalPrice: cand.price,
+              execPrice: orderRes.fill.price,
+            });
+            orderRes.fill.makerSavedRmb =
+              sorRouteA.estimatedMakerSavingBps > 0
+                ? Number(((orderRes.fill.amount * sorRouteA.estimatedMakerSavingBps) / 10000).toFixed(1))
+                : 0;
             account = orderRes.account;
             executedCount += 1;
             buyFillsThisCycle += 1;

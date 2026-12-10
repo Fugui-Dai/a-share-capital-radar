@@ -540,6 +540,138 @@ export default function QuantLearningJournalCard() {
               </div>
             </div>
           )}
+
+          {/* Wall Street 4D Attribution + Online Bandit Pod Router + Negative-IC Shield */}
+          {(active.attribution4D || active.banditRouting) && (
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+              {active.attribution4D && (
+                <div className="min-w-0 max-w-full rounded-lg border border-indigo-400/20 bg-[#090d14] p-2.5 xl:col-span-5">
+                  <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5">
+                    <span className="whitespace-nowrap font-bold text-indigo-200">
+                      华尔街四维机构归因（Beta / Alpha / 摩擦 / 止损）
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-200">
+                      Alpha 质量 {active.attribution4D.alphaQualityScore}/100
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                    <div className="rounded bg-[#0d121d] px-2 py-1.5">
+                      <div className="font-sans text-[10px] text-slate-400">多头 / 空头 Beta 拆分</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={
+                            active.attribution4D.longPnlRmb >= 0 ? 'text-red-300' : 'text-emerald-300'
+                          }
+                        >
+                          多 {fmtSignedRmb(active.attribution4D.longPnlRmb)}
+                        </span>
+                        <span className="text-slate-600">/</span>
+                        <span
+                          className={
+                            active.attribution4D.shortPnlRmb >= 0 ? 'text-red-300' : 'text-emerald-300'
+                          }
+                        >
+                          空 {fmtSignedRmb(active.attribution4D.shortPnlRmb)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded bg-[#0d121d] px-2 py-1.5">
+                      <div className="font-sans text-[10px] text-slate-400">手续费 + 滑点摩擦</div>
+                      <div className="mt-0.5 text-amber-200">
+                        ¥{Math.round(active.attribution4D.executionFrictionRmb).toLocaleString('zh-CN')}
+                        {active.attribution4D.frictionDragPctOfGross !== null
+                          ? ` (${active.attribution4D.frictionDragPctOfGross}%)`
+                          : ''}
+                      </div>
+                    </div>
+                    <div className="rounded bg-[#0d121d] px-2 py-1.5">
+                      <div className="font-sans text-[10px] text-slate-400">MFE 利润捕获率</div>
+                      <div className="mt-0.5 text-sky-200">
+                        {active.attribution4D.avgMfeCapturePct !== null
+                          ? `${active.attribution4D.avgMfeCapturePct}%`
+                          : '--'}
+                      </div>
+                    </div>
+                    <div className="rounded bg-[#0d121d] px-2 py-1.5">
+                      <div className="font-sans text-[10px] text-slate-400">噪波洗损占比</div>
+                      <div
+                        className={`mt-0.5 ${
+                          (active.attribution4D.whipsawLossRatePct ?? 0) >= 40
+                            ? 'text-rose-300'
+                            : 'text-emerald-300'
+                        }`}
+                      >
+                        {active.attribution4D.whipsawLossRatePct !== null
+                          ? `${active.attribution4D.whipsawLossRatePct}%`
+                          : '--'}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="mt-2 rounded bg-white/[0.03] px-2 py-1.5 text-[11px] leading-snug text-slate-300">
+                    {active.attribution4D.diagnosis}
+                  </p>
+                  {active.negativeIcShields && active.negativeIcShields.length > 0 && (
+                    <div className="mt-2 space-y-1 rounded border border-amber-400/20 bg-amber-500/[0.06] px-2 py-1.5 text-[11px]">
+                      <div className="font-semibold text-amber-200">负 IC 因子自动熔断保护（已生效）</div>
+                      {active.negativeIcShields.map((s) => (
+                        <div key={s.market} className="text-slate-300">
+                          <span className="font-semibold text-amber-100">{s.marketLabel}：</span>
+                          {s.shields.join('；')}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {active.banditRouting && (
+                <div className="min-w-0 max-w-full rounded-lg border border-emerald-400/20 bg-[#090d14] p-2.5 xl:col-span-7">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5">
+                    <span className="whitespace-nowrap font-bold text-emerald-200">
+                      Online Bandit 多策略 Pod 实时资金路由
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                      体制 {active.banditRouting.regime}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {active.banditRouting.summaryList.map((pod) => (
+                      <div
+                        key={pod.sleeveId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#0d121d] px-2 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="whitespace-nowrap font-semibold text-slate-100">
+                              {pod.label}
+                            </span>
+                            <span
+                              className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                                pod.status === 'BOOST'
+                                  ? 'bg-red-500/20 text-red-200'
+                                  : pod.status === 'THROTTLE'
+                                    ? 'bg-emerald-500/20 text-emerald-200'
+                                    : 'bg-white/[0.08] text-slate-300'
+                              }`}
+                            >
+                              {pod.sizingMultiplier.toFixed(2)}x
+                            </span>
+                          </div>
+                          <div className="mt-0.5 truncate text-[10px] text-slate-400">{pod.note}</div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px]">
+                          <span className="text-slate-400">{pod.samples}笔</span>
+                          <span className="w-12 text-right text-sky-300">
+                            {pod.targetWeightPct.toFixed(1)}%
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex h-24 flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#090d14] text-center text-slate-400">

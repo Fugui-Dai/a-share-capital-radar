@@ -795,7 +795,11 @@ export function openGlobalMarginPosition(
 
   const rawExecPrice =
     asset.price * (side === 'LONG' ? 1 + slippageBps / 10_000 : 1 - slippageBps / 10_000);
-  const execPrice = roundToTickSize(rawExecPrice, micro.tickSize);
+  const snappedExec = roundToTickSize(rawExecPrice, micro.tickSize);
+  const execPrice =
+    rawExecPrice > 0 && Math.abs(snappedExec - rawExecPrice) / rawExecPrice <= 0.05
+      ? snappedExec
+      : Number(rawExecPrice.toPrecision(6));
   const stopLossPrice =
     typeof rawStopLossPrice === 'number' && Number.isFinite(rawStopLossPrice) && rawStopLossPrice > 0
       ? roundToTickSize(rawStopLossPrice, micro.tickSize)
@@ -1073,10 +1077,13 @@ export function closeGlobalMarginPosition(
     market: pos.market,
     priceHint: rawPrice,
   });
-  const price = roundToTickSize(
-    rawPrice * (pos.side === 'LONG' ? 1 - slippageBps / 10_000 : 1 + slippageBps / 10_000),
-    micro.tickSize
-  );
+  const rawClosePrice =
+    rawPrice * (pos.side === 'LONG' ? 1 - slippageBps / 10_000 : 1 + slippageBps / 10_000);
+  const snappedClose = roundToTickSize(rawClosePrice, micro.tickSize);
+  const price =
+    rawClosePrice > 0 && Math.abs(snappedClose - rawClosePrice) / rawClosePrice <= 0.05
+      ? snappedClose
+      : Number(rawClosePrice.toPrecision(6));
 
   const rawCloseQty = frac >= 0.99 ? pos.qty : pos.qty * frac;
   const snappedCloseQty = frac >= 0.99 ? pos.qty : snapQtyToLotSize(rawCloseQty, micro.lotSize);

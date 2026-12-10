@@ -16,6 +16,10 @@ export interface ClearedTrackItem {
   market: AllMarketTabId;
   currency: ClearedCurrency;
   assetType?: 'etf' | 'stock';
+  entryDate: string | null;
+  entryTime: string | null;
+  entryPrice: number | null;
+  exitMonth: string; // YYYY-MM
   exitDate: string;
   exitTime: string;
   exitSide: 'LONG' | 'SHORT';
@@ -26,6 +30,7 @@ export interface ClearedTrackItem {
   closeCount: number;
   exitReason: string;
   currentPrice: number | null;
+  postExitDiffPrice: number | null;
   postExitMovePct: number | null;
   verdict: ClearedExitVerdict | null;
   verdictLabel: string;
@@ -188,6 +193,10 @@ export function buildBillAttribution(params: {
       name: string;
       currency: ClearedCurrency;
       assetType?: 'etf' | 'stock';
+      entryDate: string | null;
+      entryTime: string | null;
+      entryNotionalSum: number;
+      entryQtySum: number;
       exitDate: string;
       exitTime: string;
       exitSide: 'LONG' | 'SHORT';
@@ -277,6 +286,10 @@ export function buildBillAttribution(params: {
           name: t.name,
           currency: 'CNY' as ClearedCurrency,
           assetType: t.assetType,
+          entryDate: null,
+          entryTime: null,
+          entryNotionalSum: 0,
+          entryQtySum: 0,
           exitDate: '',
           exitTime: '',
           exitSide: 'LONG' as const,
@@ -288,12 +301,22 @@ export function buildBillAttribution(params: {
           exitReason: '',
         };
         cur.tradeCount++;
-        if (t.side === 'SELL') {
+        if (t.side === 'BUY' || t.side === 'SHORT_OPEN') {
+          if (t.price > 0 && t.shares > 0) {
+            cur.entryNotionalSum += t.price * t.shares;
+            cur.entryQtySum += t.shares;
+          }
+          if (!cur.entryTime || t.time < cur.entryTime) {
+            cur.entryTime = t.time;
+            cur.entryDate = t.date;
+          }
+        } else if (t.side === 'SELL' || t.side === 'COVER_SHORT') {
           cur.closeCount++;
           cur.totalRealizedPnlRmb += t.realizedPnl ?? 0;
           if (!cur.exitTime || t.time >= cur.exitTime) {
             cur.exitTime = t.time;
             cur.exitDate = t.date;
+            cur.exitSide = t.side === 'COVER_SHORT' ? 'SHORT' : 'LONG';
             cur.exitPrice = t.price;
             cur.exitQty = t.shares;
             cur.exitReason = t.reason;
@@ -378,6 +401,10 @@ export function buildBillAttribution(params: {
           symbol: t.symbol,
           name: t.name,
           currency: t.currency,
+          entryDate: null,
+          entryTime: null,
+          entryNotionalSum: 0,
+          entryQtySum: 0,
           exitDate: '',
           exitTime: '',
           exitSide: t.positionSide,
@@ -389,6 +416,16 @@ export function buildBillAttribution(params: {
           exitReason: '',
         };
         cur.tradeCount++;
+        if (t.side === 'BUY_LONG' || t.side === 'SHORT_OPEN') {
+          if (t.price > 0 && t.qty > 0) {
+            cur.entryNotionalSum += t.price * t.qty;
+            cur.entryQtySum += t.qty;
+          }
+          if (!cur.entryTime || t.time < cur.entryTime) {
+            cur.entryTime = t.time;
+            cur.entryDate = t.date;
+          }
+        }
         if (t.realizedPnlRmb !== null) {
           cur.closeCount++;
           cur.totalRealizedPnlRmb += t.realizedPnlRmb;
@@ -429,10 +466,42 @@ export function buildBillAttribution(params: {
     if (evalRes.verdict === 'GOOD_ESCAPE') clearedEscapeCount++;
     if (evalRes.verdict === 'MISSED_RALLY') clearedMissedCount++;
 
+    const entryPrice =
+      row.entryQtySum > 0 && row.entryNotionalSum > 0
+        ? Number((row.entryNotionalSum / row.entryQtySum).toPrecision(6))
+        : null;
+    const exitMonth =
+      (row.exitDate && row.exitDate.length >= 7
+        ? row.exitDate.slice(0, 7)
+        : row.exitTime && row.exitTime.length >= 7
+          ? row.exitTime.slice(0, 7)
+          : '未知月份');
+    const postExitDiffPrice =
+      currentPrice !== null && currentPrice > 0 && row.exitPrice > 0
+        ? Number((currentPrice - row.exitPrice).toPrecision(5))
+        : null;
+
     clearedItems.push({
-      ...row,
+      symbol: row.symbol,
+      name: row.name,
       market,
+      currency: row.currency,
+      assetType: row.assetType,
+      entryDate: row.entryDate,
+      entryTime: row.entryTime,
+      entryPrice,
+      exitMonth,
+      exitDate: row.exitDate,
+      exitTime: row.exitTime,
+      exitSide: row.exitSide,
+      exitPrice: row.exitPrice,
+      exitQty: row.exitQty,
+      totalRealizedPnlRmb: row.totalRealizedPnlRmb,
+      tradeCount: row.tradeCount,
+      closeCount: row.closeCount,
+      exitReason: row.exitReason,
       currentPrice,
+      postExitDiffPrice,
       postExitMovePct: evalRes.postExitMovePct,
       verdict: evalRes.verdict,
       verdictLabel: evalRes.verdictLabel,

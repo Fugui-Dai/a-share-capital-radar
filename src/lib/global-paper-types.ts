@@ -188,6 +188,10 @@ export interface GlobalPaperTradeFill {
   realizedPnlRmb: number | null;
   initialRiskRmb?: number;
   rMultiple?: number | null;
+  arrivalPrice?: number;
+  implementationShortfallBps?: number;
+  executionAlgo?: 'MARKET' | 'LIMIT_MAKER' | 'TWAP' | 'TOXIC_FLOW_DEFER';
+  makerSavedRmb?: number;
   reason: string;
   entrySnapshot?: TradeFactorSnapshot;
 }

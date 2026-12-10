@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CandlestickChart,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   Filter,
@@ -509,6 +511,58 @@ export default function OmsBlotterWorkspace({
     attribution.clearedItems[0]?.symbol ||
     Object.keys(attribution.bsMarkersBySymbol)[0] ||
     '';
+
+  const clearedByMonth = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        monthKey: string;
+        monthLabel: string;
+        items: typeof attribution.clearedItems;
+        totalPnlRmb: number;
+        escapeCount: number;
+        missedCount: number;
+      }
+    >();
+    for (const item of attribution.clearedItems) {
+      const key = item.exitMonth || '未知月份';
+      const existing = groups.get(key) ?? {
+        monthKey: key,
+        monthLabel: /^\d{4}-\d{2}$/.test(key)
+          ? `${key.slice(0, 4)}年${Number(key.slice(5, 7))}月`
+          : key,
+        items: [],
+        totalPnlRmb: 0,
+        escapeCount: 0,
+        missedCount: 0,
+      };
+      existing.items.push(item);
+      existing.totalPnlRmb += item.totalRealizedPnlRmb;
+      if (item.verdict === 'GOOD_ESCAPE') existing.escapeCount += 1;
+      if (item.verdict === 'MISSED_RALLY') existing.missedCount += 1;
+      groups.set(key, existing);
+    }
+    return Array.from(groups.values()).sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+  }, [attribution.clearedItems]);
+
+  const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
+  const isMonthCollapsed = (monthKey: string, idx: number): boolean => {
+    if (monthKey in collapsedMonths) return collapsedMonths[monthKey];
+    return idx > 0; // 默认仅展开最新月份，历史月份自动折叠
+  };
+  const toggleMonthCollapse = (monthKey: string, idx: number) => {
+    setCollapsedMonths((prev) => ({
+      ...prev,
+      [monthKey]: !(monthKey in prev ? prev[monthKey] : idx > 0),
+    }));
+  };
+  const setAllMonthsCollapsed = (collapsed: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const g of clearedByMonth) next[g.monthKey] = collapsed;
+    setCollapsedMonths(next);
+  };
+  const fmtShortDate = (d?: string | null) =>
+    d && d.length >= 10 ? d.slice(5, 10) : d || '--';
 
   const bsMarkers: ChartExecutionMarker[] = useMemo(() => {
     const raw = attribution.bsMarkersBySymbol[activeSym] ?? [];
@@ -1170,68 +1224,176 @@ export default function OmsBlotterWorkspace({
       {viewTab === 'attribution' && (
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
           <div className="hud-frame flex h-[480px] flex-col rounded-xl border p-3 xl:col-span-5">
-            <div className="mb-2 flex items-center justify-between border-b border-white/[0.07] pb-2">
-              <span className="text-xs font-bold text-white">
-                已清仓后续追踪 ({attribution.clearedItems.length})
-              </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                逃顶 {attribution.clearedEscapeCount} / 卖飞 {attribution.clearedMissedCount}
-              </span>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+              <div className="flex items-center gap-2">
+                <span className="whitespace-nowrap text-xs font-bold text-white">
+                  已清仓买卖点与卖后追踪 ({attribution.clearedItems.length})
+                </span>
+                <span className="whitespace-nowrap font-mono text-[11px] text-slate-400">
+                  逃顶 {attribution.clearedEscapeCount} / 卖飞 {attribution.clearedMissedCount}
+                </span>
+              </div>
+              {clearedByMonth.length > 1 && (
+                <div className="flex shrink-0 items-center gap-1 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setAllMonthsCollapsed(false)}
+                    className="cursor-pointer whitespace-nowrap rounded bg-white/[0.06] px-1.5 py-0.5 text-slate-300 hover:bg-white/[0.12]"
+                  >
+                    全部展开
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAllMonthsCollapsed(true)}
+                    className="cursor-pointer whitespace-nowrap rounded bg-white/[0.06] px-1.5 py-0.5 text-slate-300 hover:bg-white/[0.12]"
+                  >
+                    全部折叠
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
-              {attribution.clearedItems.map((cl) => (
-                <button
-                  key={cl.symbol}
-                  type="button"
-                  onClick={() => setSelectedSymbol(cl.symbol)}
-                  className={`w-full rounded-lg border px-2.5 py-2 text-left text-xs transition ${
-                    activeSym === cl.symbol
-                      ? 'border-sky-400/60 bg-sky-500/15'
-                      : 'border-white/[0.06] bg-[#0b0f17] hover:border-white/20'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+              {clearedByMonth.map((group, gIdx) => {
+                const collapsed = isMonthCollapsed(group.monthKey, gIdx);
+                return (
+                  <div
+                    key={group.monthKey}
+                    className="rounded-lg border border-white/[0.07] bg-[#080c13]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleMonthCollapse(group.monthKey, gIdx)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left transition hover:bg-white/[0.04]"
+                    >
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        {collapsed ? (
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                        )}
+                        <span className="whitespace-nowrap text-xs font-bold text-slate-100">
+                          {group.monthLabel}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                          {group.items.length} 笔
+                        </span>
+                        <span className="hidden whitespace-nowrap font-mono text-[10px] text-slate-400 sm:inline">
+                          逃顶{group.escapeCount} · 卖飞{group.missedCount}
+                        </span>
+                      </div>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          cl.verdict === 'GOOD_ESCAPE'
-                            ? 'bg-emerald-500/20 text-emerald-200'
-                            : cl.verdict === 'MISSED_RALLY'
-                              ? 'bg-amber-500/20 text-amber-200'
-                              : 'bg-slate-800 text-slate-300'
+                        className={`shrink-0 whitespace-nowrap font-mono text-[11px] font-bold ${
+                          group.totalPnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'
                         }`}
                       >
-                        {cl.verdict === 'GOOD_ESCAPE'
-                          ? '逃顶避坑'
-                          : cl.verdict === 'MISSED_RALLY'
-                            ? '卖飞踏空'
-                            : '横盘离场'}
+                        {fmtSignedRmb(group.totalPnlRmb)}
                       </span>
-                      <span className="font-bold text-white">{cl.name}</span>
-                      <span className="font-mono text-slate-400">{cl.symbol}</span>
-                    </div>
-                    <span
-                      className={`font-mono font-bold ${
-                        cl.totalRealizedPnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'
-                      }`}
-                    >
-                      {fmtSignedRmb(cl.totalRealizedPnlRmb)}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-slate-400">
-                    <span>
-                      清仓 {fmtSmartPx(cl.exitPrice)} → 现价{' '}
-                      {cl.currentPrice !== null ? fmtSmartPx(cl.currentPrice) : '--'}
-                    </span>
-                    {cl.postExitMovePct !== null && (
-                      <span className={cl.postExitMovePct >= 0 ? 'text-red-300' : 'text-emerald-300'}>
-                        清仓后 {cl.postExitMovePct >= 0 ? '+' : ''}
-                        {cl.postExitMovePct}%
-                      </span>
+                    </button>
+
+                    {!collapsed && (
+                      <div className="space-y-1.5 border-t border-white/[0.06] p-1.5">
+                        {group.items.map((cl) => {
+                          const postMove = cl.postExitMovePct;
+                          const postDiff = cl.postExitDiffPrice;
+                          const isPostUp = postMove !== null && postMove > 0;
+                          const isPostDown = postMove !== null && postMove < 0;
+                          return (
+                            <button
+                              key={cl.symbol}
+                              type="button"
+                              onClick={() => setSelectedSymbol(cl.symbol)}
+                              className={`w-full cursor-pointer rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                                activeSym === cl.symbol
+                                  ? 'border-sky-400/60 bg-sky-500/15'
+                                  : 'border-white/[0.06] bg-[#0b0f17] hover:border-white/20'
+                              }`}
+                            >
+                              {/* Row 1: Verdict + Name + Symbol | Realized PnL */}
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <span
+                                    className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                      cl.verdict === 'GOOD_ESCAPE'
+                                        ? 'bg-emerald-500/20 text-emerald-200'
+                                        : cl.verdict === 'MISSED_RALLY'
+                                          ? 'bg-amber-500/20 text-amber-200'
+                                          : 'bg-slate-800 text-slate-300'
+                                    }`}
+                                  >
+                                    {cl.verdict === 'GOOD_ESCAPE'
+                                      ? '逃顶避坑'
+                                      : cl.verdict === 'MISSED_RALLY'
+                                        ? '卖飞踏空'
+                                        : '横盘离场'}
+                                  </span>
+                                  <span className="truncate font-bold text-white" title={cl.name}>
+                                    {cl.name}
+                                  </span>
+                                  <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                                    {cl.symbol}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`shrink-0 whitespace-nowrap font-mono font-bold ${
+                                    cl.totalRealizedPnlRmb >= 0 ? 'text-red-400' : 'text-emerald-400'
+                                  }`}
+                                >
+                                  {fmtSignedRmb(cl.totalRealizedPnlRmb)}
+                                </span>
+                              </div>
+
+                              {/* Row 2: Entry Point -> Exit Point */}
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 rounded bg-white/[0.03] px-2 py-1 font-mono text-[11px]">
+                                <span className="whitespace-nowrap text-sky-300">
+                                  {cl.exitSide === 'SHORT' ? '空点' : '买点'}{' '}
+                                  {fmtShortDate(cl.entryDate)}{' '}
+                                  {cl.entryPrice !== null ? fmtSmartPx(cl.entryPrice) : '--'}
+                                </span>
+                                <span className="text-slate-600">→</span>
+                                <span className="whitespace-nowrap text-violet-300">
+                                  {cl.exitSide === 'SHORT' ? '平空' : '卖点'}{' '}
+                                  {fmtShortDate(cl.exitDate)} {fmtSmartPx(cl.exitPrice)}
+                                </span>
+                              </div>
+
+                              {/* Row 3: Post-Exit Price & Up/Down Delta */}
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px]">
+                                <span className="whitespace-nowrap text-slate-400">
+                                  现价 {cl.currentPrice !== null ? fmtSmartPx(cl.currentPrice) : '--'}
+                                </span>
+                                {postMove !== null ? (
+                                  <span
+                                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 font-semibold ${
+                                      isPostUp
+                                        ? 'bg-red-500/15 text-red-300'
+                                        : isPostDown
+                                          ? 'bg-emerald-500/15 text-emerald-300'
+                                          : 'bg-white/[0.06] text-slate-300'
+                                    }`}
+                                  >
+                                    <span>{isPostUp ? '卖后涨' : isPostDown ? '卖后跌' : '卖后平'}</span>
+                                    <span>
+                                      {postDiff !== null
+                                        ? `${postDiff >= 0 ? '+' : '-'}${fmtSmartPx(Math.abs(postDiff))}`
+                                        : ''}
+                                    </span>
+                                    <span>
+                                      ({postMove >= 0 ? '+' : ''}
+                                      {postMove.toFixed(2)}%)
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500">卖后涨跌待拉取</span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
-                </button>
-              ))}
+                );
+              })}
               {attribution.clearedItems.length === 0 && (
                 <div className="py-16 text-center text-xs text-slate-400">
                   当前市场尚无已清仓标的，平仓后自动生成逃顶/卖飞追踪档案

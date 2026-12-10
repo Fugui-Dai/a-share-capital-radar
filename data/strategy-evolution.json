@@ -681,13 +681,114 @@
       "atrHardCapPct": 12,
       "minHoldMinutes": 12,
       "resetWatermarkIso": "2026-12-07T04:35:18.801Z",
-      "blockedSymbols": {},
+      "blockedSymbols": {
+        "BZ-USDT": {
+          "untilIso": "2026-12-10T07:13:19.471Z",
+          "losses": 3,
+          "netPnlRmb": -1938,
+          "reason": "24H内连续止损 3 笔（净亏 ¥1938），自动熔断拉黑4小时"
+        },
+        "NG-USDT": {
+          "untilIso": "2026-12-10T07:08:18.389Z",
+          "losses": 2,
+          "netPnlRmb": -3868,
+          "reason": "24H内连续止损 2 笔（净亏 ¥3868），自动熔断拉黑4小时"
+        },
+        "EVAA-USDT": {
+          "untilIso": "2026-12-10T07:49:55.486Z",
+          "losses": 2,
+          "netPnlRmb": -13341,
+          "reason": "24H内连续止损 2 笔（净亏 ¥13341），自动熔断拉黑4小时"
+        },
+        "ZETA-USDT": {
+          "untilIso": "2026-12-10T08:03:01.620Z",
+          "losses": 2,
+          "netPnlRmb": -219602,
+          "reason": "24H内连续止损 2 笔（净亏 ¥219602），自动熔断拉黑4小时"
+        }
+      },
       "recentSampleCount": 45,
-      "recentWinRatePct": 15.6,
-      "recentProfitFactor": 3.03,
-      "recentRealizedRmb": 352615.04,
-      "lastEvolvedAt": "2026-12-07T12:39:10.921Z",
+      "recentWinRatePct": 22.2,
+      "recentProfitFactor": 3.24,
+      "recentRealizedRmb": 569428.45,
+      "lastEvolvedAt": "2026-12-10T04:29:52.876Z",
       "evolutionHistory": [
+        {
+          "id": "evo-CRYPTO-1796876992876",
+          "time": "2026-12-10T04:29:52.876Z",
+          "trigger": "近 45 笔平仓归因：胜率 22.2% · 盈亏比 3.24 · 净盈亏 ¥569428",
+          "changes": [
+            "开仓评分修正 +0 → +8分",
+            "自适应杠杆缩放 1.00x → 0.68x",
+            "高波动ATR警戒线 16% → 12%"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 22.2
+        },
+        {
+          "id": "evo-CRYPTO-1796875428366",
+          "time": "2026-12-10T04:03:48.366Z",
+          "trigger": "近 45 笔平仓归因：胜率 48.9% · 盈亏比 49.34 · 净盈亏 ¥11543381",
+          "changes": [
+            "自动拉黑连续亏损标的: ZETA-USDT"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 48.9
+        },
+        {
+          "id": "evo-CRYPTO-1796875311843",
+          "time": "2026-12-10T04:01:51.843Z",
+          "trigger": "近 45 笔平仓归因：胜率 46.7% · 盈亏比 115.29 · 净盈亏 ¥11492243",
+          "changes": [
+            "开仓评分修正 +4 → +0分",
+            "自适应杠杆缩放 0.82x → 1.00x",
+            "高波动ATR警戒线 14% → 16%"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 46.7
+        },
+        {
+          "id": "evo-CRYPTO-1796874628400",
+          "time": "2026-12-10T03:50:28.400Z",
+          "trigger": "近 45 笔平仓归因：胜率 40% · 盈亏比 98.38 · 净盈亏 ¥9791643",
+          "changes": [
+            "自动拉黑连续亏损标的: EVAA-USDT"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 40
+        },
+        {
+          "id": "evo-CRYPTO-1796874348303",
+          "time": "2026-12-10T03:45:48.303Z",
+          "trigger": "近 45 笔平仓归因：胜率 37.8% · 盈亏比 107.54 · 净盈亏 ¥9740398",
+          "changes": [
+            "开仓评分修正 +8 → +4分",
+            "自适应杠杆缩放 0.68x → 0.82x",
+            "高波动ATR警戒线 12% → 14%"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 37.8
+        },
+        {
+          "id": "evo-CRYPTO-1796872128976",
+          "time": "2026-12-10T03:08:48.976Z",
+          "trigger": "近 45 笔平仓归因：胜率 20% · 盈亏比 425.92 · 净盈亏 ¥2157342",
+          "changes": [
+            "自动拉黑连续亏损标的: NG-USDT"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 20
+        },
+        {
+          "id": "evo-CRYPTO-1796871491964",
+          "time": "2026-12-10T02:58:11.964Z",
+          "trigger": "近 45 笔平仓归因：胜率 20% · 盈亏比 726.69 · 净盈亏 ¥1712413",
+          "changes": [
+            "自动拉黑连续亏损标的: BZ-USDT"
+          ],
+          "sampleCount": 45,
+          "winRatePct": 20
+        },
         {
           "id": "evo-CRYPTO-1796647150921",
           "time": "2026-12-07T12:39:10.921Z",
@@ -786,5 +887,5 @@
       ]
     }
   },
-  "updatedAt": "2026-12-10T02:26:51.200Z"
+  "updatedAt": "2026-12-10T04:29:52.883Z"
 }

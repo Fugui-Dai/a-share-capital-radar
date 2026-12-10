@@ -1278,22 +1278,22 @@
       },
       "CRYPTO": {
         "trend": {
-          "samples": 54,
-          "winRatePct": 13,
-          "avgPnlRmb": 6524.93,
-          "icScore": -0.3
+          "samples": 60,
+          "winRatePct": 25,
+          "avgPnlRmb": 18261.29,
+          "icScore": -0.07
         },
         "momentum": {
-          "samples": 54,
-          "winRatePct": 13,
-          "avgPnlRmb": 6524.93,
-          "icScore": -0.09
+          "samples": 45,
+          "winRatePct": 13.3,
+          "avgPnlRmb": 7859.43,
+          "icScore": 0.25
         },
         "flowOrVol": {
-          "samples": 41,
-          "winRatePct": 9.8,
-          "avgPnlRmb": -1.7,
-          "icScore": -0.8
+          "samples": 58,
+          "winRatePct": 22.4,
+          "avgPnlRmb": 3706.29,
+          "icScore": -0.04
         },
         "macroOrNews": {
           "samples": 0,
@@ -1302,12 +1302,12 @@
           "icScore": 0
         },
         "highAtr": {
-          "samples": 54,
-          "winRatePct": 13,
-          "avgPnlRmb": 6524.93,
-          "icScore": 0.24
+          "samples": 41,
+          "winRatePct": 14.6,
+          "avgPnlRmb": 21480.62,
+          "icScore": -0.4
         },
-        "updatedAt": "2026-12-07T12:39:10.921Z"
+        "updatedAt": "2026-12-10T04:29:52.876Z"
       }
     },
     "shadowValidations": {
@@ -1338,5 +1338,5 @@
       "CRYPTO": null
     }
   },
-  "updatedAt": "2026-12-10T02:26:51.195Z"
+  "updatedAt": "2026-12-10T04:29:52.878Z"
 }

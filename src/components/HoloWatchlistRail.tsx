@@ -315,96 +315,126 @@ export default function HoloWatchlistRail({
                   onSelectSymbol(row.symbol);
                 }
               }}
-              className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2.5 transition ${
+              className={`relative flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-xl border px-2.5 transition ${
+                row.isHeld ? 'pt-5 pb-2' : 'py-2'
+              } ${
                 selected
-                  ? 'border-sky-400/60 bg-sky-500/18'
-                  : isPinned
-                    ? 'border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.12]'
-                    : 'border-white/[0.05] bg-white/[0.025] hover:border-white/[0.14] hover:bg-white/[0.06]'
+                  ? row.isHeld
+                    ? 'border-sky-400/75 border-l-[3px] border-l-amber-400 bg-gradient-to-br from-sky-500/20 via-sky-500/12 to-amber-500/12'
+                    : 'border-sky-400/60 bg-sky-500/18'
+                  : row.isHeld
+                    ? 'border-amber-400/35 border-l-[3px] border-l-amber-400 bg-gradient-to-br from-amber-500/[0.12] via-[#121622] to-orange-500/[0.06] hover:border-amber-300/55 hover:from-amber-500/[0.17]'
+                    : isPinned
+                      ? 'border-amber-400/25 bg-amber-500/[0.06] hover:bg-amber-500/[0.1]'
+                      : 'border-white/[0.05] bg-white/[0.025] hover:border-white/[0.14] hover:bg-white/[0.06]'
               }`}
             >
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onTogglePin(row.symbol);
-                  }}
-                  title={isPinned ? '取消置顶' : '置顶盯盘'}
-                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-500 transition hover:bg-white/[0.08] hover:text-amber-300"
+              {/* Top-Right Corner Ribbon Badge (THS-style) for Held Positions */}
+              {row.isHeld && (
+                <span className="pointer-events-none absolute right-0 top-0 rounded-bl-lg border-b border-l border-amber-300/45 bg-gradient-to-r from-amber-500/90 to-orange-500/85 px-2 py-0.5 text-[10px] font-bold leading-none tracking-wide text-slate-950 shadow-sm">
+                  持仓
+                </span>
+              )}
+
+              {/* Row 1: Pin + Name + Hot | Live Price */}
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTogglePin(row.symbol);
+                    }}
+                    title={isPinned ? '取消置顶' : '置顶盯盘'}
+                    className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-slate-500 transition hover:bg-white/[0.08] hover:text-amber-300"
+                  >
+                    <Star className={`h-3.5 w-3.5 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
+                  </button>
+                  <span
+                    className={`truncate text-[13px] font-bold ${
+                      row.isHeld ? 'text-amber-100' : 'text-white'
+                    }`}
+                    title={row.name}
+                  >
+                    {row.name}
+                  </span>
+                  {row.isHot && <Flame className="h-3 w-3 shrink-0 text-amber-400" />}
+                </div>
+                <div
+                  className={`shrink-0 whitespace-nowrap font-mono text-[13px] font-bold tabular-nums ${
+                    row.isHeld ? 'text-amber-50' : 'text-white'
+                  }`}
                 >
-                  <Star className={`h-3.5 w-3.5 ${isPinned ? 'fill-amber-400 text-amber-400' : ''}`} />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13px] font-bold text-white" title={row.name}>
-                      {row.name}
-                    </span>
-                    {row.isHeld && (
-                      <span className="shrink-0 whitespace-nowrap rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-200">
-                        持仓
-                      </span>
-                    )}
-                    {row.isHot && <Flame className="h-3 w-3 shrink-0 text-amber-400" />}
-                  </div>
-                  {row.isHeld && row.heldQtyText && row.heldAmountText && (
-                    <div className="mt-1 flex min-w-0 items-center gap-1 font-mono text-[11px] font-semibold text-amber-200/95">
-                      <span className="truncate">{row.heldQtyText}</span>
-                      <span className="shrink-0 text-slate-500">·</span>
-                      <span className="shrink-0 whitespace-nowrap text-sky-200">
-                        {row.heldAmountText}
-                      </span>
-                    </div>
-                  )}
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="whitespace-nowrap font-mono text-slate-400">{row.symbol}</span>
-                    <span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-semibold leading-none ${tag.cls}`}>
-                      {tag.text}
-                    </span>
-                    {isA && (typeof row.roePct === 'number' || typeof row.profitYoYPct === 'number') && (
-                      <span className="whitespace-nowrap font-mono text-slate-300">
-                        {typeof row.roePct === 'number' ? `ROE ${row.roePct.toFixed(0)}%` : ''}
-                        {typeof row.roePct === 'number' && typeof row.profitYoYPct === 'number' ? ' · ' : ''}
-                        {typeof row.profitYoYPct === 'number'
-                          ? `净利${row.profitYoYPct >= 0 ? '+' : ''}${row.profitYoYPct.toFixed(0)}%`
-                          : ''}
-                      </span>
-                    )}
-                  </div>
-                  {/* Nano Banana Momentum / Strength Bar */}
-                  <div className="nb-score-track mt-1.5 max-w-[165px]">
-                    <div
-                      className={`nb-score-fill ${
-                        row.score >= 76
-                          ? 'bg-gradient-to-r from-sky-400 to-cyan-300'
-                          : row.score >= 60
-                            ? 'bg-amber-400/85'
-                            : 'bg-slate-500/70'
-                      }`}
-                      style={{ width: `${Math.max(12, Math.min(100, row.score))}%` }}
-                    />
-                  </div>
+                  {formatPrice(row.price, row.decimals)}
                 </div>
               </div>
 
-              <div className="flex min-w-[66px] shrink-0 flex-col items-end text-right font-mono">
-                <div className="whitespace-nowrap text-[13px] font-bold text-white tabular-nums">
-                  {formatPrice(row.price, row.decimals)}
+              {/* Row 2: Symbol + Signal Tag | Change % */}
+              <div className="flex min-w-0 items-center justify-between gap-2 text-[11px]">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                  <span
+                    className={`truncate font-mono ${
+                      row.isHeld ? 'text-amber-200/75' : 'text-slate-400'
+                    }`}
+                    title={row.symbol}
+                  >
+                    {row.symbol}
+                  </span>
+                  <span className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none ${tag.cls}`}>
+                    {tag.text}
+                  </span>
+                  {isA && (typeof row.roePct === 'number' || typeof row.profitYoYPct === 'number') && (
+                    <span className="hidden truncate font-mono text-[10px] text-slate-300 2xl:inline">
+                      {typeof row.roePct === 'number' ? `ROE ${row.roePct.toFixed(0)}%` : ''}
+                      {typeof row.roePct === 'number' && typeof row.profitYoYPct === 'number' ? ' · ' : ''}
+                      {typeof row.profitYoYPct === 'number'
+                        ? `净利${row.profitYoYPct >= 0 ? '+' : ''}${row.profitYoYPct.toFixed(0)}%`
+                        : ''}
+                    </span>
+                  )}
                 </div>
                 <div
-                  className={`whitespace-nowrap text-xs font-semibold tabular-nums ${
+                  className={`shrink-0 whitespace-nowrap font-mono text-xs font-semibold tabular-nums ${
                     row.changePct >= 0 ? 'text-red-400' : 'text-emerald-400'
                   }`}
                 >
                   {formatArrowPct(row.changePct, 2)}
                 </div>
+              </div>
+
+              {/* Row 3 (Full-Width Held Strip): Qty(Lev) | Market Value — THS warm gold accent */}
+              {row.isHeld && row.heldQtyText && row.heldAmountText && (
+                <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-amber-500/[0.12] px-2 py-1 font-mono text-[11px] font-semibold">
+                  <span className="truncate text-amber-200" title={row.heldQtyText}>
+                    {row.heldQtyText}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap font-bold text-amber-50 tabular-nums">
+                    {row.heldAmountText}
+                  </span>
+                </div>
+              )}
+
+              {/* Row 4: Full-Width Score Bar + Optional Sparkline */}
+              <div className="flex items-center gap-2 pt-0.5">
+                <div className="nb-score-track min-w-0 flex-1">
+                  <div
+                    className={`nb-score-fill ${
+                      row.score >= 76
+                        ? 'bg-gradient-to-r from-sky-400 to-cyan-300'
+                        : row.score >= 60
+                          ? 'bg-amber-400/85'
+                          : 'bg-slate-500/70'
+                    }`}
+                    style={{ width: `${Math.max(12, Math.min(100, row.score))}%` }}
+                  />
+                </div>
                 {row.sparkline && row.sparkline.length >= 4 && (
-                  <div className="mt-1.5">
+                  <div className="shrink-0">
                     <MiniSparkline
                       values={row.sparkline}
                       positive={row.changePct >= 0}
-                      width={56}
-                      height={16}
+                      width={48}
+                      height={14}
                     />
                   </div>
                 )}

@@ -4,10 +4,28 @@ import type { AllMarketTabId } from './global-markets';
 import type { FeatureSnapshotRecord } from './feature-store';
 import {
   ALPHA_FACTOR_KEYS,
+  ALPHA_FACTOR_META,
   type AlphaFactorKey,
   spearmanRankCorr,
   winsorizeAndZScore,
 } from './quant-alpha-engine';
+
+export interface SingleFactorDecayRow {
+  key: AlphaFactorKey;
+  label: string;
+  ic1d: number;
+  ic3d: number;
+  ic5d: number;
+  icir: number;
+  halfLifeDays: number | null;
+  /** Two-sided p-value for factor IC significance */
+  pValue?: number;
+  /** Benjamini-Hochberg FDR adjusted q-value */
+  qValue?: number;
+  /** True when qValue <= 0.10 and positive directional IC */
+  fdrSignificant?: boolean;
+  status: 'ACTIVE' | 'DECAYING' | 'RETIRED';
+}
 
 export interface RidgeAlphaModelResult {
   weights: Record<AlphaFactorKey, number>;
@@ -75,6 +93,7 @@ export interface QuantTrainedMarketModel {
   foldSummaries?: WalkForwardFoldSummary[];
   psiDriftScore?: number;
   driftWarning?: boolean;
+  factorDecayTable?: SingleFactorDecayRow[];
   ridge: RidgeAlphaModelResult;
   gbdt?: GbdtAlphaModelResult;
   metaLabeler: MetaLabelerModel;
@@ -1054,6 +1073,8 @@ export function trainQuantModelOnSnapshots(
     ? `Purged WF通过(${modelTag} λ=${bestLambda})：OOS RankIC ${oosIC} · DSR ${deflatedSharpe} · OOF AUC ${metaModel.aucProxy} · PSI ${psiDriftScore}${driftWarning ? '(漂移预警)' : ''}`
     : `样本外检验偏弱(${modelTag} λ=${bestLambda} · OOS IC ${oosIC} · PBO ${(pboProxy * 100).toFixed(0)}%)，维持基线保守权重`;
 
+  const factorDecayTable = computeFactorDecayTable(records);
+
   return {
     market,
     trainedAt: new Date().toISOString(),
@@ -1064,6 +1085,7 @@ export function trainQuantModelOnSnapshots(
     foldSummaries,
     psiDriftScore,
     driftWarning,
+    factorDecayTable,
     ridge: {
       weights: weightMap,
       intercept: ridgeFit.intercept,
@@ -1087,6 +1109,283 @@ export function trainQuantModelOnSnapshots(
     validationPassed,
     validationSummary,
   };
+}
+
+export interface NonlinearInteractionFeatures {
+  /** Low bias (oversold) x orderbook buy imbalance */
+  lowBiasXObi: number;
+  /** Low volatility squeeze x net capital flow */
+  lowVolSqueezeXFlow: number;
+  /** Trend momentum x non-crowded funding */
+  trendXFunding: number;
+  /** Mean reversion x liquidity depth */
+  reversionXLiquidity: number;
+}
+
+/**
+ * Extracts 4 domain-specific nonlinear interaction features from standardized factor snapshots.
+ */
+export function extractInteractionFeatures(
+  features: Partial<Record<AlphaFactorKey, number>>
+): NonlinearInteractionFeatures {
+  const num = (k: AlphaFactorKey): number => {
+    const v = features[k];
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  };
+  const clamp = (v: number) => Number(Math.max(-4, Math.min(4, v)).toFixed(4));
+
+  const lowBias = -num('bbZ');
+  const obi = num('obiMicro');
+  const lowVolSqueeze = -num('idioVol');
+  const flow = num('pvCorr');
+  const trend = num('resMom20d');
+  const funding = num('carryBasis');
+  const reversion = num('revIntraday');
+  const liq = num('amihudLiq');
+
+  return {
+    lowBiasXObi: clamp(lowBias * obi),
+    lowVolSqueezeXFlow: clamp(lowVolSqueeze * flow),
+    trendXFunding: clamp(trend * funding),
+    reversionXLiquidity: clamp(reversion * liq),
+  };
+}
+
+/**
+ * Converts per-date cross-sectional forward returns into [-1, +1] rank percentile targets
+ * so extreme single-day outliers do not dominate gradient updates.
+ */
+export function computeCrossSectionalRankTargets(records: FeatureSnapshotRecord[]): number[] {
+  const byDate = new Map<string, number[]>();
+  records.forEach((rec, idx) => {
+    const arr = byDate.get(rec.date) ?? [];
+    arr.push(idx);
+    byDate.set(rec.date, arr);
+  });
+
+  const targets = new Array<number>(records.length).fill(0);
+  for (const idxs of byDate.values()) {
+    if (idxs.length <= 1) continue;
+    const sorted = idxs
+      .slice()
+      .sort((a, b) => (records[a].forwardReturn5d ?? 0) - (records[b].forwardReturn5d ?? 0));
+    const denom = Math.max(1, sorted.length - 1);
+    sorted.forEach((origIdx, rankPos) => {
+      targets[origIdx] = Number(((2 * rankPos) / denom - 1).toFixed(4));
+    });
+  }
+  return targets;
+}
+
+export interface PairwiseLtrResult {
+  weights: number[];
+  rankIc: number;
+  topBottomSpreadBps: number;
+}
+
+/**
+ * Lightweight Pairwise Learning-to-Rank (RankNet-style L2 logistic gradient) over cross-sectional pairs.
+ * Optimizes Top-vs-Bottom ordering directly for institutional long-short alpha separation.
+ */
+export function trainPairwiseRankWeights(
+  X: number[][],
+  rankTargets: number[],
+  forwardReturnsPct: number[],
+  l2 = 1.5,
+  epochs = 28
+): PairwiseLtrResult {
+  const n = X.length;
+  const p = X[0]?.length ?? 0;
+  if (n < 6 || p === 0) {
+    return { weights: new Array<number>(p).fill(0), rankIc: 0, topBottomSpreadBps: 0 };
+  }
+
+  const w = new Array<number>(p).fill(0);
+  const lr = 0.08;
+  // Build deterministic informative pairs where |target_i - target_j| >= 0.45
+  const pairs: Array<[number, number]> = [];
+  for (let i = 0; i < n && pairs.length < 400; i++) {
+    for (let j = i + 1; j < n && pairs.length < 400; j++) {
+      const diff = (rankTargets[i] ?? 0) - (rankTargets[j] ?? 0);
+      if (diff >= 0.45) pairs.push([i, j]);
+      else if (diff <= -0.45) pairs.push([j, i]);
+    }
+  }
+
+  if (pairs.length > 0) {
+    for (let ep = 0; ep < epochs; ep++) {
+      const grad = new Array<number>(p).fill(0);
+      for (const [hi, lo] of pairs) {
+        let dot = 0;
+        for (let k = 0; k < p; k++) {
+          dot += w[k] * ((X[hi][k] ?? 0) - (X[lo][k] ?? 0));
+        }
+        const probHiWins = 1 / (1 + Math.exp(-Math.max(-18, Math.min(18, dot))));
+        const err = probHiWins - 1; // negative gradient pushes hi > lo
+        for (let k = 0; k < p; k++) {
+          grad[k] += err * ((X[hi][k] ?? 0) - (X[lo][k] ?? 0));
+        }
+      }
+      const invM = 1 / pairs.length;
+      for (let k = 0; k < p; k++) {
+        w[k] -= lr * (grad[k] * invM + l2 * invM * w[k]);
+        w[k] = Math.max(-2.5, Math.min(2.5, w[k]));
+      }
+    }
+  }
+
+  const scores = X.map((row) => row.reduce((s, v, k) => s + v * w[k], 0));
+  const rankIc = Number(spearmanRankCorr(scores, forwardReturnsPct).toFixed(3));
+
+  const order = scores.map((s, idx) => ({ s, r: forwardReturnsPct[idx] ?? 0 })).sort((a, b) => b.s - a.s);
+  const qSize = Math.max(1, Math.floor(order.length * 0.25));
+  const topAvg = order.slice(0, qSize).reduce((s, x) => s + x.r, 0) / qSize;
+  const botAvg = order.slice(-qSize).reduce((s, x) => s + x.r, 0) / qSize;
+  const topBottomSpreadBps = Number(((topAvg - botAvg) * 100).toFixed(1));
+
+  return {
+    weights: w.map((v) => Number(v.toFixed(4))),
+    rankIc,
+    topBottomSpreadBps,
+  };
+}
+
+/**
+ * Standard normal complementary CDF approximation (Abramowitz & Stegun 7.1.26)
+ * used for two-sided factor IC significance p-values.
+ */
+function normalTwoSidedPValue(absZ: number): number {
+  const z = Math.abs(Number.isFinite(absZ) ? absZ : 0);
+  if (z >= 8) return 1e-15;
+  const x = z / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const erfc =
+    t *
+    (0.254829592 +
+      t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) *
+    Math.exp(-x * x);
+  return Math.max(1e-15, Math.min(1, erfc));
+}
+
+/**
+ * Benjamini-Hochberg False Discovery Rate (FDR) multiple-testing adjustment.
+ * Returns monotonic adjusted q-values aligned to the input p-values array.
+ */
+export function applyBenjaminiHochbergFdr(
+  pValues: number[],
+  alpha = 0.1
+): Array<{ pValue: number; qValue: number; significant: boolean }> {
+  const m = pValues.length;
+  if (m === 0) return [];
+  const indexed = pValues.map((p, idx) => ({
+    idx,
+    p: Math.max(1e-15, Math.min(1, Number.isFinite(p) ? p : 1)),
+  }));
+  indexed.sort((a, b) => a.p - b.p);
+
+  const qSorted = new Array<number>(m).fill(1);
+  let runningMin = 1;
+  for (let i = m - 1; i >= 0; i--) {
+    const rank = i + 1;
+    const rawQ = (indexed[i].p * m) / rank;
+    runningMin = Math.min(runningMin, Math.min(1, rawQ));
+    qSorted[i] = runningMin;
+  }
+
+  const out = new Array<{ pValue: number; qValue: number; significant: boolean }>(m);
+  for (let i = 0; i < m; i++) {
+    const orig = indexed[i].idx;
+    const q = Number(qSorted[i].toFixed(4));
+    out[orig] = {
+      pValue: Number(indexed[i].p.toFixed(4)),
+      qValue: q,
+      significant: q <= alpha,
+    };
+  }
+  return out;
+}
+
+export function computeFactorDecayTable(
+  records: FeatureSnapshotRecord[]
+): SingleFactorDecayRow[] {
+  if (records.length < 10) return [];
+  const rows: SingleFactorDecayRow[] = [];
+  const rawPValues: number[] = [];
+
+  for (const key of ALPHA_FACTOR_KEYS) {
+    const vals: number[] = [];
+    const r1: number[] = [];
+    const r3: number[] = [];
+    const r5: number[] = [];
+
+    for (const rec of records) {
+      const fVal = rec.features?.[key];
+      if (typeof fVal !== 'number' || !Number.isFinite(fVal)) continue;
+      if (typeof rec.forwardReturn1d === 'number' && Number.isFinite(rec.forwardReturn1d)) {
+        vals.push(fVal);
+        r1.push(rec.forwardReturn1d);
+      }
+      if (typeof rec.forwardReturn3d === 'number' && Number.isFinite(rec.forwardReturn3d)) {
+        r3.push(rec.forwardReturn3d);
+      }
+      if (typeof rec.forwardReturn5d === 'number' && Number.isFinite(rec.forwardReturn5d)) {
+        r5.push(rec.forwardReturn5d);
+      }
+    }
+
+    const ic1d = vals.length >= 6 && r1.length >= 6 ? Number(spearmanRankCorr(vals.slice(0, r1.length), r1).toFixed(3)) : 0;
+    const ic3d = vals.length >= 6 && r3.length >= 6 ? Number(spearmanRankCorr(vals.slice(0, r3.length), r3).toFixed(3)) : 0;
+    const ic5d = vals.length >= 6 && r5.length >= 6 ? Number(spearmanRankCorr(vals.slice(0, r5.length), r5).toFixed(3)) : 0;
+    const ics = [ic1d, ic3d, ic5d];
+    const meanIc = (ic1d + ic3d + ic5d) / 3;
+    const variance = ics.reduce((s, v) => s + (v - meanIc) * (v - meanIc), 0) / 3;
+    const icir = Number((meanIc / Math.max(0.05, Math.sqrt(variance))).toFixed(2));
+
+    // Effective sample size t-statistic for BH-FDR multiple testing control
+    const nEff = Math.max(4, Math.min(vals.length, Math.max(r1.length, r5.length)));
+    const dominantIc = Math.abs(ic5d) >= Math.abs(ic1d) ? ic5d : ic1d;
+    const tStat = Math.abs(dominantIc) * Math.sqrt(Math.max(1, nEff - 2) / Math.max(1e-6, 1 - dominantIc * dominantIc));
+    rawPValues.push(normalTwoSidedPValue(tStat));
+
+    let halfLifeDays: number | null = null;
+    if (Math.abs(ic1d) >= 0.03 && Math.abs(ic5d) > 0.005 && Math.abs(ic5d) < Math.abs(ic1d)) {
+      const decayRate = Math.log(Math.abs(ic1d) / Math.abs(ic5d)) / 4;
+      if (decayRate > 1e-4) {
+        halfLifeDays = Number(Math.min(30, Math.max(0.5, Math.LN2 / decayRate)).toFixed(1));
+      }
+    }
+
+    const status: SingleFactorDecayRow['status'] =
+      meanIc <= -0.04 || (ic1d < 0.01 && ic3d < 0.01 && ic5d < 0.01)
+        ? 'RETIRED'
+        : Math.abs(ic5d) < Math.abs(ic1d) * 0.45 && Math.abs(ic1d) >= 0.04
+          ? 'DECAYING'
+          : 'ACTIVE';
+
+    rows.push({
+      key,
+      label: ALPHA_FACTOR_META[key]?.shortLabel ?? key,
+      ic1d,
+      ic3d,
+      ic5d,
+      icir,
+      halfLifeDays,
+      status,
+    });
+  }
+
+  const fdrAdjusted = applyBenjaminiHochbergFdr(rawPValues, 0.1);
+  for (let i = 0; i < rows.length; i++) {
+    const adj = fdrAdjusted[i];
+    rows[i].pValue = adj.pValue;
+    rows[i].qValue = adj.qValue;
+    rows[i].fdrSignificant = adj.significant && (rows[i].ic1d > 0 || rows[i].ic5d > 0);
+    if (!rows[i].fdrSignificant && rows[i].ic1d <= 0 && rows[i].ic5d <= 0) {
+      rows[i].status = 'RETIRED';
+    }
+  }
+
+  return rows.sort((a, b) => Math.abs(b.ic5d) - Math.abs(a.ic5d));
 }
 
 export function trainAndPersistMarketModel(

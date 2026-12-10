@@ -46,6 +46,17 @@ import type {
 } from './global-paper-types';
 import { syncGlobalMarketEvolution } from './strategy-evolution';
 import { getStrategyPlaybook } from './strategy-playbook';
+import {
+  computeBanditPodRouting,
+  getPodExitProfile,
+  type RouterMacroRegime,
+} from './pod-bandit-router';
+import {
+  computeImplementationShortfallBps,
+  selectSmartOrderRoute,
+} from './smart-order-router';
+import { evaluateMarketDataFirewall } from './market-data-firewall';
+import { reconcileGlobalSubAccount } from './ledger-reconciler';
 
 export interface GlobalCycleOutcome {
   market: GlobalMarketId;
@@ -481,9 +492,31 @@ export function runGlobalMarketQuantCycle(
 
   // Sync self-evolving policy parameters learned from realized fills & loss attribution
   const evoBefore = syncGlobalMarketEvolution(market, account);
-  const pbActive = getStrategyPlaybook().active;
+  const pbStore = getStrategyPlaybook();
+  const pbActive = pbStore.active;
   const exitCal = pbActive.exitCalibrations[market];
   const evoLatestMutId = evoBefore.evolutionHistory[0]?.id ?? null;
+
+  // Institutional Online Bandit Multi-Strategy Pod Router
+  const routerRegime: RouterMacroRegime =
+    driver.macroBias === 'RISK_OFF'
+      ? 'RISK_OFF'
+      : driver.macroBias === 'RISK_ON'
+        ? 'TREND'
+        : 'CHOP';
+  const closedGlobalSamples = account.trades
+    .filter((t) => typeof t.realizedPnlRmb === 'number')
+    .slice(0, 80)
+    .map((t) => ({
+      strategyId: t.strategyId ?? 'trend_cta',
+      realizedPnlRmb: t.realizedPnlRmb ?? 0,
+      rMultiple: t.rMultiple ?? null,
+    }));
+  const banditRouting = computeBanditPodRouting({
+    trades: closedGlobalSamples,
+    regime: routerRegime,
+    scorecard: pbActive.factorScorecards?.[market],
+  });
 
   // Check real-time news headlines for black-swan alerts or strong macro catalysts
   const newsHeadlines = options.newsHeadlines ?? [];
@@ -613,7 +646,8 @@ export function runGlobalMarketQuantCycle(
         ? evaluateStockNewsImpact(pos.name, pos.symbol, pos.category, newsHeadlines)
         : { vetoReason: null, catalystBonus: 0, catalystNote: null };
 
-    // Institutional ATR-Adaptive Stop (1.8x~2.5x ATR) + 1.5R Breakeven Ratchet + ATR Trailing Lock
+    // Institutional Pod-Specific ATR-Adaptive Stop + Breakeven Ratchet + ATR Trailing Lock
+    const podProfile = getPodExitProfile(pos.strategyId);
     const adjStop = exitCal?.stopLossAdjustPct ?? 0;
     const adjTrail = exitCal?.trailingDropAdjustPct ?? 0;
     const adaptiveLevels = computeAdaptiveExitLevels({
@@ -621,9 +655,9 @@ export function runGlobalMarketQuantCycle(
       side: pos.side,
       atr14Pct: vol,
       leverage: pos.leverage,
-      stopAtrMult: 2.0,
-      trailAtrMult: 1.5,
-      breakevenR: 1.5,
+      stopAtrMult: podProfile.stopAtrMult,
+      trailAtrMult: podProfile.trailAtrMult,
+      breakevenR: podProfile.breakevenR,
     });
     const atrSpotStop = Math.max(2.2, Math.min(11.0, adaptiveLevels.stopLossSpotPct + adjStop));
     const levMarginCap = adaptiveLevels.marginHardStopPct; // -11% to -22% scaled by leverage (eliminates -6% noise whipsaw)
@@ -657,42 +691,44 @@ export function runGlobalMarketQuantCycle(
       livePrice: live.price,
       callbackPct: effTrailCallback,
       initialStopPct: atrSpotStop,
-      breakevenR: 1.5,
+      breakevenR: podProfile.breakevenR,
     });
 
     const peakMarginPct = peakRetPct * Math.max(1, pos.leverage);
     const pulseTakeProfit =
-      ageMins >= 8 &&
-      pos.unrealizedPctOnMargin >= 18.0 &&
+      ageMins >= Math.max(10, Math.round(podProfile.minSoftExitMins * 0.5)) &&
+      pos.unrealizedPctOnMargin >= podProfile.pulseTakeProfitMarginPct &&
       (ownScore < 58 ||
-        (bestFreshHotScore >= 86 && pos.unrealizedPctOnMargin >= 20.0 && trailDrawPct >= effTrailCallback * 0.75) ||
-        pos.unrealizedPctOnMargin >= 36.0);
+        (bestFreshHotScore >= 86 &&
+          pos.unrealizedPctOnMargin >= podProfile.pulseTakeProfitMarginPct + 4 &&
+          trailDrawPct >= effTrailCallback * 0.75) ||
+        pos.unrealizedPctOnMargin >= Math.max(32, podProfile.pulseTakeProfitMarginPct * 1.6));
 
     const trailingTriggered =
       trailEval.triggered ||
       pulseTakeProfit ||
       (peakRetPct >= adaptiveLevels.breakevenArmSpotPct && trailDrawPct >= effTrailCallback);
 
+    // Pod-aware anti-whipsaw protection: trend/reversion Pods are never killed by 8m intraday noise
+    const minSoftExitAge = Math.max(podProfile.minSoftExitMins, evoBefore.minHoldMinutes);
     const flipTriggered =
-      ageMins >= 8 &&
-      ((pos.side === 'LONG' && live.recommendedAction === 'SHORT' && live.shortScore >= 66) ||
-        (pos.side === 'SHORT' && live.recommendedAction === 'LONG' && live.longScore >= 66));
+      ageMins >= minSoftExitAge &&
+      ((pos.side === 'LONG' && live.recommendedAction === 'SHORT' && live.shortScore >= 68) ||
+        (pos.side === 'SHORT' && live.recommendedAction === 'LONG' && live.longScore >= 68));
 
-    // Institutional anti-whipsaw structure break exit (minimum 8m hold protection)
-    const minSoftExitAge = Math.max(8, evoBefore.minHoldMinutes);
     const thesisInvalidated =
       ageMins >= minSoftExitAge &&
-      ((maBroken && (ownScore < 58 || pos.unrealizedPctOnMargin <= 1.0)) ||
-        (ma5Lost && ownScore < 50 && pos.unrealizedPctOnMargin <= -2.0) ||
-        ownScore < 42 ||
-        (oppScore >= ownScore + 10 && pos.unrealizedPctOnMargin <= 0));
+      ((maBroken && (ownScore < 55 || pos.unrealizedPctOnMargin <= -2.5)) ||
+        (ma5Lost && ownScore < 48 && pos.unrealizedPctOnMargin <= podProfile.softBreakMinLossOnMarginPct) ||
+        ownScore < 38 ||
+        (oppScore >= ownScore + 14 && pos.unrealizedPctOnMargin <= podProfile.softBreakMinLossOnMarginPct));
 
-    // T+0 Opportunity-Cost Dead-Money Evacuation: redeploy stale/weak capital into stronger alpha
+    // Pod-aware Opportunity-Cost Dead-Money Evacuation (60m~180m by Pod instead of 18m churn)
     const deadMoneyStale =
-      ageMins >= Math.max(18, evoBefore.minHoldMinutes + 10) &&
-      pos.unrealizedPctOnMargin < 3.5 &&
-      ownScore <= 58 &&
-      (bestActionableScore - ownScore >= 12 || snap.marginUtilizationPct >= preRiskMaxUtilPct - 8);
+      ageMins >= Math.max(podProfile.staleExitMins, evoBefore.minHoldMinutes + 20) &&
+      pos.unrealizedPctOnMargin < 2.5 &&
+      ownScore <= 54 &&
+      (bestActionableScore - ownScore >= 14 || snap.marginUtilizationPct >= preRiskMaxUtilPct - 8);
 
     if (
       posNews.vetoReason ||
@@ -1670,6 +1706,9 @@ export function runGlobalMarketQuantCycle(
 
       const volDiscount = vol >= evoBefore.atrHardCapPct ? 0.55 : 1.0;
       const sleeveScale = sleeveCfg ? Math.max(0.5, Math.min(1.5, sleeveCfg.weightPct / 25)) : 1;
+      const banditAlloc = banditRouting.allocations[sleeveId];
+      const banditScale = banditAlloc?.sizingMultiplier ?? 1.0;
+      const podExitCfg = getPodExitProfile(sleeveId);
       const metaWinProb = pick.mlWinProbability ?? 0.56;
       const metaProbScale = Math.max(0.45, Math.min(1.25, 0.55 + (metaWinProb - 0.5) * 2.2));
       const optW = optWeights.get(pick.symbol);
@@ -1689,6 +1728,7 @@ export function runGlobalMarketQuantCycle(
           evoBefore.leverageScale *
           volDiscount *
           sleeveScale *
+          banditScale *
           singleVolScale,
         remainingMarginCapacity,
         account.cashRmb * 0.9
@@ -1701,7 +1741,7 @@ export function runGlobalMarketQuantCycle(
         pick,
         pick.exchangeMaxLeverage ?? meta.maxLeverage,
         kellyMult,
-        evoBefore.leverageScale,
+        evoBefore.leverageScale * podExitCfg.leverageCapScale,
         evoBefore.atrHardCapPct
       );
       const styleTag =
@@ -1714,7 +1754,50 @@ export function runGlobalMarketQuantCycle(
               : '轻仓试探档';
       const maxRiskBudget = Math.round(desiredMarginRmb * 0.24);
       const expectedTargetPct = Number((Math.max(6, lev * 3.8)).toFixed(1));
-      const charter = `[${sleeveCfg?.label ?? '量化'}·${styleTag}·${betTier}] ${convScore}分｜重仓比例${(adjSlicePct * 100).toFixed(1)}%(ATR ${vol.toFixed(1)}% · 凯利${kellyMult.toFixed(2)}x)｜赔率预期+${expectedTargetPct}%/单笔风控上限¥${maxRiskBudget.toLocaleString('zh-CN')}｜${pick.signalNote}`;
+      const fwCheck = evaluateMarketDataFirewall({
+        symbol: pick.symbol,
+        market,
+        price: pick.price,
+        prevClose: pick.prevClose,
+        recentCloses: pick.recentCloses,
+      });
+      if (fwCheck.quarantined) {
+        appendGlobalLog(account, {
+          tag: 'RISK',
+          title: `[行情防火墙拦截] ${pick.symbol} 已隔离暂停开仓`,
+          detail: fwCheck.reason ?? '行情异常触发防火墙保护',
+          tone: 'amber',
+        });
+        continue;
+      }
+      const reconCheck = reconcileGlobalSubAccount(account);
+      if (reconCheck.aiEntryPaused) {
+        appendGlobalLog(account, {
+          tag: 'RISK',
+          title: `[复式对账熔断] ${market} 子账户暂停 AI 新开仓`,
+          detail: reconCheck.diagnostics[0] ?? '账户复式恒等式未平账',
+          tone: 'amber',
+        });
+        break;
+      }
+
+      const sorRoute = selectSmartOrderRoute({
+        side: side === 'LONG' ? 'LONG' : 'SHORT',
+        urgency: 'NORMAL_ENTRY',
+        notionalRmb: desiredMarginRmb * lev,
+        lastPrice: pick.price,
+        spreadBps: pick.spreadBps ?? (pick.atr14Pct ? Math.max(2.5, Math.min(14, pick.atr14Pct * 1.4)) : 4.5),
+      });
+      if (sorRoute.shouldDefer) {
+        appendGlobalLog(account, {
+          tag: 'RISK',
+          title: `[VPIN 逆向选择保护] ${pick.symbol} 延迟入场`,
+          detail: sorRoute.reason,
+          tone: 'amber',
+        });
+        continue;
+      }
+      const charter = `[${sleeveCfg?.label ?? '量化'}·${styleTag}·${betTier}·SOR:${sorRoute.executionAlgo}] ${convScore}分｜Bandit路由${banditScale.toFixed(2)}x(${routerRegime})｜重仓比例${(adjSlicePct * 100).toFixed(1)}%(ATR ${vol.toFixed(1)}% · 凯利${kellyMult.toFixed(2)}x)｜赔率预期+${expectedTargetPct}%/单笔风控上限¥${maxRiskBudget.toLocaleString('zh-CN')}｜${pick.signalNote}`;
 
       const res = openGlobalMarginPosition(account, {
         asset: pick,
@@ -1724,9 +1807,22 @@ export function runGlobalMarketQuantCycle(
         reason: charter,
         actor: 'AI',
         strategyId: sleeveId,
-        orderType: 'MARKET',
-        slippageBps: 2,
+        orderType: sorRoute.orderType,
+        slippageBps: Math.max(0, sorRoute.expectedSlippageBps),
       });
+      if (res.ok && res.fill) {
+        res.fill.arrivalPrice = pick.price;
+        res.fill.executionAlgo = sorRoute.executionAlgo;
+        res.fill.implementationShortfallBps = computeImplementationShortfallBps({
+          side: side === 'LONG' ? 'LONG' : 'SHORT',
+          arrivalPrice: pick.price,
+          execPrice: res.fill.price,
+        });
+        res.fill.makerSavedRmb =
+          sorRoute.estimatedMakerSavingBps > 0
+            ? Number(((res.fill.notionalRmb * sorRoute.estimatedMakerSavingBps) / 10000).toFixed(1))
+            : 0;
+      }
 
       if (res.ok && res.fill) {
         executedCount++;

@@ -3,6 +3,13 @@
  * Pairwise Correlation Risk, and Pre-Trade Transaction Cost Analysis (TCA) Core.
  */
 
+import {
+  buildBarraStyleMatrix,
+  orthogonalizeFactorMatrix,
+  type BarraStyleExposure,
+} from './barra-risk-model';
+import type { MicrostructureFeatureSnapshot } from './microstructure-features';
+
 export type AlphaFactorKey =
   | 'resMom5d'
   | 'resMom20d'
@@ -77,6 +84,10 @@ export interface InstitutionalAlphaReport {
   maxHoldingCorr: number;
   correlatedWith: string | null;
   sectorNeutralized?: boolean;
+  barraNeutralized?: boolean;
+  collinearityBefore?: number;
+  collinearityAfter?: number;
+  barraStyle?: BarraStyleExposure;
   gateReason: string | null;
   factors: AlphaFactorDetail[];
 }
@@ -687,6 +698,8 @@ export function evaluateCrossSectionalAlpha(params: {
     roePct?: number | null;
     orderbookImbalance?: number | null;
     spreadBps?: number | null;
+    microstructure?: MicrostructureFeatureSnapshot | null;
+    beta?: number | null;
     oiDeltaPct?: number | null;
     fundingRatePct?: number | null;
     basisPct?: number | null;
@@ -700,30 +713,44 @@ export function evaluateCrossSectionalAlpha(params: {
   }[];
   learnedWeights?: Partial<Record<AlphaFactorKey, number>>;
   targetVolPct?: number;
+  enableBarraNeutralization?: boolean;
+  enableOrthogonalization?: boolean;
 }): Map<string, InstitutionalAlphaReport> {
-  const { items, learnedWeights, targetVolPct = 18 } = params;
+  const {
+    items,
+    learnedWeights,
+    targetVolPct = 18,
+    enableBarraNeutralization = true,
+    enableOrthogonalization = true,
+  } = params;
   const resultMap = new Map<string, InstitutionalAlphaReport>();
   if (items.length === 0) return resultMap;
 
   const icirMap = computeCrossSectionalICIR(items);
-  const rawVecs = items.map((it) =>
-    computeRawFactorVector({
+  const rawVecs = items.map((it) => {
+    const micro = it.microstructure?.available ? it.microstructure : null;
+    const effObi = micro?.microAlphaSignal ?? micro?.obi5 ?? it.orderbookImbalance;
+    const effFlow =
+      micro?.cvdRatio !== null && micro?.cvdRatio !== undefined
+        ? (it.flowSignal ?? 0) + micro.cvdRatio * 2.0
+        : it.flowSignal;
+    return computeRawFactorVector({
       closes: it.closes,
       volumes: it.volumes,
       changePct: it.changePct,
       atr14Pct: it.atr14Pct,
-      flowSignal: it.flowSignal,
+      flowSignal: effFlow,
       peTtm: it.peTtm,
       pb: it.pb,
       roePct: it.roePct,
-      orderbookImbalance: it.orderbookImbalance,
+      orderbookImbalance: effObi,
       oiDeltaPct: it.oiDeltaPct,
       fundingRatePct: it.fundingRatePct,
       basisPct: it.basisPct,
       newsSentimentScore: it.newsSentimentScore,
       benchmarkCloses: it.benchmarkCloses,
-    })
-  );
+    });
+  });
 
   // Subtract cross-sectional median momentum so resMom5d / resMom20d are true residual alpha
   const med5d = median(rawVecs.map((v) => v.resMom5d));
@@ -746,11 +773,37 @@ export function evaluateCrossSectionalAlpha(params: {
     if (k === 'resMom5d') neutralizedFlags = res.neutralizedFlags;
   }
 
-  // Symmetric orthogonalization across collinear momentum/trend block so compositeZ doesn't double-count Beta
-  if (items.length >= 6) {
-    zByFactor.resMom20d = orthogonalizeVectorAgainst(zByFactor.resMom20d, zByFactor.resMom5d);
-    zByFactor.maDispersion = orthogonalizeVectorAgainst(zByFactor.maDispersion, zByFactor.resMom20d);
-    zByFactor.atrBreakout = orthogonalizeVectorAgainst(zByFactor.atrBreakout, zByFactor.resMom5d);
+  // Simplified Barra 4-style neutralization + Modified Gram-Schmidt orthogonalization across universe
+  const barraCtx = buildBarraStyleMatrix(
+    items.map((it) => ({
+      symbol: it.symbol,
+      sector: it.sector,
+      beta: it.beta ?? 1.0,
+      logSize: it.advUsd && it.advUsd > 0 ? Math.log(it.advUsd) : 0,
+      volPct: it.atr14Pct ?? 2.2,
+    }))
+  );
+
+  let barraNeutralized = false;
+  let collinearityBefore = 0;
+  let collinearityAfter = 0;
+
+  if (enableOrthogonalization && items.length >= 6) {
+    // Prioritize factors by absolute live ICIR so the highest-signal factors keep full variance
+    const priorityOrder = [...ALPHA_FACTOR_KEYS].sort(
+      (a, b) => Math.abs(icirMap[b]?.icir ?? 0) - Math.abs(icirMap[a]?.icir ?? 0)
+    );
+    const ortho = orthogonalizeFactorMatrix({
+      factors: zByFactor,
+      priorityOrder,
+      barraDesignMatrix: enableBarraNeutralization && items.length >= 8 ? barraCtx.designMatrix : undefined,
+    });
+    for (const k of ALPHA_FACTOR_KEYS) {
+      if (ortho.matrix[k]) zByFactor[k] = ortho.matrix[k];
+    }
+    barraNeutralized = ortho.barraNeutralized;
+    collinearityBefore = ortho.avgPairwiseCorrBefore;
+    collinearityAfter = ortho.avgPairwiseCorrAfter;
   }
 
   for (let i = 0; i < items.length; i++) {
@@ -785,9 +838,13 @@ export function evaluateCrossSectionalAlpha(params: {
     // Expected 5D alpha in bps scaled by asset volatility and composite Z-score
     const expectedAlphaBps = Math.round(Math.abs(compositeZ) * atr * 52);
     const feeBps = it.feeBps ?? 10; // round-trip commission ~10 bps
+    const liveSpreadBps =
+      it.microstructure?.available && typeof it.microstructure.spreadBps === 'number'
+        ? it.microstructure.spreadBps
+        : it.spreadBps;
     const halfSpreadBps =
-      typeof it.spreadBps === 'number' && Number.isFinite(it.spreadBps) && it.spreadBps > 0
-        ? Math.min(35, it.spreadBps * 0.5)
+      typeof liveSpreadBps === 'number' && Number.isFinite(liveSpreadBps) && liveSpreadBps > 0
+        ? Math.min(35, liveSpreadBps * 0.5)
         : 2.5;
     const advUsd = Math.max(250_000, it.advUsd ?? 25_000_000);
     const orderUsd = Math.max(10_000, it.orderNotionalUsd ?? 40_000);
@@ -821,6 +878,10 @@ export function evaluateCrossSectionalAlpha(params: {
       maxHoldingCorr: 0,
       correlatedWith: null,
       sectorNeutralized: neutralizedFlags[i] ?? false,
+      barraNeutralized,
+      collinearityBefore,
+      collinearityAfter,
+      barraStyle: barraCtx.exposures[i],
       gateReason: !passesTCA
         ? `净预期Alpha(${netAlphaBps}bps)不足以覆盖交易成本(${estimatedCostBps}bps)`
         : null,

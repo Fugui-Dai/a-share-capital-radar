@@ -1,3 +1,5 @@
+import { roundPriceExact } from './financial-math';
+
 export type AllMarketTabId = 'A' | 'HK' | 'US' | 'JP' | 'KR' | 'TW' | 'FUT' | 'CRYPTO';
 export type GlobalMarketId = Exclude<AllMarketTabId, 'A'>;
 
@@ -1464,6 +1466,19 @@ const HK_BOARD_LOT_OVERRIDES: Record<string, number> = {
   '9999.HK': 100,
 };
 
+function inferDecimalsFromPrice(priceHint?: number): number {
+  if (typeof priceHint !== 'number' || !Number.isFinite(priceHint) || priceHint <= 0) {
+    return 2;
+  }
+  if (priceHint < 0.0001) return 8;
+  if (priceHint < 0.001) return 7;
+  if (priceHint < 0.01) return 6;
+  if (priceHint < 0.1) return 5;
+  if (priceHint < 1) return 4;
+  if (priceHint < 10) return 3;
+  return 2;
+}
+
 export function resolveInstrumentMicrostructure(params: {
   symbol: string;
   market: GlobalMarketId;
@@ -1474,7 +1489,11 @@ export function resolveInstrumentMicrostructure(params: {
 }): { tickSize: number; lotSize: number } {
   const sym = params.symbol.toUpperCase();
   const spec = INSTRUMENT_MAP.get(params.symbol) ?? INSTRUMENT_MAP.get(sym);
-  const decimals = Math.max(0, Math.min(8, params.decimals ?? spec?.decimals ?? 2));
+  const inferredDecimals = inferDecimalsFromPrice(params.priceHint);
+  const decimals = Math.max(
+    0,
+    Math.min(8, params.decimals ?? spec?.decimals ?? inferredDecimals)
+  );
   const defaultTick = Number(Math.pow(10, -decimals).toFixed(decimals));
 
   let tickSize = params.tickSize ?? spec?.tickSize ?? defaultTick;
@@ -1483,6 +1502,15 @@ export function resolveInstrumentMicrostructure(params: {
   }
   if (!Number.isFinite(tickSize) || tickSize <= 0) {
     tickSize = defaultTick > 0 ? defaultTick : 0.01;
+  }
+  // Safety guard: never allow a coarse tickSize (>= 10% of asset price) to clamp sub-cent tokens to 0.01
+  if (
+    typeof params.priceHint === 'number' &&
+    Number.isFinite(params.priceHint) &&
+    params.priceHint > 0 &&
+    tickSize >= params.priceHint * 0.1
+  ) {
+    tickSize = Number(Math.pow(10, -inferredDecimals).toFixed(inferredDecimals));
   }
 
   let lotSize = params.lotSize ?? spec?.lotSize;
@@ -1511,7 +1539,11 @@ export function resolveInstrumentMicrostructure(params: {
 
 export function roundToTickSize(price: number, tickSize: number): number {
   if (!Number.isFinite(price) || price <= 0) return price;
-  if (!Number.isFinite(tickSize) || tickSize <= 0) return price;
+  if (!Number.isFinite(tickSize) || tickSize <= 0) return roundPriceExact(price);
+  // Never clamp sub-cent prices up to a coarse tick (e.g. 0.004 -> 0.01)
+  if (tickSize >= price * 0.05) {
+    return roundPriceExact(price);
+  }
   const ticks = Math.round(price / tickSize);
   const snapped = Math.max(tickSize, ticks * tickSize);
   const precision = tickSize < 1 ? Math.min(8, Math.ceil(-Math.log10(tickSize)) + 1) : 2;

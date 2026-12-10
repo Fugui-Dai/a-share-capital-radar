@@ -102,12 +102,20 @@ export default function HoloBottomAnalyticsRow({
   const totalEquityRmb = isA
     ? summaryA?.totalAssets ?? 0
     : summaryG?.totalEquityRmb ?? 0;
+  const availableCashRmb = isA
+    ? summaryA?.cash ?? 0
+    : summaryG?.cashRmb ?? 0;
+  const hasAccountReady = isA ? summaryA !== null : summaryG !== null;
   const totalHoldAmountRmb = isA
     ? aPositions.reduce((sum, p) => sum + p.lastPrice * p.shares, 0)
     : gPositions.reduce((sum, p) => sum + p.notionalRmb, 0);
   const totalMarginRmb = !isA
     ? gPositions.reduce((sum, p) => sum + p.marginUsedRmb, 0)
     : 0;
+  const usedCapitalPct =
+    totalEquityRmb > 0
+      ? Math.max(0, Math.min(999, ((isA ? totalHoldAmountRmb : totalMarginRmb) / totalEquityRmb) * 100))
+      : 0;
   const pendingOrders: OmsOrder[] = isA
     ? summaryA?.pendingOrders ?? []
     : summaryG?.pendingOrders ?? [];
@@ -165,17 +173,27 @@ export default function HoloBottomAnalyticsRow({
               </button>
             </div>
           )}
-          {posCount > 0 && (
-            <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 font-mono text-xs text-slate-300">
-              <span className="font-sans text-slate-400">
-                {isA ? '总持仓金额' : '名义持仓'}
-              </span>
-              <strong className="text-sky-200">{formatRmb(totalHoldAmountRmb)}</strong>
-              {!isA && totalMarginRmb > 0 && (
+          {hasAccountReady && (
+            <div className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-500/[0.06] px-3 font-mono text-xs text-slate-300">
+              <span className="font-sans text-amber-200/80">可用余额</span>
+              <strong className="text-amber-300">{formatRmb(availableCashRmb)}</strong>
+              {posCount > 0 && (
                 <>
                   <span className="text-slate-600">|</span>
-                  <span className="font-sans text-slate-400">保证金</span>
-                  <strong className="text-amber-200">{formatRmb(totalMarginRmb)}</strong>
+                  <span className="font-sans text-slate-400">
+                    {isA ? '持仓金额' : '名义持仓'}
+                  </span>
+                  <strong className="text-sky-200">{formatRmb(totalHoldAmountRmb)}</strong>
+                  {!isA && totalMarginRmb > 0 && (
+                    <>
+                      <span className="text-slate-600">|</span>
+                      <span className="font-sans text-slate-400">保证金</span>
+                      <strong className="text-amber-200">{formatRmb(totalMarginRmb)}</strong>
+                    </>
+                  )}
+                  <span className="text-slate-600">|</span>
+                  <span className="font-sans text-slate-400">仓位</span>
+                  <strong className="text-slate-200">{usedCapitalPct.toFixed(1)}%</strong>
                 </>
               )}
             </div>
@@ -574,7 +592,7 @@ export default function HoloBottomAnalyticsRow({
                 </table>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {isA
                   ? aPositions.map((pos) => {
                       const isMan = isManualOwnedPosition(pos);
@@ -600,7 +618,7 @@ export default function HoloBottomAnalyticsRow({
                         <div
                           key={`${pos.tsCode}-${pos.positionSide ?? 'LONG'}`}
                           onClick={() => onSelectSymbol(pos.tsCode)}
-                          className={`relative cursor-pointer overflow-hidden rounded-xl border p-3.5 transition ${
+                          className={`relative min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 transition ${
                             activeSymbol === pos.tsCode
                               ? 'border-sky-400/60 bg-sky-500/12 shadow-[0_0_20px_-10px_rgba(56,189,248,0.5)]'
                               : 'border-white/[0.08] bg-[#0a0f18]/90 hover:border-white/[0.18]'
@@ -788,7 +806,7 @@ export default function HoloBottomAnalyticsRow({
                         <div
                           key={`${pos.symbol}-${pos.side}`}
                           onClick={() => onSelectSymbol(pos.symbol)}
-                          className={`relative cursor-pointer overflow-hidden rounded-xl border p-3.5 transition ${
+                          className={`relative min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3 transition ${
                             activeSymbol === pos.symbol
                               ? 'border-sky-400/60 bg-sky-500/12 shadow-[0_0_20px_-10px_rgba(56,189,248,0.5)]'
                               : 'border-white/[0.08] bg-[#0a0f18]/90 hover:border-white/[0.18]'

@@ -123,21 +123,86 @@ function fmtSignedRmb(v: number): string {
   return v > 0 ? `+¥${abs}` : v < 0 ? `-¥${abs}` : '¥0';
 }
 
-function renderMiniSparkPath(values: number[], w = 92, h = 22): { line: string; area: string } | null {
+function compressFlatRuns(values: number[], maxConsecutiveFlat = 2): number[] {
+  const clean = values.filter((v) => Number.isFinite(v));
+  if (clean.length <= 3) return clean;
+  const out: number[] = [];
+  let flatCount = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const v = clean[i];
+    const prev = out[out.length - 1];
+    if (prev !== undefined && Math.abs(v - prev) <= Math.max(1e-6, Math.abs(prev) * 1e-6)) {
+      flatCount++;
+      if (flatCount < maxConsecutiveFlat || i === clean.length - 1) {
+        out.push(v);
+      }
+    } else {
+      flatCount = 0;
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function countDistinctValues(values: number[]): number {
+  const clean = values.filter((v) => Number.isFinite(v));
+  if (clean.length === 0) return 0;
+  let distinct = 1;
+  let prev = clean[0];
+  for (let i = 1; i < clean.length; i++) {
+    if (Math.abs(clean[i] - prev) > Math.max(1e-6, Math.abs(prev) * 1e-5)) {
+      distinct++;
+      prev = clean[i];
+    }
+  }
+  return distinct;
+}
+
+function pickMeaningfulSparkSeries(
+  primaryMarketSeries: number[],
+  intradayTrail: number[],
+  dailyCurve: number[]
+): number[] {
+  if (primaryMarketSeries.length >= 4 && countDistinctValues(primaryMarketSeries) >= 3) {
+    return primaryMarketSeries;
+  }
+  const compactTrail = compressFlatRuns(intradayTrail, 2);
+  if (compactTrail.length >= 4 && countDistinctValues(compactTrail) >= 3) {
+    return compactTrail;
+  }
+  const compactCurve = compressFlatRuns(dailyCurve, 2);
+  if (compactCurve.length >= 2 && countDistinctValues(compactCurve) >= 2) {
+    return compactCurve;
+  }
+  if (compactTrail.length >= 2) return compactTrail;
+  return dailyCurve;
+}
+
+function renderMiniSparkPath(values: number[], w = 92, h = 22): { line: string; area: string; isFlat: boolean } | null {
   if (!Array.isArray(values) || values.length < 2) return null;
   const clean = values.filter((v) => Number.isFinite(v));
   if (clean.length < 2) return null;
   const lo = Math.min(...clean);
   const hi = Math.max(...clean);
-  const span = Math.max(1e-6, hi - lo);
+  const isFlat = hi - lo <= Math.max(1e-6, Math.abs(hi) * 1e-6);
+  if (isFlat) {
+    const midY = (h / 2).toFixed(1);
+    return {
+      line: `M 0,${midY} L ${w},${midY}`,
+      area: `M 0,${h} L 0,${midY} L ${w},${midY} L ${w},${h} Z`,
+      isFlat: true,
+    };
+  }
+  const span = hi - lo;
   const pts = clean.map((v, i) => {
     const x = (i / Math.max(1, clean.length - 1)) * w;
-    const y = h - 2 - ((v - lo) / span) * (h - 4);
+    const y = h - 3 - ((v - lo) / span) * (h - 6);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   return {
     line: `M ${pts.join(' L ')}`,
     area: `M 0,${h} L ${pts.join(' L ')} L ${w},${h} Z`,
+    isFlat: false,
   };
 }
 
@@ -176,12 +241,7 @@ export default function HoloHeroStage({
       .map((p) => p.pct);
     const aTrail = (summaryA?.intradayEquityTrail ?? []).map((p) => p.totalAssets);
     const aCurve = (summaryA?.equityCurve ?? []).map((p) => p.totalAssets);
-    const aSpark =
-      aIntradayIdx.length >= 4
-        ? aIntradayIdx
-        : aTrail.length >= 2
-          ? aTrail
-          : aCurve;
+    const aSpark = pickMeaningfulSparkSeries(aIntradayIdx, aTrail, aCurve);
 
     const globalBuckets: {
       market: string;
@@ -246,7 +306,11 @@ export default function HoloHeroStage({
       }
       const mTrail = (acc?.intradayEquityTrail ?? []).map((p) => p.totalAssets);
       const mCurve = (acc?.equityCurve ?? []).map((p) => p.totalAssets);
-      const flagshipCloses = globalFeeds?.assets[m]?.[0]?.recentCloses?.slice(-20) ?? [];
+      const marketAssets = globalFeeds?.assets[m] ?? [];
+      const bestFlagship = marketAssets.find(
+        (a) => Array.isArray(a.recentCloses) && a.recentCloses.length >= 6 && countDistinctValues(a.recentCloses.slice(-20)) >= 4
+      );
+      const flagshipCloses = bestFlagship?.recentCloses?.slice(-20) ?? [];
       byMarket[m] = {
         market: m,
         label: MARKET_SHORT[m],
@@ -255,12 +319,7 @@ export default function HoloHeroStage({
         returnPct: acc?.totalReturnPct ?? 0,
         positionsCount: acc?.positions.length ?? 0,
         openNow: Boolean(driver?.sessionOpen),
-        sparkValues:
-          flagshipCloses.length >= 4
-            ? flagshipCloses
-            : mTrail.length >= 2
-              ? mTrail
-              : mCurve,
+        sparkValues: pickMeaningfulSparkSeries(flagshipCloses, mTrail, mCurve),
       };
     }
 
@@ -792,13 +851,14 @@ export default function HoloHeroStage({
 
                 {spark ? (
                   <svg viewBox="0 0 96 22" preserveAspectRatio="none" className="mt-1.5 h-[20px] w-full">
-                    <path d={spark.area} fill={strokeCol} fillOpacity="0.12" />
+                    <path d={spark.area} fill={strokeCol} fillOpacity={spark.isFlat ? '0.05' : '0.12'} />
                     <path
                       d={spark.line}
                       fill="none"
                       stroke={strokeCol}
                       strokeWidth="1.4"
                       strokeLinecap="round"
+                      strokeDasharray={spark.isFlat ? '3 3' : undefined}
                       vectorEffect="non-scaling-stroke"
                     />
                   </svg>

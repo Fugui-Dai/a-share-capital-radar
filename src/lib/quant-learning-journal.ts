@@ -6,6 +6,13 @@ import {
   type TradeAutopsyReport,
 } from './trade-autopsy-engine';
 import {
+  computeBanditPodRouting,
+  computeFourDimensionalAttribution,
+  evaluateNegativeIcShield,
+  type BanditPodRoutingResult,
+  type FourDimensionalAttributionReport,
+} from './pod-bandit-router';
+import {
   ALL_MARKET_TABS,
   GLOBAL_MARKET_IDS,
   GLOBAL_MARKET_META,
@@ -77,6 +84,9 @@ export interface QuantLearningEntry {
   factorIcRank: LearningFactorIcItem[];
   actionChecklist: string[];
   autopsyReport?: TradeAutopsyReport;
+  attribution4D?: FourDimensionalAttributionReport;
+  banditRouting?: BanditPodRoutingResult;
+  negativeIcShields?: Array<{ market: AllMarketTabId; marketLabel: string; shields: string[] }>;
 }
 
 export interface QuantLearningJournalStore {
@@ -190,6 +200,9 @@ interface UnifiedClosedTrade {
   date: string;
   symbol: string;
   name: string;
+  side: 'LONG' | 'SHORT';
+  feeRmb: number;
+  notionalRmb: number;
   actor: 'AI' | 'MANUAL';
   sleeveId: StrategySleeveId;
   realizedPnlRmb: number;
@@ -216,7 +229,11 @@ function collectRealClosedTrades(): {
   };
 
   for (const t of summaryA.trades ?? []) {
-    if (t.side === 'SELL' && typeof t.realizedPnl === 'number' && Number.isFinite(t.realizedPnl)) {
+    if (
+      (t.side === 'SELL' || t.side === 'COVER_SHORT') &&
+      typeof t.realizedPnl === 'number' &&
+      Number.isFinite(t.realizedPnl)
+    ) {
       trades.push({
         id: `A-${t.id}`,
         market: 'A',
@@ -224,6 +241,9 @@ function collectRealClosedTrades(): {
         date: t.date || t.time.slice(0, 10),
         symbol: t.tsCode,
         name: t.name,
+        side: t.side === 'COVER_SHORT' ? 'SHORT' : 'LONG',
+        feeRmb: (t.fee ?? 0) + (t.stampDuty ?? 0),
+        notionalRmb: t.amount ?? 0,
         actor: t.actor ?? 'AI',
         sleeveId: t.actor === 'MANUAL' ? 'manual' : t.strategyId ?? 'trend_cta',
         realizedPnlRmb: t.realizedPnl,
@@ -263,6 +283,9 @@ function collectRealClosedTrades(): {
           date: tr.date || tr.time.slice(0, 10),
           symbol: tr.symbol,
           name: tr.name,
+          side: tr.side === 'COVER_SHORT' ? 'SHORT' : 'LONG',
+          feeRmb: tr.feeRmb ?? 0,
+          notionalRmb: tr.notionalRmb ?? 0,
           actor: tr.actor ?? 'AI',
           sleeveId: tr.actor === 'MANUAL' ? 'manual' : tr.strategyId ?? 'trend_cta',
           realizedPnlRmb: tr.realizedPnlRmb,
@@ -524,6 +547,44 @@ export async function generateQuantLearningEntry(
     marketLabels: marketLabelsMap,
   });
 
+  const attribution4D = computeFourDimensionalAttribution(
+    periodTrades.map((t) => ({
+      realizedPnlRmb: t.realizedPnlRmb,
+      feeRmb: t.feeRmb,
+      notionalRmb: t.notionalRmb,
+      side: t.side,
+      mfePct: t.mfePct,
+      maePct: t.maePct,
+      returnPct: t.realizedPnlRmb >= 0 ? (t.mfePct ?? null) : (t.maePct ?? null),
+      reason: t.reason,
+    }))
+  );
+
+  const negativeIcShields: Array<{
+    market: AllMarketTabId;
+    marketLabel: string;
+    shields: string[];
+  }> = [];
+  for (const m of ALL_MARKET_TABS) {
+    const sh = evaluateNegativeIcShield(playbook.active.factorScorecards?.[m]);
+    if (sh.triggeredShields.length > 0) {
+      negativeIcShields.push({
+        market: m,
+        marketLabel: marketLabelsMap[m],
+        shields: sh.triggeredShields,
+      });
+    }
+  }
+
+  const banditRouting = computeBanditPodRouting({
+    trades: periodTrades.map((t) => ({
+      strategyId: t.sleeveId,
+      realizedPnlRmb: t.realizedPnlRmb,
+      rMultiple: t.rMultiple,
+    })),
+    regime: overallWinRatePct !== null && overallWinRatePct < 35 ? 'CHOP' : 'TREND',
+  });
+
   return {
     id: `${cadence}-${periodKey}`,
     cadence,
@@ -542,6 +603,9 @@ export async function generateQuantLearningEntry(
     factorIcRank: factorIcRank.slice(0, 8),
     actionChecklist,
     autopsyReport,
+    attribution4D,
+    banditRouting,
+    negativeIcShields,
   };
 }
 
@@ -688,6 +752,37 @@ export function renderLearningEntryMarkdown(entry: QuantLearningEntry): string {
           '```text',
           entry.autopsyReport.aiUpgradePrompt,
           '```',
+          '',
+        ]
+      : []),
+    ...(entry.attribution4D
+      ? [
+          '## 七、华尔街四维机构归因与 Online Bandit 多策略路由',
+          `- **方向 Beta 拆解**：多头 ¥${entry.attribution4D.longPnlRmb.toLocaleString('zh-CN')} / 空头 ¥${entry.attribution4D.shortPnlRmb.toLocaleString('zh-CN')}（${entry.attribution4D.directionalTiltLabel}）`,
+          `- **执行摩擦损耗**：手续费+滑点估算 ¥${entry.attribution4D.executionFrictionRmb.toLocaleString('zh-CN')}${entry.attribution4D.frictionDragPctOfGross !== null ? `（占毛收益 ${entry.attribution4D.frictionDragPctOfGross}%）` : ''}`,
+          `- **止盈止损效率**：MFE 捕获率 ${entry.attribution4D.avgMfeCapturePct !== null ? `${entry.attribution4D.avgMfeCapturePct}%` : '--'} · 噪波洗损占比 ${entry.attribution4D.whipsawLossRatePct !== null ? `${entry.attribution4D.whipsawLossRatePct}%` : '--'} · 纯 Alpha 质量分 ${entry.attribution4D.alphaQualityScore}/100`,
+          `- **诊断结论**：${entry.attribution4D.diagnosis}`,
+          '',
+        ]
+      : []),
+    ...(entry.banditRouting
+      ? [
+          '### Online Bandit 子策略 Pod 实时资金路由权重',
+          '| 策略 Pod | 样本 | 胜率 | 均R期望 | 建议权重 | 实时缩放 | 路由说明 |',
+          '| --- | ---: | ---: | ---: | ---: | ---: | --- |',
+          ...entry.banditRouting.summaryList.map(
+            (p) =>
+              `| ${p.label} | ${p.samples} | ${p.winRatePct !== null ? `${p.winRatePct}%` : '--'} | ${p.expectancyR !== null ? `${p.expectancyR}R` : '--'} | ${p.targetWeightPct}% | ${p.sizingMultiplier.toFixed(2)}x | ${p.note} |`
+          ),
+          '',
+        ]
+      : []),
+    ...(entry.negativeIcShields && entry.negativeIcShields.length > 0
+      ? [
+          '### 负 IC 因子自动熔断保护（实时降权）',
+          ...entry.negativeIcShields.map(
+            (s) => `- **${s.marketLabel}**：${s.shields.join('；')}`
+          ),
           '',
         ]
       : []),

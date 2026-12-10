@@ -28,6 +28,7 @@ import { evaluateStockNewsImpact, getCachedNewsHeadlines } from './news-catalyst
 import { getActiveTrainedModel, predictMetaWinProbability } from './quant-ml-trainer';
 import { registerServerCacheClearer } from './server-cache-registry';
 import { getStrategyPlaybook, type FactorMultiplierSet } from './strategy-playbook';
+import { evaluateNegativeIcShield } from './pod-bandit-router';
 
 export interface DailyBar {
   high: number;
@@ -1985,11 +1986,17 @@ export function buildAssetFactor(
   }
 
   // Multi-factor Quantitative Long / Short Scoring driven by data/strategy-playbook.json
-  const pb = getStrategyPlaybook().active;
+  const pbStore = getStrategyPlaybook();
+  const pb = pbStore.active;
   const gf = pb.globalAsset;
   const mult = params.overrideMultipliers ?? pb.marketMultipliers[spec.market];
-  const tW = mult?.trendScale ?? 1;
-  const mW = mult?.momentumScale ?? 1;
+  // Negative-IC Circuit Breaker: automatically dampens trend/momentum factors when realized IC <= -0.15
+  const icShield = params.overrideMultipliers
+    ? null
+    : evaluateNegativeIcShield(pb.factorScorecards?.[spec.market]);
+  const tW = (mult?.trendScale ?? 1) * (icShield?.trendShieldScale ?? 1);
+  const mW = (mult?.momentumScale ?? 1) * (icShield?.momentumShieldScale ?? 1);
+  const flowShieldW = icShield?.flowShieldScale ?? 1;
   const macW = mult?.macroOrNewsScale ?? 1;
 
   let longScore = gf.baseScore;
@@ -2040,8 +2047,8 @@ export function buildAssetFactor(
   else if (changePct >= 2.2) momShort += gf.intradayCounterPenalty;
 
   // 高阶因子 1：MA20 乖离过热拦截与缩量回踩加分（防追高接盘）
-  if (ma20 !== null && ma20 > 0) {
-    const ma20BiasPct = ((price - ma20) / ma20) * 100;
+  const ma20BiasPct = ma20 !== null && ma20 > 0 ? ((price - ma20) / ma20) * 100 : null;
+  if (ma20BiasPct !== null) {
     if (ma20BiasPct > 12) {
       momLong -= Math.min(8, (ma20BiasPct - 12) * 0.8);
     } else if (ma20BiasPct < -12) {
@@ -2050,6 +2057,21 @@ export function buildAssetFactor(
       trendLong += 3.0 * tW;
     } else if (trendRegime === 'STRONG_DOWN' && ma20BiasPct <= 1.5 && ma20BiasPct >= -3.5) {
       trendShort += 3.0 * tW;
+    }
+  }
+
+  // 负动量/负趋势 IC 市场自动启用「均值回归反转确认」补偿（治好震荡扫损市场追涨送人头）
+  if (icShield?.preferMeanReversion) {
+    const revPts = icShield.reversionBonusPoints;
+    const oversoldPullback =
+      (rsi14 !== null && rsi14 <= 36) || (ma20BiasPct !== null && ma20BiasPct <= -3.5);
+    const overboughtStretch =
+      (rsi14 !== null && rsi14 >= 66) || (ma20BiasPct !== null && ma20BiasPct >= 4.5);
+    if (oversoldPullback && changePct >= -1.0 && changePct <= 3.5) {
+      flowLong += revPts;
+    }
+    if (overboughtStretch && changePct <= 1.0 && changePct >= -3.5) {
+      flowShort += revPts;
     }
   }
 
@@ -2100,16 +2122,16 @@ export function buildAssetFactor(
     else if (rsi14 < 26) momShort += gf.rsiExtremePenalty;
   }
 
-  // Crypto Perpetual Funding Rate Crowd Guard
+  // Crypto Perpetual Funding Rate Crowd Guard (respects negative-IC flow shield)
   if (typeof params.fundingRatePct === 'number') {
     if (params.fundingRatePct > 0.04) {
-      flowLong += gf.fundingCrowdedLongPenalty * macW; // Retail long leverage too crowded
-      flowShort += gf.fundingCrowdedShortBonus * macW;
+      flowLong += gf.fundingCrowdedLongPenalty * macW * flowShieldW; // Retail long leverage too crowded
+      flowShort += gf.fundingCrowdedShortBonus * macW * flowShieldW;
     } else if (params.fundingRatePct < -0.025) {
-      flowShort += gf.fundingCrowdedLongPenalty * macW; // Squeeze risk
-      flowLong += (gf.fundingCrowdedShortBonus + 1) * macW;
+      flowShort += gf.fundingCrowdedLongPenalty * macW * flowShieldW; // Squeeze risk
+      flowLong += (gf.fundingCrowdedShortBonus + 1) * macW * flowShieldW;
     } else if (params.fundingRatePct >= -0.005 && params.fundingRatePct <= 0.02) {
-      flowLong += 3;
+      flowLong += 3 * flowShieldW;
     }
   }
 

@@ -43,6 +43,7 @@ import type { EvolvedMarketStrategyProfile } from '@/lib/strategy-evolution';
 import type { StrategyPlaybookSpec } from '@/lib/strategy-playbook';
 import { QuantEquityChartCanvas, QuantUnderwaterChartCanvas } from './QuantChartCanvas';
 import QuantLearningJournalCard from './QuantLearningJournalCard';
+import InstitutionalCockpitCard from './InstitutionalCockpitCard';
 
 interface StrategyLabWorkspaceProps {
   activeMarket: AllMarketTabId;
@@ -595,6 +596,7 @@ export default function StrategyLabWorkspace({
       {/* Tab 1: 6-Sleeve Allocation Matrix + Portfolio Risk Guardrails */}
       {labTab === 'config' && (
       <div className="space-y-3">
+        <InstitutionalCockpitCard activeMarket={activeMarket} />
         {/* Institutional One-Click Strategy Style Presets */}
         <div className="v4-luminous-card flex flex-col gap-2 rounded-2xl px-4 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-2">
