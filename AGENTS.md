@@ -25,12 +25,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   npm test; if ($?) { npx tsc --noEmit }; if ($?) { npm run lint }; if ($?) { npm run build }
   ```
 - **启动生产服务**：`npx next start -p 3000`
-- **Windows 启动器规范**：[`启动A股资金雷达.bat`](启动A股资金雷达.bat) 通过 [`scripts/dev-banner.mjs`](scripts/dev-banner.mjs)（`--check-mode`）检测 `.next/BUILD_ID` 新鲜度自动决策走 `npm run start` 还是 `npm run dev`。
+- **Windows 一键启动器（零输入双脚本）**：
+  - [`启动A股资金雷达-生产极速版.bat`](启动A股资金雷达-生产极速版.bat)：自动清理 3000 端口旧进程，检测 `.next/BUILD_ID` 新鲜度自动增量构建后运行 `npm run start`（日常盯盘推荐）。
+  - [`启动A股资金雷达-开发热更新版.bat`](启动A股资金雷达-开发热更新版.bat)：自动清理 3000 端口与 `.next\dev\lock` 后运行 `npm run dev`（改代码热更新专用）。
+  - [`scripts/dev-banner.mjs`](scripts/dev-banner.mjs) 自动过滤 `198.18.*` / `Meta` / `Clash` / `TUN` 虚拟网卡，仅打印真实局域网 IP。
 - **PowerShell & `.bat` 批处理环境铁律**：
   1. Windows PowerShell 5.1 **不支持 `&&` 或 `||`**，串联命令统一使用 `; if ($?) { ... }`。
   2. 执行 `npm run build` 前**必须先停止**占用 `.next` 目录与 `3000` 端口的 `next start` / `next dev` **Node 后台进程**（注意过滤条件必须带 `Name = 'node.exe'`，禁止误杀当前 PowerShell 进程）。
   3. **`.bat` 脚本必须严格为纯 7-bit ASCII + 严格 Windows CRLF (`\r\n`) + 无 BOM**：严禁将 UTF-8 中文直接写入 `.bat` 命令行或 `title` / `choice`（避免 `cmd.exe` 解析报错 `EXIT=255` 一闪而过）；所有中文终端交互文案统一交由 Node 脚本（`scripts/dev-banner.mjs --notice=...`）以 `chcp 65001` 打印。
-  4. **禁止随意启动服务**：`npm run dev`、`npx next start` 及 `启动A股资金雷达.bat` 仅在用户明确下达启动指令时方可执行。
+  4. **禁止随意启动服务**：`npm run dev`、`npx next start` 及 `.bat` 启动器仅在用户明确下达启动指令时方可执行。
 
 ---
 
@@ -73,6 +76,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - 支持前端自动巡检与 **服务端后台 24h 守护（`src/lib/server-autopilot.ts` + `/api/paper/server-daemon`）**，开启服务端守护后关闭浏览器标签页仍能在本地 Node 进程存活期间持续执行巡检与风控。
   - **人工下单默认 `owner = 'MANUAL'` 受保护，AI 严禁对其进行自动止损、止盈、减仓或强平**；所有账本严格运行于纯本地 `data/*.json` 并经 `withPaperAccountLock` / `withGlobalPaperLock` 原子写盘（`.bak.json` → `.tmp` → 重命名），**严禁接入任何真实券商资金接口**。
   - `docs/STRATEGY_FACTORS.md` 为 `data/strategy-playbook.json` 与 `data/strategy-evolution.json` 自动同步输出产物，手改前务必核对其自动生成机制。
+- **国内直连多源降级与防缓存陈旧铁律（Windows Node.js `fetch` 不走系统代理）**：
+  - 上游容灾优先级：美股/港股/外盘期货主走 **新浪财经 (`hq.sinajs.cn` / `US_MinKService` / `MoneyFlow`) + 腾讯财经 (`qt.gtimg.cn` / `web.ifzq.gtimg.cn`)**；日韩走 **Naver Finance（25/批分波次防 429，日股兼容含字母代码如 `130A.T`）**；台股走 **TWSE（支持 `.TW`→`tse_` 与 `.TWO`→`otc_`，40/批分批）**；加密走 **OKX + Gate.io 全链路兜底（行情/热币池/全周期 K 线/五档盘口/逐笔）**。
+  - 禁止将 `dataHealthy` 死绑在 Yahoo 20 日历史 K 线上：只要实时现货价与实时汇率有效即允许行情健康与人工下单；所有外部 `fetch` 与 `.json()` 必须捕获异常优雅降级，严禁向前端抛 HTTP 500。
+  - `getGlobalMarketFeedBundle` 保持 `in-flight` Promise 去重防并发惊群；前端 K 线定时轮询失败/返回空数组时必须保留当前 `prev.bars` 防闪白；所有 GET API 统一经 `withTenantRoute` 注入 `Cache-Control: no-store, max-age=0`。
+- **多租户访客沙箱隔离与全方向 Pre-Trade 风控**：
+  - 本机（`localhost` / `127.0.0.1` / `::1`）读写 `data/`，非回环访问由 `src/proxy.ts` 自动签发 `qr_uid` HttpOnly Cookie 隔离至 `data/users/<qr_uid>/`，`proxy.ts` 与 `tenant-context.ts` 须一致校验 `x-forwarded-for`/`x-real-ip`。
+  - 所有 API 路由必须包裹 `withTenantRoute`；任何写主机共享文件（`docs/STRATEGY_FACTORS.md`、`data/strategy-playbook.json`）或影响全服配置的写操作必须加 `ownerOnly: true` / `isCurrentTenantOwner()` 守卫；租户写锁 `finally` 需及时清理空闲键。
+  - A 股融券做空（`SHORT_OPEN`）与买入（`BUY`）同等强制接入 `evaluatePreTradeGate` 事前风控门控；全球开仓杠杆必须校验 `Number.isFinite`。
 
 ### 2. Next.js 16 与 React 19 渲染规范（零告警）
 - **严禁在 `'use client'` 首屏渲染或 `useState(() => ...)` 初始化时调用 `Date.now()` / `new Date()`**：由于启用 `cacheComponents`，在渲染期调用会立即触发报错。所有倒计时、时间戳、动态交易时段判定统一初始化为静态字面量并在 `useEffect` / `requestAnimationFrame` 中更新。
@@ -83,9 +94,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - 高对比暗黑工作台（`#05070B` 画布 / `.v5-hud-panel` 精密钛金微角标 / 支持 `data-theme="bloomberg"` 琥珀切换），文字与数据底板保持安静哑光高可读，光学发光特效（3D 粒子球、突触光束、激光深度条、磷光曲线、12 因子发光阵）严格局限在核心数据视觉体上，绝不干扰中文字符识别。
   - **多空方向与盈亏红绿彻底解耦**：**做多/买涨 = 天蓝 (`sky`)**、**做空/买跌 = 紫曜 (`purple`)**；**盈亏与涨跌始终遵循中国惯例：红涨/赚 (`red-400`)、绿跌/亏 (`emerald-400`)**。
 - **防裁切、完整折行与 Zero-CLS**：瓦片与标签卡片禁止小屏底边裁切（保持 `min-h-[92px] overflow-visible` 与充分换行，清理 `text-[8px]`/`text-[9px]` 过小字号）；动态报错与提示走悬浮 Toast。
+- **交付前主动全量自查（严禁只修截图单点、等用户反复提 Bug）**：
+  - 每次涉及 UI 或数据链路改动后，必须主动从 **4 个断点（375px H5 / 1024px / 1280px 笔记本 / 1536px+）** 审查：短按钮/徽章/涨跌幅必须带 `whitespace-nowrap shrink-0`、横向滚动容器必须带 `min-w-0 max-w-full`、窄列不触发竖排折行或整页横向溢出；交易台保持 `1280px (xl:) 3 列 / 1536px+ (2xl:) 4 列`。
+  - 所有数字/持仓量/金额展示必须带 `Number.isFinite` 防护与紧凑格式化（杜绝 `¥NaN` 或超长小数撑破卡片）。
+  - `preserveAspectRatio="none"` 的 SVG 内严禁直接放 `<circle>`/`<text>`（圆点外置为 HTML `<span>` 并与 `<svg>` 共享无 padding 的 `relative` 容器，折线补 `vectorEffect="non-scaling-stroke"`）；`lightweight-charts` 成交量 `> 1e12` 必须比例缩放防分屏崩溃，同根 K 线同向多次成交合并为单角标（如 `AI·平×18`）。
 - **零 Emoji 图标与 60fps 节电准则**：图标统一使用 `lucide-react`；弹窗开启时必须传 `paused` 暂停后台 Canvas 动画，并严格在 `@media (prefers-reduced-motion: reduce)` 下静止。
 
 ### 4. 代码安全、进程启动与 Git 铁律（最高优先级）
-- **严禁随意启动服务或后台进程（除非用户明确要求启动）**：未经用户在当前对话中明确下达指令，**绝对禁止**擅自驻留启动 `npm run dev`、`npx next start` 或 `启动A股资金雷达.bat`；开发完结后仅做 `npm test`、`npx tsc --noEmit`、`npm run lint`、`npm run build` 验证并确保端口 `3000` 清空或按需收尾。
+- **严禁随意启动服务或后台进程（除非用户明确要求启动）**：未经用户在当前对话中明确下达指令，**绝对禁止**擅自驻留启动 `npm run dev`、`npx next start` 或 `.bat` 启动器；开发完结后仅做 `npm test`、`npx tsc --noEmit`、`npm run lint`、`npm run build` 验证并确保端口 `3000` 清空或按需收尾。
 - 绝不向浏览器暴露 `Tushare Token`；
 - **严禁自动执行 `git commit` 或 `git push`**：未经用户在当前对话明确下达提交/推送指令，所有工作区修改均保留未提交状态交付用户验收。
