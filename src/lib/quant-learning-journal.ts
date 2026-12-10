@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { getCurrentTenantId, getTenantDataDir } from './tenant-context';
+import { getCurrentTenantId, getTenantDataDir, isCurrentTenantOwner } from './tenant-context';
+import {
+  buildTradeAutopsyReport,
+  type TradeAutopsyReport,
+} from './trade-autopsy-engine';
 import {
   ALL_MARKET_TABS,
   GLOBAL_MARKET_IDS,
@@ -72,6 +76,7 @@ export interface QuantLearningEntry {
   mistakeBook: LearningMistakeItem[];
   factorIcRank: LearningFactorIcItem[];
   actionChecklist: string[];
+  autopsyReport?: TradeAutopsyReport;
 }
 
 export interface QuantLearningJournalStore {
@@ -487,6 +492,38 @@ export async function generateQuantLearningEntry(
     );
   }
 
+  const marketLabelsMap: Record<AllMarketTabId, string> = {
+    A: 'A股',
+    HK: GLOBAL_MARKET_META.HK.shortLabel,
+    US: GLOBAL_MARKET_META.US.shortLabel,
+    JP: GLOBAL_MARKET_META.JP.shortLabel,
+    KR: GLOBAL_MARKET_META.KR.shortLabel,
+    TW: GLOBAL_MARKET_META.TW.shortLabel,
+    FUT: GLOBAL_MARKET_META.FUT.shortLabel,
+    CRYPTO: GLOBAL_MARKET_META.CRYPTO.shortLabel,
+  };
+  const autopsyReport = buildTradeAutopsyReport({
+    trades: periodTrades.map((t) => ({
+      id: t.id,
+      market: t.market,
+      marketLabel: t.marketLabel,
+      symbol: t.symbol,
+      name: t.name,
+      realizedPnlRmb: t.realizedPnlRmb,
+      returnPct:
+        t.realizedPnlRmb >= 0
+          ? (t.mfePct ?? 0)
+          : (t.maePct ?? 0),
+      rMultiple: t.rMultiple,
+      mfePct: t.mfePct,
+      maePct: t.maePct,
+      holdMinutes: t.holdMinutes,
+      exitReason: t.reason,
+    })),
+    scorecards: playbook.active.factorScorecards,
+    marketLabels: marketLabelsMap,
+  });
+
   return {
     id: `${cadence}-${periodKey}`,
     cadence,
@@ -504,6 +541,7 @@ export async function generateQuantLearningEntry(
     mistakeBook: mistakeBook.slice(0, 8),
     factorIcRank: factorIcRank.slice(0, 8),
     actionChecklist,
+    autopsyReport,
   };
 }
 
@@ -526,6 +564,20 @@ export async function upsertLearningEntry(
       .slice(0, 60);
     store.updatedAt = new Date().toISOString();
     saveLearningJournal(store);
+    // 仅主机同步输出周期性《策略进阶诊断与代码升级建议书》，访客沙箱不碰主机 docs/
+    if (isCurrentTenantOwner()) {
+      try {
+        const docsDir = path.join(process.cwd(), 'docs');
+        if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(docsDir, 'STRATEGY_UPGRADE_BRIEF.md'),
+          renderLearningEntryMarkdown(entry),
+          'utf8'
+        );
+      } catch {
+        // non-fatal
+      }
+    }
     return { entry, store };
   });
 }
@@ -616,6 +668,29 @@ export function renderLearningEntryMarkdown(entry: QuantLearningEntry): string {
     '## 五、下一阶段可执行纪律清单',
     ...entry.actionChecklist.map((item, idx) => `${idx + 1}. ${item}`),
     '',
+    ...(entry.autopsyReport
+      ? [
+          '## 六、6 维错题归因与双层升级提案',
+          '| 归因标签 | 笔数 | 占比 | 净盈亏 |',
+          '| --- | ---: | ---: | ---: |',
+          ...entry.autopsyReport.buckets.map(
+            (b) =>
+              `| ${b.label} | ${b.count} | ${b.sharePct}% | ${b.netPnlRmb >= 0 ? '+' : ''}¥${b.netPnlRmb.toLocaleString('zh-CN')} |`
+          ),
+          '',
+          '### 分层升级建议（Layer 1 自动参数调优 vs Layer 2 代码/新因子迭代）',
+          ...entry.autopsyReport.proposals.map(
+            (p) =>
+              `- **[${p.priority} · ${p.layer === 'LAYER2_CODE' ? 'Layer 2 代码升级' : 'Layer 1 参数调优'}] ${p.title}**：${p.evidence} → ${p.action}`
+          ),
+          '',
+          '### 可直接发给 AI 程序员的下一轮升级提示词',
+          '```text',
+          entry.autopsyReport.aiUpgradePrompt,
+          '```',
+          '',
+        ]
+      : []),
   ];
   return lines.join('\n');
 }

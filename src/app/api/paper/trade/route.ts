@@ -677,12 +677,19 @@ async function handlePOST(req: NextRequest) {
 
     if (action === 'TOGGLE_POSITION_OWNER') {
       const tsCode = normalizeToTsCode(String(body?.tsCode ?? body?.symbol ?? ''));
+      const positionSideRaw = String(body?.positionSide ?? '').toUpperCase();
+      const targetSide =
+        positionSideRaw === 'SHORT' ? 'SHORT' : positionSideRaw === 'LONG' ? 'LONG' : null;
       const nextOwner: 'AI' | 'MANUAL' =
         String(body?.owner ?? '').toUpperCase() === 'AI' ? 'AI' : 'MANUAL';
       if (!tsCode) return NextResponse.json({ error: '缺少标的代码' }, { status: 400 });
       const outcome = await withPaperAccountLock(async () => {
         let account = readPaperAccount();
-        const idx = account.positions.findIndex((p) => p.tsCode === tsCode);
+        const idx = account.positions.findIndex(
+          (p) =>
+            p.tsCode === tsCode &&
+            (!targetSide || (p.positionSide ?? 'LONG') === targetSide)
+        );
         if (idx < 0) return { ok: false as const, error: `未持有 ${tsCode}` };
         const pos = account.positions[idx];
         account.positions[idx] = { ...pos, owner: nextOwner };

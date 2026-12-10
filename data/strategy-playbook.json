@@ -1,0 +1,1342 @@
+{
+  "version": 1,
+  "docsFile": "docs/STRATEGY_FACTORS.md",
+  "baseline": {
+    "aShareEtf": {
+      "baseScore": 42,
+      "volumeRatioMult": 18,
+      "volumeRatioCap": 22,
+      "alertBonus": 16,
+      "watchBonus": 7,
+      "sweetSpotBonus": 10,
+      "weakPullbackPenalty": -10,
+      "chasePenalty": -14,
+      "resonanceBonus": 6
+    },
+    "aShareStock": {
+      "baseScore": 40,
+      "mainNetSqrtMult": 8,
+      "mainNetCap": 22,
+      "noMainFlowPenalty": -14,
+      "superLargeMult": 2.5,
+      "superLargeCap": 12,
+      "lhbBonus": 4,
+      "streakPerDayMult": 4,
+      "streakBaseBonus": 4,
+      "streakCap": 14,
+      "topSectorBonus": 8,
+      "sweetSpotBonus": 10,
+      "sharpDropPenalty": -16,
+      "mildDropPenalty": -8
+    },
+    "aShareRegime": {
+      "limitDownVetoCount": 18,
+      "minSealRatePct": 55,
+      "minBreadthPct": 32,
+      "defaultStopLossPct": 5.5,
+      "defaultTrailingDropPct": 3.5
+    },
+    "globalAsset": {
+      "baseScore": 46,
+      "strongTrendBonus": 16,
+      "strongTrendCounterPenalty": -20,
+      "mildTrendBonus": 8,
+      "mildTrendCounterPenalty": -10,
+      "chopPenalty": -12,
+      "ret5dBonus": 6,
+      "ret5dOverextendedPenalty": -10,
+      "ret20dBonus": 6,
+      "intradayConfirmBonus": 5,
+      "intradayCounterPenalty": -10,
+      "pullbackSupportBonus": 4,
+      "rsiSweetBonus": 5,
+      "rsiExtremePenalty": -14,
+      "fundingCrowdedLongPenalty": -15,
+      "fundingCrowdedShortBonus": 5,
+      "vixHighLongPenalty": -12,
+      "vixHighShortBonus": 10
+    },
+    "guardrails": {
+      "minSampleCount": 6,
+      "maxSingleFactorDelta": 0.08,
+      "factorScaleMin": 0.65,
+      "factorScaleMax": 1.35,
+      "minHoldMinutesBase": 5,
+      "deleverageHysteresisPct": 8
+    },
+    "marketMultipliers": {
+      "A": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "HK": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "US": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "JP": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "KR": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "TW": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "FUT": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "CRYPTO": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      }
+    },
+    "candidateMultipliers": {
+      "A": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "HK": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "US": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "JP": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "KR": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "TW": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "FUT": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "CRYPTO": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      }
+    },
+    "regimeMemory": {
+      "A": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "HK": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "US": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "JP": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "KR": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "TW": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "FUT": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "CRYPTO": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      }
+    },
+    "exitCalibrations": {
+      "A": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "HK": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "US": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "JP": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "KR": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "TW": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "FUT": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "CRYPTO": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      }
+    },
+    "factorScorecards": {
+      "A": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "HK": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "US": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "JP": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "KR": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "TW": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "FUT": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "CRYPTO": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      }
+    },
+    "shadowValidations": {
+      "A": null,
+      "HK": null,
+      "US": null,
+      "JP": null,
+      "KR": null,
+      "TW": null,
+      "FUT": null,
+      "CRYPTO": null
+    }
+  },
+  "active": {
+    "aShareEtf": {
+      "baseScore": 42,
+      "volumeRatioMult": 18,
+      "volumeRatioCap": 22,
+      "alertBonus": 16,
+      "watchBonus": 7,
+      "sweetSpotBonus": 10,
+      "weakPullbackPenalty": -10,
+      "chasePenalty": -14,
+      "resonanceBonus": 6
+    },
+    "aShareStock": {
+      "baseScore": 40,
+      "mainNetSqrtMult": 8,
+      "mainNetCap": 22,
+      "noMainFlowPenalty": -14,
+      "superLargeMult": 2.5,
+      "superLargeCap": 12,
+      "lhbBonus": 4,
+      "streakPerDayMult": 4,
+      "streakBaseBonus": 4,
+      "streakCap": 14,
+      "topSectorBonus": 8,
+      "sweetSpotBonus": 10,
+      "sharpDropPenalty": -16,
+      "mildDropPenalty": -8
+    },
+    "aShareRegime": {
+      "limitDownVetoCount": 18,
+      "minSealRatePct": 55,
+      "minBreadthPct": 32,
+      "defaultStopLossPct": 5.5,
+      "defaultTrailingDropPct": 3.5
+    },
+    "globalAsset": {
+      "baseScore": 46,
+      "strongTrendBonus": 16,
+      "strongTrendCounterPenalty": -20,
+      "mildTrendBonus": 8,
+      "mildTrendCounterPenalty": -10,
+      "chopPenalty": -12,
+      "ret5dBonus": 6,
+      "ret5dOverextendedPenalty": -10,
+      "ret20dBonus": 6,
+      "intradayConfirmBonus": 5,
+      "intradayCounterPenalty": -10,
+      "pullbackSupportBonus": 4,
+      "rsiSweetBonus": 5,
+      "rsiExtremePenalty": -14,
+      "fundingCrowdedLongPenalty": -15,
+      "fundingCrowdedShortBonus": 5,
+      "vixHighLongPenalty": -12,
+      "vixHighShortBonus": 10
+    },
+    "guardrails": {
+      "minSampleCount": 6,
+      "maxSingleFactorDelta": 0.08,
+      "factorScaleMin": 0.65,
+      "factorScaleMax": 1.35,
+      "minHoldMinutesBase": 5,
+      "deleverageHysteresisPct": 8
+    },
+    "marketMultipliers": {
+      "A": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "HK": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "US": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "JP": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "KR": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "TW": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "FUT": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "CRYPTO": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      }
+    },
+    "candidateMultipliers": {
+      "A": {
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
+      },
+      "HK": {
+        "trendScale": 0.88,
+        "momentumScale": 0.88,
+        "flowOrVolScale": 0.94,
+        "macroOrNewsScale": 1.1
+      },
+      "US": {
+        "trendScale": 0.65,
+        "momentumScale": 0.65,
+        "flowOrVolScale": 0.65,
+        "macroOrNewsScale": 1.35
+      },
+      "JP": {
+        "trendScale": 0.92,
+        "momentumScale": 0.7,
+        "flowOrVolScale": 0.91,
+        "macroOrNewsScale": 1.15
+      },
+      "KR": {
+        "trendScale": 0.65,
+        "momentumScale": 0.65,
+        "flowOrVolScale": 0.82,
+        "macroOrNewsScale": 1.3
+      },
+      "TW": {
+        "trendScale": 0.88,
+        "momentumScale": 0.94,
+        "flowOrVolScale": 0.97,
+        "macroOrNewsScale": 1.05
+      },
+      "FUT": {
+        "trendScale": 0.65,
+        "momentumScale": 0.65,
+        "flowOrVolScale": 0.65,
+        "macroOrNewsScale": 1.35
+      },
+      "CRYPTO": {
+        "trendScale": 0.65,
+        "momentumScale": 0.65,
+        "flowOrVolScale": 0.65,
+        "macroOrNewsScale": 1.35
+      }
+    },
+    "regimeMemory": {
+      "A": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "HK": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "US": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "JP": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "KR": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "TW": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "FUT": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      },
+      "CRYPTO": {
+        "TREND_ON": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "CHOP_CAUTION": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "PANIC_OFF": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        }
+      }
+    },
+    "exitCalibrations": {
+      "A": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": "2026-12-09T10:43:42.971Z"
+      },
+      "HK": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "US": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "JP": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "KR": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "TW": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "FUT": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      },
+      "CRYPTO": {
+        "trailingDropAdjustPct": 0,
+        "stopLossAdjustPct": 0,
+        "sellTooEarlyCount": 0,
+        "goodEscapeCount": 0,
+        "updatedAt": null
+      }
+    },
+    "factorScorecards": {
+      "A": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": "2026-12-10T02:26:51.194Z"
+      },
+      "HK": {
+        "trend": {
+          "samples": 12,
+          "winRatePct": 25,
+          "avgPnlRmb": -4444.35,
+          "icScore": -0.1
+        },
+        "momentum": {
+          "samples": 12,
+          "winRatePct": 25,
+          "avgPnlRmb": -4444.35,
+          "icScore": 0.01
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 2,
+          "winRatePct": 0,
+          "avgPnlRmb": -1196.04,
+          "icScore": -1
+        },
+        "updatedAt": "2026-12-10T02:11:16.554Z"
+      },
+      "US": {
+        "trend": {
+          "samples": 60,
+          "winRatePct": 5,
+          "avgPnlRmb": 1829.49,
+          "icScore": 0.06
+        },
+        "momentum": {
+          "samples": 60,
+          "winRatePct": 5,
+          "avgPnlRmb": 1829.49,
+          "icScore": -0.37
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 28,
+          "winRatePct": 3.6,
+          "avgPnlRmb": 3930.09,
+          "icScore": 0.48
+        },
+        "updatedAt": "2026-12-08T15:03:36.354Z"
+      },
+      "JP": {
+        "trend": {
+          "samples": 37,
+          "winRatePct": 54.1,
+          "avgPnlRmb": 701.71,
+          "icScore": -0.11
+        },
+        "momentum": {
+          "samples": 37,
+          "winRatePct": 54.1,
+          "avgPnlRmb": 701.71,
+          "icScore": 0.12
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 8,
+          "winRatePct": 75,
+          "avgPnlRmb": 2671.33,
+          "icScore": -1
+        },
+        "updatedAt": "2026-12-10T02:11:16.577Z"
+      },
+      "KR": {
+        "trend": {
+          "samples": 19,
+          "winRatePct": 10.5,
+          "avgPnlRmb": -2112.96,
+          "icScore": 0.06
+        },
+        "momentum": {
+          "samples": 19,
+          "winRatePct": 10.5,
+          "avgPnlRmb": -2112.96,
+          "icScore": -0.3
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 1,
+          "winRatePct": 0,
+          "avgPnlRmb": -99.73,
+          "icScore": -1
+        },
+        "updatedAt": "2026-12-10T02:11:16.610Z"
+      },
+      "TW": {
+        "trend": {
+          "samples": 12,
+          "winRatePct": 66.7,
+          "avgPnlRmb": -116.26,
+          "icScore": -0.19
+        },
+        "momentum": {
+          "samples": 12,
+          "winRatePct": 66.7,
+          "avgPnlRmb": -116.26,
+          "icScore": 0.05
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 4,
+          "winRatePct": 75,
+          "avgPnlRmb": 338.66,
+          "icScore": -1
+        },
+        "updatedAt": "2026-12-10T02:11:16.660Z"
+      },
+      "FUT": {
+        "trend": {
+          "samples": 51,
+          "winRatePct": 25.5,
+          "avgPnlRmb": -380.77,
+          "icScore": 0.12
+        },
+        "momentum": {
+          "samples": 51,
+          "winRatePct": 25.5,
+          "avgPnlRmb": -380.77,
+          "icScore": 0.06
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": "2026-12-09T15:33:29.005Z"
+      },
+      "CRYPTO": {
+        "trend": {
+          "samples": 54,
+          "winRatePct": 13,
+          "avgPnlRmb": 6524.93,
+          "icScore": -0.3
+        },
+        "momentum": {
+          "samples": 54,
+          "winRatePct": 13,
+          "avgPnlRmb": 6524.93,
+          "icScore": -0.09
+        },
+        "flowOrVol": {
+          "samples": 41,
+          "winRatePct": 9.8,
+          "avgPnlRmb": -1.7,
+          "icScore": -0.8
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 54,
+          "winRatePct": 13,
+          "avgPnlRmb": 6524.93,
+          "icScore": 0.24
+        },
+        "updatedAt": "2026-12-07T12:39:10.921Z"
+      }
+    },
+    "shadowValidations": {
+      "A": {
+        "lastCheckedAt": "2026-12-09T10:43:51.133Z",
+        "horizonDays": 90,
+        "promoted": false,
+        "baselineSharpe": -1.26,
+        "candidateSharpe": -1.26,
+        "baselineReturnPct": -2.45,
+        "candidateReturnPct": -2.45,
+        "baselineMaxDD": 6.21,
+        "candidateMaxDD": 6.21,
+        "candidateMultipliers": {
+          "trendScale": 1,
+          "momentumScale": 1,
+          "flowOrVolScale": 1,
+          "macroOrNewsScale": 1
+        },
+        "verdictNote": "[质疑拦截·REJECT] 质疑体检拦截（REJECT）：存在 1 项硬缺陷，建议先修复策略/样本后再晋级（候选夏普 -1.26 / 回撤 6.21%），硬拦截晋级。"
+      },
+      "HK": null,
+      "US": null,
+      "JP": null,
+      "KR": null,
+      "TW": null,
+      "FUT": null,
+      "CRYPTO": null
+    }
+  },
+  "updatedAt": "2026-12-10T02:26:51.195Z"
+}

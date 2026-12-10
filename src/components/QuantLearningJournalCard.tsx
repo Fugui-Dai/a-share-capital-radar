@@ -5,7 +5,10 @@ import {
   AlertTriangle,
   BookOpenCheck,
   CalendarDays,
+  Check,
   CheckCircle2,
+  Copy,
+  Cpu,
   Download,
   RefreshCw,
   Sparkles,
@@ -17,6 +20,7 @@ import type {
 } from '@/lib/quant-learning-journal';
 
 function fmtSignedRmb(v: number): string {
+  if (!Number.isFinite(v)) return '--';
   const sign = v > 0 ? '+' : v < 0 ? '-' : '';
   return `${sign}¥${Math.abs(Math.round(v)).toLocaleString('zh-CN')}`;
 }
@@ -27,6 +31,7 @@ export default function QuantLearningJournalCard() {
   const [loading, setLoading] = useState(false);
   const [busyCadence, setBusyCadence] = useState<LearningCadence | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const fetchJournal = useCallback(async () => {
     setLoading(true);
@@ -394,6 +399,147 @@ export default function QuantLearningJournalCard() {
               </ul>
             </div>
           </div>
+
+          {/* Dual-Layer Autopsy & Code Upgrade Brief */}
+          {active.autopsyReport && (
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+              {/* 6-Dimension Post-Trade Autopsy Distribution */}
+              <div className="rounded-lg border border-white/[0.06] bg-[#090d14] p-2.5 xl:col-span-5">
+                <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/[0.06] pb-1">
+                  <span className="flex items-center gap-1.5 font-bold text-amber-200">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">6 维交易错题与抓肉归因</span>
+                  </span>
+                  <span className="whitespace-nowrap font-mono text-[10px] text-slate-400">
+                    样本 {active.autopsyReport.totalAnalyzed} 笔
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  {active.autopsyReport.buckets.map((b) => (
+                    <div
+                      key={b.tag}
+                      className="rounded-md border border-white/[0.06] bg-[#0d121d] px-2 py-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[11px]">
+                        <span
+                          className={`whitespace-nowrap font-bold ${
+                            b.tone === 'danger'
+                              ? 'text-rose-300'
+                              : b.tone === 'warn'
+                                ? 'text-amber-200'
+                                : 'text-emerald-300'
+                          }`}
+                        >
+                          {b.label}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-slate-400">
+                          {b.count}笔 ({b.sharePct}%)
+                        </span>
+                      </div>
+                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                        <div
+                          className={`h-full rounded-full ${
+                            b.tone === 'danger'
+                              ? 'bg-rose-400/80'
+                              : b.tone === 'warn'
+                                ? 'bg-amber-400/80'
+                                : 'bg-emerald-400/80'
+                          }`}
+                          style={{ width: `${Math.max(b.count > 0 ? 8 : 0, Math.min(100, b.sharePct))}%` }}
+                        />
+                      </div>
+                      <div
+                        className={`mt-1 font-mono text-[10px] font-semibold ${
+                          b.netPnlRmb > 0
+                            ? 'text-red-300'
+                            : b.netPnlRmb < 0
+                              ? 'text-emerald-300'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {fmtSignedRmb(b.netPnlRmb)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Layer 1 (Auto Param) & Layer 2 (Code/Factor Upgrade) Proposals */}
+              <div className="rounded-lg border border-sky-400/20 bg-[#090d14] p-2.5 xl:col-span-7">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-1">
+                  <span className="flex items-center gap-1.5 font-bold text-sky-200">
+                    <Cpu className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                    <span className="whitespace-nowrap">双层策略进化提案（自动调参 + 代码迭代）</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const text = active.autopsyReport?.aiUpgradePrompt ?? '';
+                      if (!text) return;
+                      void navigator.clipboard?.writeText(text).then(() => {
+                        setCopiedPrompt(true);
+                        setTimeout(() => setCopiedPrompt(false), 2000);
+                      });
+                    }}
+                    className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md bg-sky-500/20 px-2 text-[11px] font-semibold text-sky-200 ring-1 ring-sky-400/35 transition hover:bg-sky-500/32"
+                    title="复制结构化升级提示词，直接发给 AI 程序员新增因子/升级策略代码"
+                  >
+                    {copiedPrompt ? (
+                      <>
+                        <Check className="h-3 w-3 shrink-0 text-emerald-300" />
+                        <span>已复制提示词</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3 shrink-0" />
+                        <span>复制 AI 代码升级提示词</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {active.autopsyReport.proposals.slice(0, 4).map((p) => (
+                    <div
+                      key={p.id}
+                      className="rounded-md border border-white/[0.06] bg-[#0d121d] px-2.5 py-2"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                            p.priority === 'P0'
+                              ? 'bg-rose-500/25 text-rose-200'
+                              : p.priority === 'P1'
+                                ? 'bg-amber-500/20 text-amber-200'
+                                : 'bg-white/[0.08] text-slate-300'
+                          }`}
+                        >
+                          {p.priority}
+                        </span>
+                        <span
+                          className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            p.layer === 'LAYER2_CODE'
+                              ? 'bg-indigo-500/25 text-indigo-200'
+                              : 'bg-sky-500/20 text-sky-200'
+                          }`}
+                        >
+                          {p.layer === 'LAYER2_CODE' ? 'Layer 2 · 代码/新因子' : 'Layer 1 · 参数调优'}
+                        </span>
+                        <span className="font-semibold text-white">{p.title}</span>
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-slate-300">
+                        <span className="text-slate-400">证据：</span>
+                        {p.evidence}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-sky-200/90">
+                        <span className="text-slate-400">动作：</span>
+                        {p.action}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex h-24 flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#090d14] text-center text-slate-400">

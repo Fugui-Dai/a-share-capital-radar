@@ -327,12 +327,30 @@ export default function HoloBottomAnalyticsRow({
                                 </div>
                               </td>
                               <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                                <div className="inline-flex items-center gap-1">
+                                <div className="inline-flex items-center gap-1 whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    disabled={orderBusy}
+                                    onClick={() => onToggleOwner(pos.tsCode, isMan ? 'AI' : 'MANUAL')}
+                                    title={
+                                      isMan
+                                        ? '交由 AI 托管（启用自动止损、移动止盈与换仓）'
+                                        : '收回人工保护（AI 将不再自动操作该仓位）'
+                                    }
+                                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 text-[11px] font-bold transition ${
+                                      isMan
+                                        ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40 hover:bg-indigo-500/38'
+                                        : 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/35 hover:bg-amber-500/32'
+                                    }`}
+                                  >
+                                    {isMan ? <Bot className="h-3 w-3 shrink-0" /> : <UserCheck className="h-3 w-3 shrink-0" />}
+                                    <span>{isMan ? '交AI管' : '转人工'}</span>
+                                  </button>
                                   {onAddPosition && (
                                     <button
                                       type="button"
                                       onClick={() => onAddPosition(pos.tsCode, isShort ? 'SHORT' : 'LONG')}
-                                      className="h-7 cursor-pointer rounded bg-sky-500/20 px-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/32"
+                                      className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded bg-sky-500/20 px-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/32"
                                     >
                                       加仓
                                     </button>
@@ -480,12 +498,30 @@ export default function HoloBottomAnalyticsRow({
                                 </div>
                               </td>
                               <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                                <div className="inline-flex items-center gap-1">
+                                <div className="inline-flex items-center gap-1 whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    disabled={orderBusy}
+                                    onClick={() => onToggleOwner(pos.symbol, isMan ? 'AI' : 'MANUAL')}
+                                    title={
+                                      isMan
+                                        ? '交由 AI 托管（启用自动止损、移动止盈与换仓）'
+                                        : '收回人工保护（AI 将不再自动操作该仓位）'
+                                    }
+                                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded px-2 text-[11px] font-bold transition ${
+                                      isMan
+                                        ? 'bg-indigo-500/25 text-indigo-200 ring-1 ring-indigo-400/40 hover:bg-indigo-500/38'
+                                        : 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/35 hover:bg-amber-500/32'
+                                    }`}
+                                  >
+                                    {isMan ? <Bot className="h-3 w-3 shrink-0" /> : <UserCheck className="h-3 w-3 shrink-0" />}
+                                    <span>{isMan ? '交AI管' : '转人工'}</span>
+                                  </button>
                                   {onAddPosition && (
                                     <button
                                       type="button"
                                       onClick={() => onAddPosition(pos.symbol, pos.side)}
-                                      className="h-7 cursor-pointer rounded bg-sky-500/20 px-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/32"
+                                      className="h-7 shrink-0 cursor-pointer whitespace-nowrap rounded bg-sky-500/20 px-2 text-[11px] font-bold text-sky-200 hover:bg-sky-500/32"
                                     >
                                       加仓
                                     </button>
@@ -670,11 +706,29 @@ export default function HoloBottomAnalyticsRow({
                           </div>
 
                           <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              disabled={orderBusy}
+                              onClick={() => onToggleOwner(pos.tsCode, isMan ? 'AI' : 'MANUAL')}
+                              title={
+                                isMan
+                                  ? '交由 AI 托管（启用自动止损、移动止盈与换仓）'
+                                  : '收回人工保护（AI 将不再自动操作该仓位）'
+                              }
+                              className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-bold transition ${
+                                isMan
+                                  ? 'bg-indigo-500/24 text-indigo-200 ring-1 ring-indigo-400/45 hover:bg-indigo-500/36'
+                                  : 'bg-amber-500/18 text-amber-200 ring-1 ring-amber-400/35 hover:bg-amber-500/30'
+                              }`}
+                            >
+                              {isMan ? <Bot className="h-3.5 w-3.5 shrink-0" /> : <UserCheck className="h-3.5 w-3.5 shrink-0" />}
+                              <span>{isMan ? '交AI托管' : '收回人工'}</span>
+                            </button>
                             {onAddPosition && (
                               <button
                                 type="button"
                                 onClick={() => onAddPosition(pos.tsCode, isShort ? 'SHORT' : 'LONG')}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-sky-500/18 px-2.5 text-xs font-bold text-sky-200 ring-1 ring-sky-400/35 hover:bg-sky-500/30"
+                                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-sky-500/18 px-2.5 text-xs font-bold text-sky-200 ring-1 ring-sky-400/35 hover:bg-sky-500/30"
                               >
                                 <span>加仓</span>
                               </button>
@@ -828,11 +882,29 @@ export default function HoloBottomAnalyticsRow({
                           </div>
 
                           <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              disabled={orderBusy}
+                              onClick={() => onToggleOwner(pos.symbol, isMan ? 'AI' : 'MANUAL')}
+                              title={
+                                isMan
+                                  ? '交由 AI 托管（启用自动止损、移动止盈与换仓）'
+                                  : '收回人工保护（AI 将不再自动操作该仓位）'
+                              }
+                              className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-bold transition ${
+                                isMan
+                                  ? 'bg-indigo-500/24 text-indigo-200 ring-1 ring-indigo-400/45 hover:bg-indigo-500/36'
+                                  : 'bg-amber-500/18 text-amber-200 ring-1 ring-amber-400/35 hover:bg-amber-500/30'
+                              }`}
+                            >
+                              {isMan ? <Bot className="h-3.5 w-3.5 shrink-0" /> : <UserCheck className="h-3.5 w-3.5 shrink-0" />}
+                              <span>{isMan ? '交AI托管' : '收回人工'}</span>
+                            </button>
                             {onAddPosition && (
                               <button
                                 type="button"
                                 onClick={() => onAddPosition(pos.symbol, pos.side)}
-                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-sky-500/18 px-2.5 text-xs font-bold text-sky-200 ring-1 ring-sky-400/35 hover:bg-sky-500/30"
+                                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-sky-500/18 px-2.5 text-xs font-bold text-sky-200 ring-1 ring-sky-400/35 hover:bg-sky-500/30"
                               >
                                 <span>加仓</span>
                               </button>

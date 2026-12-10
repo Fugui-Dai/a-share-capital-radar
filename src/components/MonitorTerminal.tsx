@@ -1708,6 +1708,9 @@ export default function MonitorTerminal() {
     const quoteTimer = setInterval(() => {
       if (autoRefresh && document.visibilityState === 'visible') {
         void fetchGlobalPaper(false);
+        if (inTradingSession) {
+          void fetchPaperSummary();
+        }
       }
     }, 8_000);
     const daemonTimer = setInterval(() => {
@@ -1718,7 +1721,7 @@ export default function MonitorTerminal() {
       clearInterval(quoteTimer);
       clearInterval(daemonTimer);
     };
-  }, [autoRefresh, fetchGlobalPaper, refreshServerDaemonStatus]);
+  }, [autoRefresh, inTradingSession, fetchGlobalPaper, fetchPaperSummary, refreshServerDaemonStatus]);
 
   const handleSyncHoldings = async () => {
     const targetPeriod =

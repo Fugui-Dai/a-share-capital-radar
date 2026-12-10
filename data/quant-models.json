@@ -1,0 +1,550 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-09T10:41:28.734Z",
+  "models": {
+    "A": {
+      "market": "A",
+      "trainedAt": "2026-12-09T10:41:20.967Z",
+      "sampleCount": 1080,
+      "dateCount": 60,
+      "selectedLambda": 36,
+      "foldSummaries": [
+        {
+          "fold": 1,
+          "trainEndDate": "2026-10-14",
+          "oosStartDate": "2026-10-22",
+          "oosSamples": 144,
+          "oosIC": -0.007
+        },
+        {
+          "fold": 2,
+          "trainEndDate": "2026-10-26",
+          "oosStartDate": "2026-11-03",
+          "oosSamples": 126,
+          "oosIC": 0.123
+        },
+        {
+          "fold": 3,
+          "trainEndDate": "2026-11-04",
+          "oosStartDate": "2026-11-12",
+          "oosSamples": 270,
+          "oosIC": 0.213
+        }
+      ],
+      "psiDriftScore": 0.034,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1.2,
+          "resMom20d": -0.39,
+          "revIntraday": -0.32,
+          "volSkew": 2.2,
+          "pvCorr": 0.59,
+          "amihudLiq": -2.02,
+          "maDispersion": 2.2,
+          "bbZ": 1.59,
+          "atrBreakout": -0.82,
+          "flowContrarian": 0,
+          "valYield": 0,
+          "qualityRoe": 0,
+          "idioVol": -0.54,
+          "betaAdjMom": -2.2,
+          "obiMicro": 0,
+          "oiCrowding": 0,
+          "carryBasis": 0,
+          "eventSentiment": 0
+        },
+        "intercept": -1.6204,
+        "lambda": 36,
+        "sampleCount": 1080,
+        "inSampleIC": 0.204,
+        "oosIC": 0.174,
+        "icDecay": {
+          "horizon1d": 0.115,
+          "horizon3d": 0.16,
+          "horizon5d": 0.174
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.0281,
+          -0.3645,
+          -0.0222,
+          -0.0222,
+          -0.1285,
+          0
+        ],
+        "featureMeans": [
+          0.6574,
+          1.3555,
+          1.3555,
+          -0.615,
+          0
+        ],
+        "featureStds": [
+          0.8839,
+          0.7274,
+          0.7274,
+          0.7907,
+          0.1
+        ],
+        "aucProxy": 0.507,
+        "brierScore": 0.2477,
+        "sampleCount": 288
+      },
+      "deflatedSharpe": -0.75,
+      "pboProxy": 0.35,
+      "validationPassed": true,
+      "validationSummary": "Purged WF通过(λ=36)：OOS RankIC 0.174 · DSR -0.75 · OOF AUC 0.507 · PSI 0.034"
+    },
+    "HK": {
+      "market": "HK",
+      "trainedAt": "2026-12-09T10:41:21.230Z",
+      "sampleCount": 0,
+      "dateCount": 0,
+      "selectedLambda": 18,
+      "foldSummaries": [],
+      "psiDriftScore": 0,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1,
+          "resMom20d": 1,
+          "revIntraday": 1,
+          "volSkew": 1,
+          "pvCorr": 1,
+          "amihudLiq": 1,
+          "maDispersion": 1,
+          "bbZ": 1,
+          "atrBreakout": 1,
+          "flowContrarian": 1,
+          "valYield": 1,
+          "qualityRoe": 1,
+          "idioVol": 1,
+          "betaAdjMom": 1,
+          "obiMicro": 1,
+          "oiCrowding": 1,
+          "carryBasis": 1,
+          "eventSentiment": 1
+        },
+        "intercept": 0,
+        "lambda": 18,
+        "sampleCount": 0,
+        "inSampleIC": 0,
+        "oosIC": 0,
+        "icDecay": {
+          "horizon1d": 0,
+          "horizon3d": 0,
+          "horizon5d": 0
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.12,
+          0.35,
+          -0.05,
+          -0.03,
+          0.05,
+          0.08
+        ],
+        "aucProxy": 0.5,
+        "brierScore": 0.25,
+        "sampleCount": 0
+      },
+      "deflatedSharpe": 0,
+      "pboProxy": 0.5,
+      "validationPassed": false,
+      "validationSummary": "样本不足（仅 0 条 / 0 截面日，需 ≥30 条且 ≥12 日）"
+    },
+    "JP": {
+      "market": "JP",
+      "trainedAt": "2026-12-09T10:41:23.783Z",
+      "sampleCount": 0,
+      "dateCount": 0,
+      "selectedLambda": 18,
+      "foldSummaries": [],
+      "psiDriftScore": 0,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1,
+          "resMom20d": 1,
+          "revIntraday": 1,
+          "volSkew": 1,
+          "pvCorr": 1,
+          "amihudLiq": 1,
+          "maDispersion": 1,
+          "bbZ": 1,
+          "atrBreakout": 1,
+          "flowContrarian": 1,
+          "valYield": 1,
+          "qualityRoe": 1,
+          "idioVol": 1,
+          "betaAdjMom": 1,
+          "obiMicro": 1,
+          "oiCrowding": 1,
+          "carryBasis": 1,
+          "eventSentiment": 1
+        },
+        "intercept": 0,
+        "lambda": 18,
+        "sampleCount": 0,
+        "inSampleIC": 0,
+        "oosIC": 0,
+        "icDecay": {
+          "horizon1d": 0,
+          "horizon3d": 0,
+          "horizon5d": 0
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.12,
+          0.35,
+          -0.05,
+          -0.03,
+          0.05,
+          0.08
+        ],
+        "aucProxy": 0.5,
+        "brierScore": 0.25,
+        "sampleCount": 0
+      },
+      "deflatedSharpe": 0,
+      "pboProxy": 0.5,
+      "validationPassed": false,
+      "validationSummary": "样本不足（仅 0 条 / 0 截面日，需 ≥30 条且 ≥12 日）"
+    },
+    "US": {
+      "market": "US",
+      "trainedAt": "2026-12-09T10:41:23.808Z",
+      "sampleCount": 0,
+      "dateCount": 0,
+      "selectedLambda": 18,
+      "foldSummaries": [],
+      "psiDriftScore": 0,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1,
+          "resMom20d": 1,
+          "revIntraday": 1,
+          "volSkew": 1,
+          "pvCorr": 1,
+          "amihudLiq": 1,
+          "maDispersion": 1,
+          "bbZ": 1,
+          "atrBreakout": 1,
+          "flowContrarian": 1,
+          "valYield": 1,
+          "qualityRoe": 1,
+          "idioVol": 1,
+          "betaAdjMom": 1,
+          "obiMicro": 1,
+          "oiCrowding": 1,
+          "carryBasis": 1,
+          "eventSentiment": 1
+        },
+        "intercept": 0,
+        "lambda": 18,
+        "sampleCount": 0,
+        "inSampleIC": 0,
+        "oosIC": 0,
+        "icDecay": {
+          "horizon1d": 0,
+          "horizon3d": 0,
+          "horizon5d": 0
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.12,
+          0.35,
+          -0.05,
+          -0.03,
+          0.05,
+          0.08
+        ],
+        "aucProxy": 0.5,
+        "brierScore": 0.25,
+        "sampleCount": 0
+      },
+      "deflatedSharpe": 0,
+      "pboProxy": 0.5,
+      "validationPassed": false,
+      "validationSummary": "样本不足（仅 0 条 / 0 截面日，需 ≥30 条且 ≥12 日）"
+    },
+    "TW": {
+      "market": "TW",
+      "trainedAt": "2026-12-09T10:41:26.233Z",
+      "sampleCount": 0,
+      "dateCount": 0,
+      "selectedLambda": 18,
+      "foldSummaries": [],
+      "psiDriftScore": 0,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1,
+          "resMom20d": 1,
+          "revIntraday": 1,
+          "volSkew": 1,
+          "pvCorr": 1,
+          "amihudLiq": 1,
+          "maDispersion": 1,
+          "bbZ": 1,
+          "atrBreakout": 1,
+          "flowContrarian": 1,
+          "valYield": 1,
+          "qualityRoe": 1,
+          "idioVol": 1,
+          "betaAdjMom": 1,
+          "obiMicro": 1,
+          "oiCrowding": 1,
+          "carryBasis": 1,
+          "eventSentiment": 1
+        },
+        "intercept": 0,
+        "lambda": 18,
+        "sampleCount": 0,
+        "inSampleIC": 0,
+        "oosIC": 0,
+        "icDecay": {
+          "horizon1d": 0,
+          "horizon3d": 0,
+          "horizon5d": 0
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.12,
+          0.35,
+          -0.05,
+          -0.03,
+          0.05,
+          0.08
+        ],
+        "aucProxy": 0.5,
+        "brierScore": 0.25,
+        "sampleCount": 0
+      },
+      "deflatedSharpe": 0,
+      "pboProxy": 0.5,
+      "validationPassed": false,
+      "validationSummary": "样本不足（仅 0 条 / 0 截面日，需 ≥30 条且 ≥12 日）"
+    },
+    "KR": {
+      "market": "KR",
+      "trainedAt": "2026-12-09T10:41:26.284Z",
+      "sampleCount": 0,
+      "dateCount": 0,
+      "selectedLambda": 18,
+      "foldSummaries": [],
+      "psiDriftScore": 0,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1,
+          "resMom20d": 1,
+          "revIntraday": 1,
+          "volSkew": 1,
+          "pvCorr": 1,
+          "amihudLiq": 1,
+          "maDispersion": 1,
+          "bbZ": 1,
+          "atrBreakout": 1,
+          "flowContrarian": 1,
+          "valYield": 1,
+          "qualityRoe": 1,
+          "idioVol": 1,
+          "betaAdjMom": 1,
+          "obiMicro": 1,
+          "oiCrowding": 1,
+          "carryBasis": 1,
+          "eventSentiment": 1
+        },
+        "intercept": 0,
+        "lambda": 18,
+        "sampleCount": 0,
+        "inSampleIC": 0,
+        "oosIC": 0,
+        "icDecay": {
+          "horizon1d": 0,
+          "horizon3d": 0,
+          "horizon5d": 0
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.12,
+          0.35,
+          -0.05,
+          -0.03,
+          0.05,
+          0.08
+        ],
+        "aucProxy": 0.5,
+        "brierScore": 0.25,
+        "sampleCount": 0
+      },
+      "deflatedSharpe": 0,
+      "pboProxy": 0.5,
+      "validationPassed": false,
+      "validationSummary": "样本不足（仅 0 条 / 0 截面日，需 ≥30 条且 ≥12 日）"
+    },
+    "CRYPTO": {
+      "market": "CRYPTO",
+      "trainedAt": "2026-12-09T10:41:26.499Z",
+      "sampleCount": 0,
+      "dateCount": 0,
+      "selectedLambda": 18,
+      "foldSummaries": [],
+      "psiDriftScore": 0,
+      "driftWarning": false,
+      "ridge": {
+        "weights": {
+          "resMom5d": 1,
+          "resMom20d": 1,
+          "revIntraday": 1,
+          "volSkew": 1,
+          "pvCorr": 1,
+          "amihudLiq": 1,
+          "maDispersion": 1,
+          "bbZ": 1,
+          "atrBreakout": 1,
+          "flowContrarian": 1,
+          "valYield": 1,
+          "qualityRoe": 1,
+          "idioVol": 1,
+          "betaAdjMom": 1,
+          "obiMicro": 1,
+          "oiCrowding": 1,
+          "carryBasis": 1,
+          "eventSentiment": 1
+        },
+        "intercept": 0,
+        "lambda": 18,
+        "sampleCount": 0,
+        "inSampleIC": 0,
+        "oosIC": 0,
+        "icDecay": {
+          "horizon1d": 0,
+          "horizon3d": 0,
+          "horizon5d": 0
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          0.12,
+          0.35,
+          -0.05,
+          -0.03,
+          0.05,
+          0.08
+        ],
+        "aucProxy": 0.5,
+        "brierScore": 0.25,
+        "sampleCount": 0
+      },
+      "deflatedSharpe": 0,
+      "pboProxy": 0.5,
+      "validationPassed": false,
+      "validationSummary": "样本不足（仅 0 条 / 0 截面日，需 ≥30 条且 ≥12 日）"
+    },
+    "FUT": {
+      "market": "FUT",
+      "trainedAt": "2026-12-09T10:41:28.733Z",
+      "sampleCount": 60,
+      "dateCount": 60,
+      "selectedLambda": 18,
+      "foldSummaries": [
+        {
+          "fold": 1,
+          "trainEndDate": "2026-10-15",
+          "oosStartDate": "2026-10-23",
+          "oosSamples": 8,
+          "oosIC": -0.714
+        },
+        {
+          "fold": 2,
+          "trainEndDate": "2026-10-27",
+          "oosStartDate": "2026-11-04",
+          "oosSamples": 7,
+          "oosIC": 0.429
+        },
+        {
+          "fold": 3,
+          "trainEndDate": "2026-11-05",
+          "oosStartDate": "2026-11-13",
+          "oosSamples": 15,
+          "oosIC": 0.718
+        }
+      ],
+      "psiDriftScore": 1.213,
+      "driftWarning": true,
+      "ridge": {
+        "weights": {
+          "resMom5d": -2.2,
+          "resMom20d": -2.2,
+          "revIntraday": 0.05,
+          "volSkew": -0.14,
+          "pvCorr": -0.42,
+          "amihudLiq": -0.03,
+          "maDispersion": -1.87,
+          "bbZ": -2.2,
+          "atrBreakout": -2.2,
+          "flowContrarian": 0,
+          "valYield": 0,
+          "qualityRoe": 0,
+          "idioVol": -0.22,
+          "betaAdjMom": -1.88,
+          "obiMicro": 0,
+          "oiCrowding": 0,
+          "carryBasis": 0,
+          "eventSentiment": 0
+        },
+        "intercept": -2.3312,
+        "lambda": 18,
+        "sampleCount": 60,
+        "inSampleIC": 0.316,
+        "oosIC": 0.747,
+        "icDecay": {
+          "horizon1d": 0.5,
+          "horizon3d": 0.588,
+          "horizon5d": 0.747
+        }
+      },
+      "metaLabeler": {
+        "weights": [
+          1.7468,
+          0.0951,
+          -0.0424,
+          -0.0424,
+          0,
+          0
+        ],
+        "featureMeans": [
+          1.2077,
+          0.3397,
+          0.3397,
+          -1,
+          0
+        ],
+        "featureStds": [
+          0.335,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ],
+        "aucProxy": 0.444,
+        "brierScore": 0.1489,
+        "sampleCount": 37
+      },
+      "deflatedSharpe": 2.91,
+      "pboProxy": 0.28,
+      "validationPassed": true,
+      "validationSummary": "Purged WF通过(λ=18)：OOS RankIC 0.747 · DSR 2.91 · OOF AUC 0.444 · PSI 1.213(漂移预警)"
+    }
+  }
+}

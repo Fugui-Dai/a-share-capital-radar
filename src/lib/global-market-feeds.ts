@@ -2039,6 +2039,41 @@ export function buildAssetFactor(
   if (changePct <= -0.25 && changePct >= -3.2) momShort += gf.intradayConfirmBonus * mW;
   else if (changePct >= 2.2) momShort += gf.intradayCounterPenalty;
 
+  // 高阶因子 1：MA20 乖离过热拦截与缩量回踩加分（防追高接盘）
+  if (ma20 !== null && ma20 > 0) {
+    const ma20BiasPct = ((price - ma20) / ma20) * 100;
+    if (ma20BiasPct > 12) {
+      momLong -= Math.min(8, (ma20BiasPct - 12) * 0.8);
+    } else if (ma20BiasPct < -12) {
+      momShort -= Math.min(8, (Math.abs(ma20BiasPct) - 12) * 0.8);
+    } else if (trendRegime === 'STRONG_UP' && ma20BiasPct >= -1.5 && ma20BiasPct <= 3.5) {
+      trendLong += 3.0 * tW;
+    } else if (trendRegime === 'STRONG_DOWN' && ma20BiasPct <= 1.5 && ma20BiasPct >= -3.5) {
+      trendShort += 3.0 * tW;
+    }
+  }
+
+  // 高阶因子 2：布林带宽度挤压蓄势突破（20日带宽相对60日带宽压缩 < 0.72 且方向确认）
+  if (closes.length >= 40 && ma20 !== null && ma20 > 0) {
+    const calcStd = (slice: number[], mean: number) => {
+      if (slice.length === 0) return 0;
+      const variance = slice.reduce((acc, v) => acc + (v - mean) * (v - mean), 0) / slice.length;
+      return Math.sqrt(variance);
+    };
+    const std20 = calcStd(closes.slice(-20), ma20);
+    const bw20 = (4 * std20) / ma20;
+    const baseSlice = closes.slice(-Math.min(60, closes.length));
+    const baseMean = baseSlice.reduce((a, b) => a + b, 0) / baseSlice.length;
+    const bwBase = baseMean > 0 ? (4 * calcStd(baseSlice, baseMean)) / baseMean : 0;
+    if (bwBase > 0 && bw20 / bwBase < 0.72) {
+      if (changePct >= 0.8 && price > ma20) {
+        flowLong += 3.5;
+      } else if (changePct <= -0.8 && price < ma20) {
+        flowShort += 3.5;
+      }
+    }
+  }
+
   // Institutional pullback-with-support near rising MA20
   if (
     ma20 !== null &&

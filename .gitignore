@@ -40,8 +40,17 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# runtime local data, caches & token config
-/data/
+# Keep core learning/strategy/ledger files in /data/ tracked for cross-PC sync,
+# while ignoring secrets, guest sandboxes, temp backups, and regenerable caches.
+/data/config.json
+/data/users/
+/data/feature-snapshots/
+/data/quarters/
+/data/*.tmp
+/data/*.bak.json
+/data/*-cache.json
+/data/server-daemon-state.json
+/data/etf-quarterly-gmbd-v2.json
 
 # Windows & IDE files
 Thumbs.db
