@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 chcp 65001 >nul 2>&1
-title QUANTUM RADAR v6.0 - Production (http://localhost:3000)
+title QUANTUM RADAR - Production (http://localhost:3000)
 cd /d "%~dp0"
 
 where node >nul 2>&1

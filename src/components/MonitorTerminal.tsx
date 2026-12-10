@@ -1913,10 +1913,28 @@ export default function MonitorTerminal() {
           <button
             type="button"
             onClick={() => switchWorkspaceTab('trade')}
-            title="QUANTUM RADAR v6.0 · 返回交易驾驶舱"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-sky-400/45 bg-gradient-to-br from-sky-500/25 to-indigo-500/15 text-sky-300 shadow-[0_0_20px_-6px_rgba(56,189,248,0.65)] transition hover:scale-105"
+            title="QUANTUM RADAR · 返回交易驾驶舱"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-white/15 bg-[#070b14] shadow-[0_0_22px_-6px_rgba(114,229,255,0.45)] transition hover:scale-105 hover:border-pink-300/40"
           >
-            <Radar className="h-5 w-5" aria-hidden="true" />
+            <svg viewBox="0 0 36 36" className="h-7 w-7" aria-hidden="true">
+              <defs>
+                <linearGradient id="qrStarGradRail" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#ff7eb3" />
+                  <stop offset="28%" stopColor="#ffae85" />
+                  <stop offset="52%" stopColor="#fff1a8" />
+                  <stop offset="76%" stopColor="#98f5c4" />
+                  <stop offset="100%" stopColor="#58b4ff" />
+                </linearGradient>
+                <linearGradient id="qrOrbitGradRail" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#58b4ff" stopOpacity="0.85" />
+                  <stop offset="50%" stopColor="#ff7eb3" stopOpacity="0.7" />
+                  <stop offset="100%" stopColor="#98f5c4" stopOpacity="0.8" />
+                </linearGradient>
+              </defs>
+              <ellipse cx="18" cy="18" rx="14.5" ry="6.2" transform="rotate(-24 18 18)" fill="none" stroke="url(#qrOrbitGradRail)" strokeWidth="1.25" opacity="0.85" />
+              <ellipse cx="18" cy="18" rx="12.5" ry="4.8" transform="rotate(18 18 18)" fill="none" stroke="url(#qrStarGradRail)" strokeWidth="0.9" opacity="0.55" />
+              <path d="M18 3.5 C19.3 13 23 16.7 32.5 18 C23 19.3 19.3 23 18 32.5 C16.7 23 13 19.3 3.5 18 C13 16.7 16.7 13 18 3.5 Z" fill="url(#qrStarGradRail)" />
+            </svg>
           </button>
 
           <nav className="flex flex-col items-center gap-1.5 pt-2">
@@ -2044,16 +2062,25 @@ export default function MonitorTerminal() {
       <header className="h5-safe-top sticky top-0 z-30 border-b border-white/[0.08] bg-[#050810]/94 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 xl:flex-nowrap xl:gap-2.5">
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/40 bg-gradient-to-br from-sky-500/20 to-indigo-500/10 text-sky-300 lg:hidden">
-              <Radar className="h-4 w-4" aria-hidden="true" />
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#070b14] shadow-[0_0_16px_-6px_rgba(114,229,255,0.45)] lg:hidden">
+              <svg viewBox="0 0 36 36" className="h-6 w-6" aria-hidden="true">
+                <defs>
+                  <linearGradient id="qrStarGradMob" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#ff7eb3" />
+                    <stop offset="30%" stopColor="#ffae85" />
+                    <stop offset="55%" stopColor="#fff1a8" />
+                    <stop offset="78%" stopColor="#98f5c4" />
+                    <stop offset="100%" stopColor="#58b4ff" />
+                  </linearGradient>
+                </defs>
+                <ellipse cx="18" cy="18" rx="14.5" ry="6.2" transform="rotate(-24 18 18)" fill="none" stroke="url(#qrStarGradMob)" strokeWidth="1.2" opacity="0.75" />
+                <path d="M18 3.5 C19.3 13 23 16.7 32.5 18 C23 19.3 19.3 23 18 32.5 C16.7 23 13 19.3 3.5 18 C13 16.7 16.7 13 18 3.5 Z" fill="url(#qrStarGradMob)" />
+              </svg>
             </div>
             <div className="leading-tight">
               <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className="font-mono text-xs font-black tracking-tight text-white sm:text-sm">
+                <span className="holo-iridescent-text font-mono text-xs font-black tracking-tight sm:text-sm">
                   QUANTUM RADAR
-                </span>
-                <span className="rounded bg-sky-500/18 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-300 ring-1 ring-sky-400/35 sm:text-[11px]">
-                  v6.0
                 </span>
               </div>
               <div className="hidden whitespace-nowrap font-mono text-[11px] font-semibold tracking-[0.1em] text-slate-400 xl:block">

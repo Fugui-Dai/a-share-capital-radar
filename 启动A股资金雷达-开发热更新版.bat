@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 chcp 65001 >nul 2>&1
-title QUANTUM RADAR v6.0 - Dev Hot Reload (http://localhost:3000)
+title QUANTUM RADAR - Dev Hot Reload (http://localhost:3000)
 cd /d "%~dp0"
 
 where node >nul 2>&1

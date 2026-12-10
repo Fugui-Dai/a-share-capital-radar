@@ -998,6 +998,21 @@ html[data-theme="bloomberg"] .v6-scan-beam {
   will-change: opacity, transform;
 }
 
+.holo-iridescent-text {
+  background: linear-gradient(
+    90deg,
+    #ff7eb3 0%,
+    #ffae85 22%,
+    #fff1a8 44%,
+    #98f5c4 66%,
+    #72e5ff 84%,
+    #58b4ff 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .v6-stage-enter {
   animation: v6StageEnter 300ms var(--ease-apple) both;
   will-change: opacity, transform;

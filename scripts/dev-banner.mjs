@@ -29,17 +29,26 @@ const GRADIENT_STOPS = [
   [245, 158, 11],  // amber
 ];
 
+const IRIDESCENT_STOPS = [
+  [255, 126, 179], // pastel pink
+  [255, 174, 133], // peach
+  [255, 241, 168], // butter yellow
+  [152, 245, 196], // mint
+  [114, 229, 255], // cyan
+  [88, 180, 255],  // sky blue
+];
+
 function lerp(a, b, t) {
   return Math.round(a + (b - a) * t);
 }
 
-function sampleGradient(t) {
+function sampleStops(stops, t) {
   const clamped = Math.max(0, Math.min(1, t));
-  const scaled = clamped * (GRADIENT_STOPS.length - 1);
-  const idx = Math.min(GRADIENT_STOPS.length - 2, Math.floor(scaled));
+  const scaled = clamped * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
   const frac = scaled - idx;
-  const c0 = GRADIENT_STOPS[idx];
-  const c1 = GRADIENT_STOPS[idx + 1];
+  const c0 = stops[idx];
+  const c1 = stops[idx + 1];
   return [lerp(c0[0], c1[0], frac), lerp(c0[1], c1[1], frac), lerp(c0[2], c1[2], frac)];
 }
 
@@ -47,7 +56,7 @@ function rgbFg(r, g, b) {
   return `\x1b[38;2;${r};${g};${b}m`;
 }
 
-function printGradientText(text) {
+function printGradientText(text, stops = GRADIENT_STOPS) {
   let out = '';
   const chars = Array.from(text);
   const len = Math.max(1, chars.length - 1);
@@ -56,7 +65,7 @@ function printGradientText(text) {
       out += ' ';
       return;
     }
-    const [r, g, b] = sampleGradient(idx / len);
+    const [r, g, b] = sampleStops(stops, idx / len);
     out += `${rgbFg(r, g, b)}${BOLD}${ch}`;
   });
   return `${out}${RESET}`;
@@ -154,9 +163,9 @@ const NOTICES = {
   auto_build: '  [Build] 检测到代码有新改动，正在自动重新构建生产包（完成后自动启动）...\n',
   build_err: '\n  [Error] 生产构建失败，请查看上方日志排查。',
   clean_lock: '  [Clean] 清理残留 Next.js 开发锁文件...',
-  mode_select: '  [启动模式] 已检测到最新 v6.0 生产构建：\n    [P] 生产极速模式（秒开 · 含实时访问日志）\n    [D] 开发热更新模式（改代码免重启 · 完整 200 耗时日志）\n  请按键选择 [P / D]（3秒后自动进入 P 生产极速模式）: ',
-  start_prod: '  [Start] 启动 v6.0 极速生产模式 http://localhost:3000（就绪后自动打开浏览器，窗口将输出实时请求日志）...\n',
-  start_dev: '  [Start] 启动 v6.0 热更新开发模式 http://localhost:3000（改代码免重启，就绪后自动打开浏览器）...\n',
+  mode_select: '  [启动模式] 已检测到最新生产构建：\n    [P] 生产极速模式（秒开 · 含实时访问日志）\n    [D] 开发热更新模式（改代码免重启 · 完整 200 耗时日志）\n  请按键选择 [P / D]（3秒后自动进入 P 生产极速模式）: ',
+  start_prod: '  [Start] 启动极速生产模式 http://localhost:3000（就绪后自动打开浏览器，窗口将输出实时请求日志）...\n',
+  start_dev: '  [Start] 启动热更新开发模式 http://localhost:3000（改代码免重启，就绪后自动打开浏览器）...\n',
   stopped: '  [Stopped] 服务已退出，请查看上方日志排查。',
 };
 
@@ -189,7 +198,7 @@ function main() {
   }
 
   if (process.env.NO_COLOR) {
-    console.log('\n  [QUANTUM RADAR v6.0] 华尔街全息量化驾驶舱 · 8市场自营终端\n');
+    console.log('\n  [QUANTUM RADAR] 华尔街全息量化驾驶舱 · 8市场自营终端\n');
     return;
   }
 
@@ -199,7 +208,7 @@ function main() {
   }
   console.log('');
   console.log(
-    `  ${printGradientText('QUANTUM RADAR · v6.0')} ${DIM}│${RESET} ${BOLD}Hybrid Citadel Holo Fusion · 8市场机构级量化终端${RESET}`
+    `  ${printGradientText('QUANTUM RADAR')} ${DIM}│${RESET} ${printGradientText('✦ Hybrid Citadel Holo Fusion · 8市场机构级量化终端 ✦', IRIDESCENT_STOPS)}`
   );
   console.log(
     `  ${DIM}四阵营作战复盘与解禁排雷 · 18因子MVO与动态冲击滑点 · 3D粒子星核 · 统一OMS账本${RESET}`

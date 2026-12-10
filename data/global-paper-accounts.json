@@ -4,11 +4,11 @@
     "HK": {
       "market": "HK",
       "initialCapitalRmb": 1000000,
-      "cashRmb": 917391.32,
+      "cashRmb": 215251.27,
       "autoPilotEnabled": true,
       "peakEquityRmb": 1013539.28,
       "circuitLockedReason": null,
-      "lastAutopilotAt": "2026-12-10T06:40:14.595Z",
+      "lastAutopilotAt": "2026-12-10T07:05:22.308Z",
       "positions": [
         {
           "symbol": "0005.HK",
@@ -18,27 +18,429 @@
           "currency": "HKD",
           "side": "SHORT",
           "leverage": 1.5,
-          "qty": 400,
-          "avgEntryPrice": 127.88,
-          "lastPrice": 127.9,
-          "fxToCny": 0.8520645524,
-          "changePct": 0.31,
-          "marginUsedRmb": 29056.54,
-          "entryFeeRmb": 34.87,
-          "notionalRmb": 43591.62,
-          "unrealizedPnlRmb": -41.69,
-          "unrealizedPctOnMargin": -0.14,
-          "liquidationPrice": 190.115,
+          "qty": 4800,
+          "avgEntryPrice": 127.9625,
+          "lastPrice": 128.2,
+          "fxToCny": 0.8519846984,
+          "changePct": 0.55,
+          "marginUsedRmb": 348900.91,
+          "entryFeeRmb": 418.68,
+          "notionalRmb": 524277.3,
+          "unrealizedPnlRmb": -1389.94,
+          "unrealizedPctOnMargin": -0.4,
+          "liquidationPrice": 190.238,
           "maintenanceMarginRate": 0.18,
-          "peakPrice": 127.9,
-          "troughPrice": 127.88,
+          "peakPrice": 128.2,
+          "troughPrice": 127.6,
           "stopLossPct": 4.5,
           "trailingDropPct": 3.2,
-          "mfePct": 0,
-          "maePct": -0.14,
+          "mfePct": 0.21,
+          "maePct": -0.4,
           "owner": "AI",
           "strategyId": "stealth_event",
-          "entryReason": "[暗盘潜伏 & 宏观事件·轻仓试探档·S级强主干重仓·SOR:MARKET] 90分｜Bandit路由1.05x(CHOP)｜重仓比例13.5%(ATR 1.1% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥8,716｜空头趋势共振 (STRONG_DOWN, RSI 45.6, 5D -3.25%)",
+          "entryReason": "[T+0 回踩低吸接回] 趋势模型 88分 (日内+0.47% · ATR 1.1%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 17,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 46.3,
+            "atr14Pct": 1.11,
+            "ret5dPct": -3.1,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 86
+          },
+          "openedAt": "2026-12-10T06:40:14.606Z"
+        },
+        {
+          "symbol": "1378.HK",
+          "name": "China Hongqiao (",
+          "market": "HK",
+          "category": "港交所活跃成交",
+          "currency": "HKD",
+          "side": "SHORT",
+          "leverage": 1.8,
+          "qty": 33600,
+          "avgEntryPrice": 16.98,
+          "lastPrice": 16.98,
+          "fxToCny": 0.8519846984,
+          "changePct": -0.99,
+          "marginUsedRmb": 270058.47,
+          "entryFeeRmb": 388.88,
+          "notionalRmb": 486081.13,
+          "unrealizedPnlRmb": -388.88,
+          "unrealizedPctOnMargin": -0.14,
+          "liquidationPrice": 23.8663,
+          "maintenanceMarginRate": 0.15,
+          "peakPrice": 16.99,
+          "troughPrice": 16.95,
+          "stopLossPct": 5,
+          "trailingDropPct": 3.8,
+          "mfePct": 0.17,
+          "maePct": -0.25,
+          "owner": "AI",
+          "strategyId": "breakout_momentum",
+          "entryReason": "[看好核心补足重仓] 趋势模型 95分 (日内-0.99% · ATR 2.7%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 22,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 47,
+            "atr14Pct": 2.74,
+            "ret5dPct": -1.11,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 95
+          },
+          "openedAt": "2026-12-10T06:47:51.496Z"
+        },
+        {
+          "symbol": "0914.HK",
+          "name": "Anhui Conch Ce (",
+          "market": "HK",
+          "category": "港交所活跃成交",
+          "currency": "HKD",
+          "side": "LONG",
+          "leverage": 1.8,
+          "qty": 6600,
+          "avgEntryPrice": 17.6,
+          "lastPrice": 17.61,
+          "fxToCny": 0.8519846984,
+          "changePct": 1.38,
+          "marginUsedRmb": 54985.63,
+          "entryFeeRmb": 79.18,
+          "notionalRmb": 99022.77,
+          "unrealizedPnlRmb": -22.95,
+          "unrealizedPctOnMargin": -0.04,
+          "liquidationPrice": 10.4622,
+          "maintenanceMarginRate": 0.15,
+          "peakPrice": 17.64,
+          "troughPrice": 17.6,
+          "stopLossPct": 5,
+          "trailingDropPct": 3.8,
+          "mfePct": 0.27,
+          "maePct": -0.14,
+          "owner": "AI",
+          "strategyId": "breakout_momentum",
+          "entryReason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:MARKET] 91分｜Bandit路由0.65x(CHOP)｜重仓比例32.7%(ATR 1.7% · 凯利0.90x)｜赔率预期+6.8%/单笔风控上限¥13,221｜多头趋势共振 (STRONG_UP, RSI 55, 5D +1.21%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 55,
+            "atr14Pct": 1.7,
+            "ret5dPct": 1.21,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 89
+          },
+          "openedAt": "2026-12-10T06:47:51.499Z"
+        },
+        {
+          "symbol": "2319.HK",
+          "name": "China Mengniu  (",
+          "market": "HK",
+          "category": "港交所活跃成交",
+          "currency": "HKD",
+          "side": "LONG",
+          "leverage": 1.8,
+          "qty": 5200,
+          "avgEntryPrice": 22.88,
+          "lastPrice": 22.88,
+          "fxToCny": 0.8519846984,
+          "changePct": 0.7,
+          "marginUsedRmb": 56318.61,
+          "entryFeeRmb": 81.1,
+          "notionalRmb": 101365.73,
+          "unrealizedPnlRmb": -81.1,
+          "unrealizedPctOnMargin": -0.14,
+          "liquidationPrice": 13.6009,
+          "maintenanceMarginRate": 0.15,
+          "peakPrice": 22.88,
+          "troughPrice": 22.82,
+          "stopLossPct": 5,
+          "trailingDropPct": 3.8,
+          "mfePct": 0,
+          "maePct": -0.62,
+          "owner": "AI",
+          "strategyId": "breakout_momentum",
+          "entryReason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:LIMIT_MAKER] 91分｜Bandit路由0.65x(CHOP)｜重仓比例27.6%(ATR 2.6% · 凯利0.90x)｜赔率预期+6.8%/单笔风控上限¥13,594｜多头趋势共振 (STRONG_UP, RSI 51, 5D +1.42%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 22,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 51,
+            "atr14Pct": 2.58,
+            "ret5dPct": 1.42,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 91
+          },
+          "openedAt": "2026-12-10T06:47:51.501Z"
+        }
+      ],
+      "pendingOrders": [],
+      "orderHistory": [],
+      "trades": [
+        {
+          "id": "gfill-HK-1796885824347-kzig",
+          "time": "2026-12-10T06:57:04.347Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "0005.HK",
+          "name": "汇丰控股",
+          "currency": "HKD",
+          "qty": 1200,
+          "price": 128.07,
+          "leverage": 1.5,
+          "marginDeltaRmb": 87294.66,
+          "notionalRmb": 130941.99,
+          "feeRmb": 104.75,
+          "realizedPnlRmb": null,
+          "reason": "[T+0 回踩低吸接回] 趋势模型 88分 (日内+0.47% · ATR 1.1%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 17,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 46.3,
+            "atr14Pct": 1.11,
+            "ret5dPct": -3.1,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 86
+          }
+        },
+        {
+          "id": "gfill-HK-1796885574330-hv0k",
+          "time": "2026-12-10T06:52:54.330Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "1378.HK",
+          "name": "China Hongqiao (",
+          "currency": "HKD",
+          "qty": 26700,
+          "price": 16.98,
+          "leverage": 1.8,
+          "marginDeltaRmb": 214598.53,
+          "notionalRmb": 386277.35,
+          "feeRmb": 309.02,
+          "realizedPnlRmb": null,
+          "reason": "[看好核心补足重仓] 趋势模型 95分 (日内-0.99% · ATR 2.7%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 22,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 47,
+            "atr14Pct": 2.74,
+            "ret5dPct": -1.11,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 95
+          }
+        },
+        {
+          "id": "gfill-HK-1796885495354-7t03",
+          "time": "2026-12-10T06:51:35.354Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "0005.HK",
+          "name": "汇丰控股",
+          "currency": "HKD",
+          "qty": 2000,
+          "price": 127.97,
+          "leverage": 1.5,
+          "marginDeltaRmb": 145386.17,
+          "notionalRmb": 218079.26,
+          "feeRmb": 174.46,
+          "realizedPnlRmb": null,
+          "reason": "[看好核心补足重仓] 趋势模型 86分 (日内+0.39% · ATR 1.1%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 17,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 45.9,
+            "atr14Pct": 1.1,
+            "ret5dPct": -3.18,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 86
+          }
+        },
+        {
+          "id": "gfill-HK-1796885271501-eevz",
+          "time": "2026-12-10T06:47:51.501Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "breakout_momentum",
+          "orderType": "LIMIT",
+          "slippageBps": 0,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "BUY_LONG",
+          "positionSide": "LONG",
+          "symbol": "2319.HK",
+          "name": "China Mengniu  (",
+          "currency": "HKD",
+          "qty": 5200,
+          "price": 22.88,
+          "leverage": 1.8,
+          "marginDeltaRmb": 56318.61,
+          "notionalRmb": 101373.5,
+          "feeRmb": 81.1,
+          "realizedPnlRmb": null,
+          "reason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:LIMIT_MAKER] 91分｜Bandit路由0.65x(CHOP)｜重仓比例27.6%(ATR 2.6% · 凯利0.90x)｜赔率预期+6.8%/单笔风控上限¥13,594｜多头趋势共振 (STRONG_UP, RSI 51, 5D +1.42%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 22,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 51,
+            "atr14Pct": 2.58,
+            "ret5dPct": 1.42,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 91
+          },
+          "arrivalPrice": 22.88,
+          "executionAlgo": "LIMIT_MAKER",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 18.3
+        },
+        {
+          "id": "gfill-HK-1796885271499-7uym",
+          "time": "2026-12-10T06:47:51.499Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "breakout_momentum",
+          "orderType": "MARKET",
+          "slippageBps": 1.25,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "BUY_LONG",
+          "positionSide": "LONG",
+          "symbol": "0914.HK",
+          "name": "Anhui Conch Ce (",
+          "currency": "HKD",
+          "qty": 6600,
+          "price": 17.6,
+          "leverage": 1.8,
+          "marginDeltaRmb": 54985.63,
+          "notionalRmb": 98974.13,
+          "feeRmb": 79.18,
+          "realizedPnlRmb": null,
+          "reason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:MARKET] 91分｜Bandit路由0.65x(CHOP)｜重仓比例32.7%(ATR 1.7% · 凯利0.90x)｜赔率预期+6.8%/单笔风控上限¥13,221｜多头趋势共振 (STRONG_UP, RSI 55, 5D +1.21%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 55,
+            "atr14Pct": 1.7,
+            "ret5dPct": 1.21,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 89
+          },
+          "arrivalPrice": 17.6,
+          "executionAlgo": "MARKET",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 0
+        },
+        {
+          "id": "gfill-HK-1796885271496-fz86",
+          "time": "2026-12-10T06:47:51.496Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "breakout_momentum",
+          "orderType": "LIMIT",
+          "slippageBps": 0,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "1378.HK",
+          "name": "China Hongqiao (",
+          "currency": "HKD",
+          "qty": 6900,
+          "price": 16.98,
+          "leverage": 1.8,
+          "marginDeltaRmb": 55459.94,
+          "notionalRmb": 99827.89,
+          "feeRmb": 79.86,
+          "realizedPnlRmb": null,
+          "reason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:LIMIT_MAKER] 95分｜Bandit路由0.65x(CHOP)｜重仓比例29.0%(ATR 2.7% · 凯利0.90x)｜赔率预期+6.8%/单笔风控上限¥13,473｜空头趋势共振 (STRONG_DOWN, RSI 47, 5D -1.11%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 22,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 47,
+            "atr14Pct": 2.74,
+            "ret5dPct": -1.11,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 95
+          },
+          "arrivalPrice": 16.98,
+          "executionAlgo": "LIMIT_MAKER",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 19.2
+        },
+        {
+          "id": "gfill-HK-1796885175721-pje5",
+          "time": "2026-12-10T06:46:15.721Z",
+          "date": "2026-12-10",
+          "market": "HK",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "0005.HK",
+          "name": "汇丰控股",
+          "currency": "HKD",
+          "qty": 1200,
+          "price": 127.87,
+          "leverage": 1.5,
+          "marginDeltaRmb": 87163.54,
+          "notionalRmb": 130745.31,
+          "feeRmb": 104.6,
+          "realizedPnlRmb": null,
+          "reason": "[看好核心补足重仓] 趋势模型 86分 (日内+0.31% · ATR 1.1%) · 凯利 0.90x",
           "entrySnapshot": {
             "trendScore": 23,
             "momentumScore": 17,
@@ -49,13 +451,8 @@
             "ret5dPct": -3.25,
             "regimeLabel": "STRONG_DOWN",
             "scoreTotal": 86
-          },
-          "openedAt": "2026-12-10T06:40:14.606Z"
-        }
-      ],
-      "pendingOrders": [],
-      "orderHistory": [],
-      "trades": [
+          }
+        },
         {
           "id": "gfill-HK-1796884814607-51sl",
           "time": "2026-12-10T06:40:14.606Z",
@@ -1160,6 +1557,126 @@
       ],
       "decisionLogs": [
         {
+          "id": "glog-HK-1796886241926-y2ee",
+          "time": "2026-12-10T07:04:01.926Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 77% · 净杠杆 1.28x）",
+          "detail": "最强信号 3288.HK(LONG 96分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796886063739-dzlw",
+          "time": "2026-12-10T07:01:03.739Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 77% · 净杠杆 1.28x）",
+          "detail": "最强信号 3288.HK(LONG 97分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796885910924-0qhw",
+          "time": "2026-12-10T06:58:30.924Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 77% · 净杠杆 1.28x）",
+          "detail": "最强信号 3288.HK(LONG 96分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796885824348-oqel",
+          "time": "2026-12-10T06:57:04.348Z",
+          "tag": "ORDER",
+          "title": "[T+0 回踩低吸接回] 0005.HK 补仓 ¥87,295 (买跌 1.5x)",
+          "detail": "日内回踩均线未破位，动用预留机动现金低吸摊薄成本。",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-HK-1796885734122-4k4w",
+          "time": "2026-12-10T06:55:34.122Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 68% · 净杠杆 1.14x）",
+          "detail": "最强信号 3288.HK(LONG 96分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796885643493-g16m",
+          "time": "2026-12-10T06:54:03.493Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 68% · 净杠杆 1.14x）",
+          "detail": "最强信号 3288.HK(LONG 97分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796885574331-aa89",
+          "time": "2026-12-10T06:52:54.331Z",
+          "tag": "ORDER",
+          "title": "[看好核心补足重仓] 1378.HK 补仓 ¥214,599 (买跌 1.8x)",
+          "detail": "标的评分高达 95 分但原持仓占比仅 5.9%，按新净值补足核心信念仓位。",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-HK-1796885495356-49ex",
+          "time": "2026-12-10T06:51:35.356Z",
+          "tag": "ORDER",
+          "title": "[看好核心补足重仓] 0005.HK 补仓 ¥145,386 (买跌 1.5x)",
+          "detail": "标的评分高达 86 分但原持仓占比仅 12.3%，按新净值补足核心信念仓位。",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-HK-1796885339612-rr31",
+          "time": "2026-12-10T06:48:59.612Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 30% · 净杠杆 0.5x）",
+          "detail": "最强信号 1378.HK(SHORT 95分)，当前持仓 4/4 只，不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796885271502-x5wj",
+          "time": "2026-12-10T06:47:51.502Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·SS级重仓狙击] 做多 2319.HK (China Mengniu  () · 1.8x",
+          "detail": "保证金 ¥56,319 (27.6%)｜名义 ¥101,374｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "rose"
+        },
+        {
+          "id": "glog-HK-1796885271499-b8up",
+          "time": "2026-12-10T06:47:51.499Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·SS级重仓狙击] 做多 0914.HK (Anhui Conch Ce () · 1.8x",
+          "detail": "保证金 ¥54,986 (32.7%)｜名义 ¥98,974｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "rose"
+        },
+        {
+          "id": "glog-HK-1796885271497-xiar",
+          "time": "2026-12-10T06:47:51.497Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·SS级重仓狙击] 做空 1378.HK (China Hongqiao () · 1.8x",
+          "detail": "保证金 ¥55,460 (29.0%)｜名义 ¥99,828｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-HK-1796885175722-jg0o",
+          "time": "2026-12-10T06:46:15.722Z",
+          "tag": "ORDER",
+          "title": "[看好核心补足重仓] 0005.HK 补仓 ¥87,164 (买跌 1.5x)",
+          "detail": "标的评分高达 86 分但原持仓占比仅 3.1%，按新净值补足核心信念仓位。",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-HK-1796884988791-gqt8",
+          "time": "2026-12-10T06:43:08.791Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 3% · 净杠杆 0.05x）",
+          "detail": "9987.HK 虽具方向分，但日内顺向涨幅/偏离均线已过大(RSI 67.7)，按华尔街防追高纪律空仓等回踩",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-HK-1796884903831-hu1h",
+          "time": "2026-12-10T06:41:43.831Z",
+          "tag": "SCAN",
+          "title": "港股全市场旗舰巡检维持持仓（保证金 3% · 净杠杆 0.05x）",
+          "detail": "9987.HK 虽具方向分，但日内顺向涨幅/偏离均线已过大(RSI 67.8)，按华尔街防追高纪律空仓等回踩",
+          "tone": "indigo"
+        },
+        {
           "id": "glog-HK-1796884814608-7z70",
           "time": "2026-12-10T06:40:14.608Z",
           "tag": "ORDER",
@@ -1678,126 +2195,6 @@
           "title": "港股全市场旗舰巡检维持持仓（保证金 42% · 净杠杆 0.62x）",
           "detail": "最强信号 9633.HK(LONG 90分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
           "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796799907544-98hf",
-          "time": "2026-12-09T07:05:07.544Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 42% · 净杠杆 0.62x）",
-          "detail": "最强信号 6088.HK(SHORT 89分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796799116520-3har",
-          "time": "2026-12-09T06:51:56.520Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 42% · 净杠杆 0.62x）",
-          "detail": "最强信号 9633.HK(LONG 90分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796799086443-chbb",
-          "time": "2026-12-09T06:51:26.443Z",
-          "tag": "ORDER",
-          "title": "[T+0 回踩低吸接回] 2800.HK 补仓 ¥59,301 (买跌 1.3x)",
-          "detail": "日内回踩均线未破位，动用预留机动现金低吸摊薄成本。",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-HK-1796798897217-y1t0",
-          "time": "2026-12-09T06:48:17.217Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 36% · 净杠杆 0.54x）",
-          "detail": "最强信号 9633.HK(LONG 90分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796798856787-dwuc",
-          "time": "2026-12-09T06:47:36.787Z",
-          "tag": "ORDER",
-          "title": "[看好核心补足重仓] 2828.HK 补仓 ¥30,437 (买跌 1.3x)",
-          "detail": "标的评分高达 85 分但原持仓占比仅 2.1%，按新净值补足核心信念仓位。",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-HK-1796795989327-hgqz",
-          "time": "2026-12-09T05:59:49.327Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 32% · 净杠杆 0.49x）",
-          "detail": "最强信号 1299.HK(LONG 86分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796795875008-i0a5",
-          "time": "2026-12-09T05:57:55.008Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 32% · 净杠杆 0.49x）",
-          "detail": "最强信号 9633.HK(LONG 90分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796795790035-zc39",
-          "time": "2026-12-09T05:56:30.035Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 32% · 净杠杆 0.49x）",
-          "detail": "最强信号 3696.HK(SHORT 88分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796795759848-6ktb",
-          "time": "2026-12-09T05:55:59.848Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 32% · 净杠杆 0.49x）",
-          "detail": "最强信号 9633.HK(LONG 91分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796795560657-4k9q",
-          "time": "2026-12-09T05:52:40.657Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 32% · 净杠杆 0.49x）",
-          "detail": "最强信号 9633.HK(LONG 90分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-HK-1796795516466-dobd",
-          "time": "2026-12-09T05:51:56.466Z",
-          "tag": "MACRO",
-          "title": "策略自进化触发：已自动改写 港股 规则参数",
-          "detail": "近 6 笔平仓归因：胜率 16.7% · 盈亏比 0 · 净盈亏 ¥-52797 → 开仓评分修正 +0 → +8分；自适应杠杆缩放 1.00x → 0.68x；高波动ATR警戒线 12% → 8.5%；生成待晋级候选因子权重(需90日影子回测通过才入生产): 趋势 1→0.94 · 动量 1→0.94 · 资金/波动 1→0.97 · 宏观新闻 1→1.05",
-          "tone": "amber"
-        },
-        {
-          "id": "glog-HK-1796795516455-64pi",
-          "time": "2026-12-09T05:51:56.455Z",
-          "tag": "ORDER",
-          "title": "[稳健波段档·短线热点脉冲] 做多 9633.HK (Nongfu Spring  () · 2x",
-          "detail": "保证金 ¥30,535 (3.9%)｜名义 ¥61,070｜聚焦6席上限·动态预留机动做T空间",
-          "tone": "rose"
-        },
-        {
-          "id": "glog-HK-1796795516451-yt3k",
-          "time": "2026-12-09T05:51:56.451Z",
-          "tag": "ORDER",
-          "title": "[看好核心补足重仓] 2800.HK 补仓 ¥51,834 (买跌 1.3x)",
-          "detail": "标的评分高达 83 分但原持仓占比仅 2.3%，按新净值补足核心信念仓位。",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-HK-1796795516437-g1ly",
-          "time": "2026-12-09T05:51:56.437Z",
-          "tag": "ORDER",
-          "title": "全平 9988.HK (买跌 3x) · 止损 ¥-11,102",
-          "detail": "[T+0 腾笼换鸟] 持仓 2358 分钟滞涨(评分 50)，全池最高机会 90 分，释放资金换更强标的",
-          "tone": "amber"
-        },
-        {
-          "id": "glog-HK-1796795364682-08ko",
-          "time": "2026-12-09T05:49:24.682Z",
-          "tag": "SCAN",
-          "title": "港股全市场旗舰巡检维持持仓（保证金 42% · 净杠杆 0.91x）",
-          "detail": "最强信号 9633.HK(LONG 90分)，当前持仓 6/6 只（谨慎控仓体制≤42%），不勉强开单。",
-          "tone": "indigo"
         }
       ],
       "equityCurve": [
@@ -1827,34 +2224,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.054Z",
-          "totalAssets": 946482.73,
-          "cash": 946482.73,
-          "marketValue": 0,
-          "returnPct": -5.35
+          "time": "2026-12-10T07:05:25.535Z",
+          "totalAssets": 944599.86,
+          "cash": 215251.27,
+          "marketValue": 729348.59,
+          "returnPct": -5.54
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:28:17.318Z",
-          "date": "2026-12-09",
-          "totalAssets": 948200.96
-        },
-        {
-          "time": "2026-12-09T15:33:02.007Z",
-          "date": "2026-12-09",
-          "totalAssets": 948200.96
-        },
-        {
-          "time": "2026-12-09T15:34:07.603Z",
-          "date": "2026-12-09",
-          "totalAssets": 948200.97
-        },
-        {
-          "time": "2026-12-09T15:35:30.509Z",
-          "date": "2026-12-09",
-          "totalAssets": 948200.97
-        },
         {
           "time": "2026-12-09T15:40:26.958Z",
           "date": "2026-12-09",
@@ -2314,6 +2691,26 @@
           "time": "2026-12-10T05:53:49.543Z",
           "date": "2026-12-10",
           "totalAssets": 946482.73
+        },
+        {
+          "time": "2026-12-10T06:47:51.078Z",
+          "date": "2026-12-10",
+          "totalAssets": 945929.3
+        },
+        {
+          "time": "2026-12-10T06:59:56.253Z",
+          "date": "2026-12-10",
+          "totalAssets": 944369.79
+        },
+        {
+          "time": "2026-12-10T07:04:01.346Z",
+          "date": "2026-12-10",
+          "totalAssets": 944768.57
+        },
+        {
+          "time": "2026-12-10T07:05:25.535Z",
+          "date": "2026-12-10",
+          "totalAssets": 944599.86
         }
       ],
       "strategySleeves": {
@@ -2555,7 +2952,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     },
     "US": {
       "market": "US",
@@ -2577,12 +2974,12 @@
           "qty": 20237.724789,
           "avgEntryPrice": 7.2765444,
           "lastPrice": 7.87,
-          "fxToCny": 6.6721,
+          "fxToCny": 6.6717,
           "changePct": 10.53,
           "marginUsedRmb": 196407.49,
           "entryFeeRmb": 491.02,
-          "notionalRmb": 1062671.33,
-          "unrealizedPnlRmb": -80624.22,
+          "notionalRmb": 1062607.62,
+          "unrealizedPnlRmb": -80619.41,
           "unrealizedPctOnMargin": -41.05,
           "liquidationPrice": 8.2225,
           "maintenanceMarginRate": 0.07,
@@ -2619,12 +3016,12 @@
           "qty": 5960,
           "avgEntryPrice": 89.78,
           "lastPrice": 93.42,
-          "fxToCny": 6.6721,
+          "fxToCny": 6.6717,
           "changePct": 4.26,
           "marginUsedRmb": 714557.58,
           "entryFeeRmb": 1786.39,
-          "notionalRmb": 3714913.19,
-          "unrealizedPnlRmb": 142960.82,
+          "notionalRmb": 3714690.48,
+          "unrealizedPnlRmb": 142952.14,
           "unrealizedPctOnMargin": 20.01,
           "liquidationPrice": 78.1086,
           "maintenanceMarginRate": 0.07,
@@ -7549,34 +7946,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.055Z",
-          "totalAssets": 1158557.51,
+          "time": "2026-12-10T07:05:25.535Z",
+          "totalAssets": 1158553.64,
           "cash": 182978.43,
-          "marketValue": 975579.08,
+          "marketValue": 975575.21,
           "returnPct": 15.86
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:28:17.318Z",
-          "date": "2026-12-09",
-          "totalAssets": 1070925.57
-        },
-        {
-          "time": "2026-12-09T15:33:02.008Z",
-          "date": "2026-12-09",
-          "totalAssets": 1100192.82
-        },
-        {
-          "time": "2026-12-09T15:34:07.605Z",
-          "date": "2026-12-09",
-          "totalAssets": 1089257.47
-        },
-        {
-          "time": "2026-12-09T15:35:30.510Z",
-          "date": "2026-12-09",
-          "totalAssets": 1084934.34
-        },
         {
           "time": "2026-12-09T15:40:26.958Z",
           "date": "2026-12-09",
@@ -8036,6 +8413,26 @@
           "time": "2026-12-10T05:53:49.543Z",
           "date": "2026-12-10",
           "totalAssets": 1158557.51
+        },
+        {
+          "time": "2026-12-10T06:47:51.079Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158553.64
+        },
+        {
+          "time": "2026-12-10T06:59:56.254Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158546.86
+        },
+        {
+          "time": "2026-12-10T07:04:01.347Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158551.7
+        },
+        {
+          "time": "2026-12-10T07:05:25.535Z",
+          "date": "2026-12-10",
+          "totalAssets": 1158553.64
         }
       ],
       "strategySleeves": {
@@ -8669,7 +9066,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     },
     "JP": {
       "market": "JP",
@@ -11721,7 +12118,7 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.055Z",
+          "time": "2026-12-10T07:05:25.536Z",
           "totalAssets": 1025517.93,
           "cash": 1025517.93,
           "marketValue": 0,
@@ -11729,26 +12126,6 @@
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:28:17.318Z",
-          "date": "2026-12-09",
-          "totalAssets": 1025098.47
-        },
-        {
-          "time": "2026-12-09T15:33:02.008Z",
-          "date": "2026-12-09",
-          "totalAssets": 1025098.42
-        },
-        {
-          "time": "2026-12-09T15:34:07.605Z",
-          "date": "2026-12-09",
-          "totalAssets": 1025098.42
-        },
-        {
-          "time": "2026-12-09T15:35:30.510Z",
-          "date": "2026-12-09",
-          "totalAssets": 1025098.4
-        },
         {
           "time": "2026-12-09T15:40:26.958Z",
           "date": "2026-12-09",
@@ -12206,6 +12583,26 @@
         },
         {
           "time": "2026-12-10T05:53:49.544Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T06:47:51.079Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T06:59:56.254Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T07:04:01.348Z",
+          "date": "2026-12-10",
+          "totalAssets": 1025517.93
+        },
+        {
+          "time": "2026-12-10T07:05:25.536Z",
           "date": "2026-12-10",
           "totalAssets": 1025517.93
         }
@@ -12799,7 +13196,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     },
     "KR": {
       "market": "KR",
@@ -15112,7 +15509,7 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.055Z",
+          "time": "2026-12-10T07:05:25.541Z",
           "totalAssets": 959676.81,
           "cash": 959676.81,
           "marketValue": 0,
@@ -15120,26 +15517,6 @@
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:28:17.319Z",
-          "date": "2026-12-09",
-          "totalAssets": 962406.54
-        },
-        {
-          "time": "2026-12-09T15:33:02.009Z",
-          "date": "2026-12-09",
-          "totalAssets": 962406.08
-        },
-        {
-          "time": "2026-12-09T15:34:07.605Z",
-          "date": "2026-12-09",
-          "totalAssets": 962405.25
-        },
-        {
-          "time": "2026-12-09T15:35:30.510Z",
-          "date": "2026-12-09",
-          "totalAssets": 962407.2
-        },
         {
           "time": "2026-12-09T15:40:26.959Z",
           "date": "2026-12-09",
@@ -15599,6 +15976,26 @@
           "time": "2026-12-10T05:53:49.544Z",
           "date": "2026-12-10",
           "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T06:47:51.080Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T06:59:56.255Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T07:04:01.348Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
+        },
+        {
+          "time": "2026-12-10T07:05:25.541Z",
+          "date": "2026-12-10",
+          "totalAssets": 959676.81
         }
       ],
       "strategySleeves": {
@@ -15938,7 +16335,7 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     },
     "TW": {
       "market": "TW",
@@ -17608,7 +18005,7 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.056Z",
+          "time": "2026-12-10T07:05:25.542Z",
           "totalAssets": 998407.53,
           "cash": 998407.53,
           "marketValue": 0,
@@ -17616,26 +18013,6 @@
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:28:17.319Z",
-          "date": "2026-12-09",
-          "totalAssets": 998059.52
-        },
-        {
-          "time": "2026-12-09T15:33:02.009Z",
-          "date": "2026-12-09",
-          "totalAssets": 998058.93
-        },
-        {
-          "time": "2026-12-09T15:34:07.606Z",
-          "date": "2026-12-09",
-          "totalAssets": 998059.15
-        },
-        {
-          "time": "2026-12-09T15:35:30.511Z",
-          "date": "2026-12-09",
-          "totalAssets": 998058.79
-        },
         {
           "time": "2026-12-09T15:40:26.959Z",
           "date": "2026-12-09",
@@ -18095,6 +18472,26 @@
           "time": "2026-12-10T05:53:49.544Z",
           "date": "2026-12-10",
           "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T06:47:51.080Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T06:59:56.255Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T07:04:01.349Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
+        },
+        {
+          "time": "2026-12-10T07:05:25.542Z",
+          "date": "2026-12-10",
+          "totalAssets": 998407.53
         }
       ],
       "strategySleeves": {
@@ -18336,16 +18733,16 @@
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     },
     "FUT": {
       "market": "FUT",
       "initialCapitalRmb": 1000000,
-      "cashRmb": 737989.23,
+      "cashRmb": 566488.78,
       "autoPilotEnabled": true,
       "peakEquityRmb": 1000000,
       "circuitLockedReason": null,
-      "lastAutopilotAt": "2026-12-10T06:40:14.616Z",
+      "lastAutopilotAt": "2026-12-10T07:05:22.328Z",
       "positions": [
         {
           "symbol": "ZL=F",
@@ -18355,37 +18752,37 @@
           "currency": "USD",
           "side": "SHORT",
           "leverage": 2,
-          "qty": 1185,
-          "avgEntryPrice": 58.254744,
-          "lastPrice": 58.06,
-          "fxToCny": 6.6718,
-          "changePct": 0.73,
-          "marginUsedRmb": 230385.99,
-          "entryFeeRmb": 138.22,
-          "notionalRmb": 459027.18,
-          "unrealizedPnlRmb": 1401.44,
-          "unrealizedPctOnMargin": 0.61,
-          "liquidationPrice": 82.7217,
+          "qty": 2071,
+          "avgEntryPrice": 58.143622,
+          "lastPrice": 58.05,
+          "fxToCny": 6.6717,
+          "changePct": 0.71,
+          "marginUsedRmb": 401783.6,
+          "entryFeeRmb": 241.06,
+          "notionalRmb": 802082.12,
+          "unrealizedPnlRmb": 1052.52,
+          "unrealizedPctOnMargin": 0.26,
+          "liquidationPrice": 82.5639,
           "maintenanceMarginRate": 0.08,
           "peakPrice": 58.39,
           "troughPrice": 57.84,
           "stopLossPct": 5,
           "trailingDropPct": 3.8,
-          "mfePct": 0.61,
+          "mfePct": 0.75,
           "maePct": -0.88,
           "owner": "AI",
           "strategyId": "stealth_event",
-          "entryReason": "[T+0 回踩低吸接回] 趋势模型 78分 (日内+0.86% · ATR 2.0%) · 凯利 0.90x",
+          "entryReason": "[T+0 回踩低吸接回] 趋势模型 88分 (日内+0.61% · ATR 1.9%) · 凯利 0.65x",
           "entrySnapshot": {
-            "trendScore": 20,
+            "trendScore": 23,
             "momentumScore": 17,
             "flowOrVolScore": 0,
             "macroOrNewsScore": 0,
-            "rsi14": 41.9,
-            "atr14Pct": 2.03,
-            "ret5dPct": -3.07,
+            "rsi14": 38.4,
+            "atr14Pct": 1.89,
+            "ret5dPct": -2.98,
             "regimeLabel": "STRONG_DOWN",
-            "scoreTotal": 83
+            "scoreTotal": 86
           },
           "openedAt": "2026-12-09T02:45:41.594Z"
         }
@@ -18393,6 +18790,80 @@
       "pendingOrders": [],
       "orderHistory": [],
       "trades": [
+        {
+          "id": "gfill-FUT-1796885418256-li5d",
+          "time": "2026-12-10T06:50:18.256Z",
+          "date": "2026-12-10",
+          "market": "FUT",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "ZL=F",
+          "name": "Soybean Oil Futu",
+          "currency": "USD",
+          "qty": 443,
+          "price": 57.98,
+          "leverage": 2,
+          "marginDeltaRmb": 85670.21,
+          "notionalRmb": 171340.43,
+          "feeRmb": 51.4,
+          "realizedPnlRmb": null,
+          "reason": "[T+0 回踩低吸接回] 趋势模型 88分 (日内+0.61% · ATR 1.9%) · 凯利 0.65x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 17,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 38.4,
+            "atr14Pct": 1.89,
+            "ret5dPct": -2.98,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 86
+          }
+        },
+        {
+          "id": "gfill-FUT-1796885070566-b05z",
+          "time": "2026-12-10T06:44:30.566Z",
+          "date": "2026-12-10",
+          "market": "FUT",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "ZL=F",
+          "name": "Soybean Oil Futu",
+          "currency": "USD",
+          "qty": 443,
+          "price": 58.01,
+          "leverage": 2,
+          "marginDeltaRmb": 85727.4,
+          "notionalRmb": 171454.79,
+          "feeRmb": 51.44,
+          "realizedPnlRmb": null,
+          "reason": "[T+0 回踩低吸接回] 趋势模型 88分 (日内+0.66% · ATR 1.9%) · 凯利 0.65x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 17,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 38.6,
+            "atr14Pct": 1.89,
+            "ret5dPct": -2.93,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 86
+          }
+        },
         {
           "id": "gfill-FUT-1796884509868-zw7n",
           "time": "2026-12-10T06:35:09.868Z",
@@ -22720,6 +23191,62 @@
       ],
       "decisionLogs": [
         {
+          "id": "glog-FUT-1796886241942-wrkt",
+          "time": "2026-12-10T07:04:01.942Z",
+          "tag": "SCAN",
+          "title": "全球期货全品种巡检维持持仓（保证金 41% · 净杠杆 0.83x）",
+          "detail": "最强信号 BZ=F(SHORT 89分)，当前持仓 1/6 只（谨慎控仓体制≤42%），不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-FUT-1796886145262-jej3",
+          "time": "2026-12-10T07:02:25.262Z",
+          "tag": "SCAN",
+          "title": "全球期货全品种巡检维持持仓（保证金 41% · 净杠杆 0.83x）",
+          "detail": "最强信号 NQ=F(SHORT 94分)，当前持仓 1/6 只（谨慎控仓体制≤42%），不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-FUT-1796885495389-ej7i",
+          "time": "2026-12-10T06:51:35.389Z",
+          "tag": "SCAN",
+          "title": "全球期货全品种巡检维持持仓（保证金 41% · 净杠杆 0.83x）",
+          "detail": "最强信号 MNQ=F(SHORT 94分)，当前持仓 1/6 只（谨慎控仓体制≤42%），不勉强开单。",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-FUT-1796885418257-z82e",
+          "time": "2026-12-10T06:50:18.257Z",
+          "tag": "ORDER",
+          "title": "[T+0 回踩低吸接回] ZL=F 补仓 ¥85,670 (买跌 2x)",
+          "detail": "日内回踩均线未破位，动用预留机动现金低吸摊薄成本。",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-FUT-1796885271514-dxyq",
+          "time": "2026-12-10T06:47:51.514Z",
+          "tag": "SCAN",
+          "title": "全球期货全品种巡检维持持仓（保证金 33% · 净杠杆 0.65x）",
+          "detail": "CC=F 虽具方向分，但日内顺向涨幅/偏离均线已过大(RSI 70.7)，按华尔街防追高纪律空仓等回踩",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-FUT-1796885175802-hbdx",
+          "time": "2026-12-10T06:46:15.802Z",
+          "tag": "SCAN",
+          "title": "全球期货全品种巡检维持持仓（保证金 33% · 净杠杆 0.65x）",
+          "detail": "NG=F(68分) 低于自进化开仓门槛 80 分（基准+8+方向惩罚8），保留现金",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-FUT-1796885070568-17wu",
+          "time": "2026-12-10T06:44:30.568Z",
+          "tag": "ORDER",
+          "title": "[T+0 回踩低吸接回] ZL=F 补仓 ¥85,727 (买跌 2x)",
+          "detail": "日内回踩均线未破位，动用预留机动现金低吸摊薄成本。",
+          "tone": "emerald"
+        },
+        {
           "id": "glog-FUT-1796884628829-zxhm",
           "time": "2026-12-10T06:37:08.829Z",
           "tag": "SCAN",
@@ -23302,62 +23829,6 @@
           "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
           "detail": "股指期货(-1.2%) vs 黄金(-0.02%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
           "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881977152-pq1t",
-          "time": "2026-12-10T05:52:57.152Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.21%) vs 黄金(-0.07%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881950211-ku4b",
-          "time": "2026-12-10T05:52:30.211Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.23%) vs 黄金(-0.04%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881920091-bg27",
-          "time": "2026-12-10T05:52:00.091Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.2%) vs 黄金(-0.05%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881889690-wzrz",
-          "time": "2026-12-10T05:51:29.690Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.18%) vs 黄金(-0.05%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881843294-gjv8",
-          "time": "2026-12-10T05:50:43.294Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.2%) vs 黄金(-0.06%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881779777-avep",
-          "time": "2026-12-10T05:49:39.777Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.18%) vs 黄金(-0.06%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-FUT-1796881752451-7ljl",
-          "time": "2026-12-10T05:49:12.451Z",
-          "tag": "HOLD",
-          "title": "全球期货全品种震荡观望 · 体制[趋势1% · 震荡98% · 危机1%]（0%趋势新仓）",
-          "detail": "股指期货(-1.19%) vs 黄金(-0.02%) CME/COMEX 全合约动态轮动；有效趋势占比仅 17%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥515,262。",
-          "tone": "slate"
         }
       ],
       "equityCurve": [
@@ -23387,34 +23858,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.056Z",
-          "totalAssets": 978744.29,
-          "cash": 515261.75,
-          "marketValue": 463482.54,
-          "returnPct": -2.13
+          "time": "2026-12-10T07:05:25.542Z",
+          "totalAssets": 969565.96,
+          "cash": 566488.78,
+          "marketValue": 403077.18,
+          "returnPct": -3.04
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T15:28:17.319Z",
-          "date": "2026-12-09",
-          "totalAssets": 978147.5
-        },
-        {
-          "time": "2026-12-09T15:33:02.009Z",
-          "date": "2026-12-09",
-          "totalAssets": 978743.51
-        },
-        {
-          "time": "2026-12-09T15:34:07.606Z",
-          "date": "2026-12-09",
-          "totalAssets": 978743.7
-        },
-        {
-          "time": "2026-12-09T15:35:30.511Z",
-          "date": "2026-12-09",
-          "totalAssets": 978743.49
-        },
         {
           "time": "2026-12-09T15:40:26.959Z",
           "date": "2026-12-09",
@@ -23874,6 +24325,26 @@
           "time": "2026-12-10T05:53:49.545Z",
           "date": "2026-12-10",
           "totalAssets": 978744.29
+        },
+        {
+          "time": "2026-12-10T06:47:51.081Z",
+          "date": "2026-12-10",
+          "totalAssets": 970367.33
+        },
+        {
+          "time": "2026-12-10T06:59:56.256Z",
+          "date": "2026-12-10",
+          "totalAssets": 969842.14
+        },
+        {
+          "time": "2026-12-10T07:04:01.349Z",
+          "date": "2026-12-10",
+          "totalAssets": 969842.26
+        },
+        {
+          "time": "2026-12-10T07:05:25.542Z",
+          "date": "2026-12-10",
+          "totalAssets": 969565.96
         }
       ],
       "strategySleeves": {
@@ -24502,21 +24973,21 @@
           "reflection": "微幅反转/轮动切换平仓（-0.9% / ¥-338），属正常微调，不影响凯利置信乘数(0.9x)。"
         }
       ],
-      "lastCarrySettledAt": "2026-12-10T06:40:14.932Z",
+      "lastCarrySettledAt": "2026-12-10T07:05:25.318Z",
       "cumulativeCarryRmb": 0,
       "archivedRealizedPnlRmb": 0,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 0,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     },
     "CRYPTO": {
       "market": "CRYPTO",
       "initialCapitalRmb": 1000000,
-      "cashRmb": 1817509.43,
+      "cashRmb": 1280868.09,
       "autoPilotEnabled": true,
       "peakEquityRmb": 1927124.82,
       "circuitLockedReason": null,
-      "lastAutopilotAt": "2026-12-10T06:40:14.638Z",
+      "lastAutopilotAt": "2026-12-10T07:05:22.340Z",
       "positions": [
         {
           "symbol": "IOTX-USDT",
@@ -24529,12 +25000,12 @@
           "qty": 7567400,
           "avgEntryPrice": 0.00411,
           "lastPrice": 0.004212,
-          "fxToCny": 6.6718,
+          "fxToCny": 6.6717,
           "changePct": 0,
           "marginUsedRmb": 103765.65,
           "entryFeeRmb": 103.76,
-          "notionalRmb": 212656.21,
-          "unrealizedPnlRmb": 5046.03,
+          "notionalRmb": 212653.02,
+          "unrealizedPnlRmb": 5045.96,
           "unrealizedPctOnMargin": 4.86,
           "liquidationPrice": 0.0023838,
           "maintenanceMarginRate": 0.08,
@@ -24559,11 +25030,374 @@
             "scoreTotal": 40
           },
           "openedAt": "2026-12-10T04:33:14.608Z"
+        },
+        {
+          "symbol": "UNITREE-USDT",
+          "name": "UNITREE 热点永续",
+          "market": "CRYPTO",
+          "category": "全网24H异动",
+          "currency": "USDT",
+          "side": "LONG",
+          "leverage": 1.1,
+          "qty": 763.945,
+          "avgEntryPrice": 108.54901,
+          "lastPrice": 108.68,
+          "fxToCny": 6.6717,
+          "changePct": 1.32,
+          "marginUsedRmb": 502969.38,
+          "entryFeeRmb": 276.63,
+          "notionalRmb": 553921.51,
+          "unrealizedPnlRmb": 391,
+          "unrealizedPctOnMargin": 0.08,
+          "liquidationPrice": 18.552,
+          "maintenanceMarginRate": 0.08,
+          "peakPrice": 108.81,
+          "troughPrice": 108.47,
+          "stopLossPct": 5,
+          "trailingDropPct": 3.8,
+          "mfePct": 0.21,
+          "maePct": -0.19,
+          "owner": "AI",
+          "strategyId": "breakout_momentum",
+          "entryReason": "[看好核心补足重仓] 趋势模型 96分 (日内+1.06% · ATR 6.6%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 9.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 59.1,
+            "atr14Pct": 6.56,
+            "ret5dPct": 0.84,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 95
+          },
+          "openedAt": "2026-12-10T06:47:51.540Z"
+        },
+        {
+          "symbol": "ORDI-USDT",
+          "name": "ORDI 热点永续",
+          "market": "CRYPTO",
+          "category": "全网24H异动",
+          "currency": "USDT",
+          "side": "SHORT",
+          "leverage": 1,
+          "qty": 2217,
+          "avgEntryPrice": 2.251,
+          "lastPrice": 2.253,
+          "fxToCny": 6.6717,
+          "changePct": 1.67,
+          "marginUsedRmb": 33288.91,
+          "entryFeeRmb": 16.64,
+          "notionalRmb": 33324.48,
+          "unrealizedPnlRmb": -46.22,
+          "unrealizedPctOnMargin": -0.14,
+          "liquidationPrice": 4.32192,
+          "maintenanceMarginRate": 0.08,
+          "peakPrice": 2.253,
+          "troughPrice": 2.251,
+          "stopLossPct": 5,
+          "trailingDropPct": 3.8,
+          "mfePct": 0,
+          "maePct": -0.14,
+          "owner": "AI",
+          "strategyId": "breakout_momentum",
+          "entryReason": "[动量突破·轻仓试探档·短线热点脉冲·SOR:LIMIT_MAKER] 74分｜Bandit路由1.20x(TREND)｜重仓比例3.8%(ATR 8.8% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥7,993｜空头趋势共振 (STRONG_DOWN, RSI 36.2, 5D 13.57%)",
+          "entrySnapshot": {
+            "trendScore": 16,
+            "momentumScore": 11,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 36.2,
+            "atr14Pct": 8.8,
+            "ret5dPct": 13.57,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 73
+          },
+          "openedAt": "2026-12-10T06:57:04.374Z"
         }
       ],
       "pendingOrders": [],
       "orderHistory": [],
       "trades": [
+        {
+          "id": "gfill-CRYPTO-1796885824374-cvi9",
+          "time": "2026-12-10T06:57:04.374Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "breakout_momentum",
+          "orderType": "LIMIT",
+          "slippageBps": 0,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "ORDI-USDT",
+          "name": "ORDI 热点永续",
+          "currency": "USDT",
+          "qty": 2217,
+          "price": 2.251,
+          "leverage": 1,
+          "marginDeltaRmb": 33288.91,
+          "notionalRmb": 33288.91,
+          "feeRmb": 16.64,
+          "realizedPnlRmb": null,
+          "reason": "[动量突破·轻仓试探档·短线热点脉冲·SOR:LIMIT_MAKER] 74分｜Bandit路由1.20x(TREND)｜重仓比例3.8%(ATR 8.8% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥7,993｜空头趋势共振 (STRONG_DOWN, RSI 36.2, 5D 13.57%)",
+          "entrySnapshot": {
+            "trendScore": 16,
+            "momentumScore": 11,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 36.2,
+            "atr14Pct": 8.8,
+            "ret5dPct": 13.57,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 73
+          },
+          "arrivalPrice": 2.251,
+          "executionAlgo": "LIMIT_MAKER",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 20.5
+        },
+        {
+          "id": "gfill-CRYPTO-1796885824368-2fdv",
+          "time": "2026-12-10T06:57:04.368Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": 2,
+          "mfePct": 0,
+          "maePct": -0.18,
+          "side": "COVER_SHORT",
+          "positionSide": "SHORT",
+          "symbol": "DOGE-USDT",
+          "name": "DOGE 永续合约",
+          "currency": "USDT",
+          "qty": 84400,
+          "price": 0.04896,
+          "leverage": 1,
+          "marginDeltaRmb": -27547.67,
+          "notionalRmb": 27564,
+          "feeRmb": 13.78,
+          "realizedPnlRmb": -50.07,
+          "initialRiskRmb": 2067.3,
+          "rMultiple": -0.02,
+          "reason": "[清退蚂蚁杂仓腾席位] 占净资产仅 1.43% 且评分 72 分未达核心重仓线，集中资金到更强标的",
+          "entrySnapshot": {
+            "trendScore": 16,
+            "momentumScore": 11,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 39.1,
+            "atr14Pct": 8.51,
+            "ret5dPct": 15.81,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 73
+          }
+        },
+        {
+          "id": "gfill-CRYPTO-1796885734152-zajd",
+          "time": "2026-12-10T06:55:34.152Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 1.02,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "DOGE-USDT",
+          "name": "DOGE 永续合约",
+          "currency": "USDT",
+          "qty": 84400,
+          "price": 0.04892,
+          "leverage": 1,
+          "marginDeltaRmb": 27547.67,
+          "notionalRmb": 27547.67,
+          "feeRmb": 13.77,
+          "realizedPnlRmb": null,
+          "reason": "[趋势跟踪 CTA·轻仓试探档·A级波段短攻·SOR:MARKET] 72分｜Bandit路由1.25x(TREND)｜重仓比例4.0%(ATR 8.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥6,612｜空头趋势共振 (STRONG_DOWN, RSI 39.1, 5D 15.81%)",
+          "entrySnapshot": {
+            "trendScore": 16,
+            "momentumScore": 11,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 39.1,
+            "atr14Pct": 8.51,
+            "ret5dPct": 15.81,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 73
+          },
+          "arrivalPrice": 0.04892,
+          "executionAlgo": "MARKET",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 0
+        },
+        {
+          "id": "gfill-CRYPTO-1796885574356-9qnq",
+          "time": "2026-12-10T06:52:54.356Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "trend_cta",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "BUY_LONG",
+          "positionSide": "LONG",
+          "symbol": "UNITREE-USDT",
+          "name": "UNITREE 热点永续",
+          "currency": "USDT",
+          "qty": 572.833,
+          "price": 108.532,
+          "leverage": 1.1,
+          "marginDeltaRmb": 377087.97,
+          "notionalRmb": 414796.77,
+          "feeRmb": 207.4,
+          "realizedPnlRmb": null,
+          "reason": "[看好核心补足重仓] 趋势模型 96分 (日内+1.06% · ATR 6.6%) · 凯利 0.90x",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 9.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 59.1,
+            "atr14Pct": 6.56,
+            "ret5dPct": 0.84,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 95
+          }
+        },
+        {
+          "id": "gfill-CRYPTO-1796885339645-xa05",
+          "time": "2026-12-10T06:48:59.644Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "stealth_event",
+          "orderType": "MARKET",
+          "slippageBps": 2,
+          "holdMinutes": 3,
+          "mfePct": 0,
+          "maePct": -0.22,
+          "side": "COVER_SHORT",
+          "positionSide": "SHORT",
+          "symbol": "DOGE-USDT",
+          "name": "DOGE 永续合约",
+          "currency": "USDT",
+          "qty": 54700,
+          "price": 0.04882,
+          "leverage": 1,
+          "marginDeltaRmb": -17794.84,
+          "notionalRmb": 17816.2,
+          "feeRmb": 8.91,
+          "realizedPnlRmb": -39.71,
+          "initialRiskRmb": 1336.21,
+          "rMultiple": -0.03,
+          "reason": "[清退蚂蚁杂仓腾席位] 占净资产仅 0.92% 且评分 72 分未达核心重仓线，集中资金到更强标的",
+          "entrySnapshot": {
+            "trendScore": 16,
+            "momentumScore": 11,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 38.9,
+            "atr14Pct": 8.54,
+            "ret5dPct": 15.44,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 73
+          }
+        },
+        {
+          "id": "gfill-CRYPTO-1796885271540-0yk5",
+          "time": "2026-12-10T06:47:51.540Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "breakout_momentum",
+          "orderType": "LIMIT",
+          "slippageBps": 0,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "BUY_LONG",
+          "positionSide": "LONG",
+          "symbol": "UNITREE-USDT",
+          "name": "UNITREE 热点永续",
+          "currency": "USDT",
+          "qty": 191.112,
+          "price": 108.6,
+          "leverage": 1.1,
+          "marginDeltaRmb": 125881.41,
+          "notionalRmb": 138469.55,
+          "feeRmb": 69.23,
+          "realizedPnlRmb": null,
+          "reason": "[动量突破·轻仓试探档·SS级重仓狙击·SOR:LIMIT_MAKER] 90分｜Bandit路由1.20x(TREND)｜重仓比例22.1%(ATR 6.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥30,212｜多头趋势共振 (STRONG_UP, RSI 59.1, 5D +0.92%)",
+          "entrySnapshot": {
+            "trendScore": 23,
+            "momentumScore": 16,
+            "flowOrVolScore": 3.5,
+            "macroOrNewsScore": 0,
+            "rsi14": 59.1,
+            "atr14Pct": 6.55,
+            "ret5dPct": 0.92,
+            "regimeLabel": "STRONG_UP",
+            "scoreTotal": 89
+          },
+          "arrivalPrice": 108.6,
+          "executionAlgo": "LIMIT_MAKER",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 63.4
+        },
+        {
+          "id": "gfill-CRYPTO-1796885175821-aagq",
+          "time": "2026-12-10T06:46:15.821Z",
+          "date": "2026-12-10",
+          "market": "CRYPTO",
+          "actor": "AI",
+          "strategyId": "stealth_event",
+          "orderType": "MARKET",
+          "slippageBps": 1.02,
+          "holdMinutes": null,
+          "mfePct": null,
+          "maePct": null,
+          "side": "SHORT_OPEN",
+          "positionSide": "SHORT",
+          "symbol": "DOGE-USDT",
+          "name": "DOGE 永续合约",
+          "currency": "USDT",
+          "qty": 54700,
+          "price": 0.04876,
+          "leverage": 1,
+          "marginDeltaRmb": 17794.84,
+          "notionalRmb": 17794.84,
+          "feeRmb": 8.9,
+          "realizedPnlRmb": null,
+          "reason": "[暗盘潜伏 & 宏观事件·轻仓试探档·S级强主干重仓·SOR:MARKET] 79分｜Bandit路由1.00x(TREND)｜重仓比例6.9%(ATR 8.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥4,274｜空头趋势共振 (STRONG_DOWN, RSI 38.9, 5D 15.44%)",
+          "entrySnapshot": {
+            "trendScore": 16,
+            "momentumScore": 11,
+            "flowOrVolScore": 0,
+            "macroOrNewsScore": 0,
+            "rsi14": 38.9,
+            "atr14Pct": 8.54,
+            "ret5dPct": 15.44,
+            "regimeLabel": "STRONG_DOWN",
+            "scoreTotal": 73
+          },
+          "arrivalPrice": 0.04876,
+          "executionAlgo": "MARKET",
+          "implementationShortfallBps": 0,
+          "makerSavedRmb": 0
+        },
         {
           "id": "gfill-CRYPTO-1796884814643-ch6d",
           "time": "2026-12-10T06:40:14.643Z",
@@ -28384,6 +29218,158 @@
       ],
       "decisionLogs": [
         {
+          "id": "glog-CRYPTO-1796886322349-53l5",
+          "time": "2026-12-10T07:05:22.349Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 33% · 净杠杆 0.42x）",
+          "detail": "SPCX-USDT(79分) 预期盈亏比仅 1.24:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796886241961-612t",
+          "time": "2026-12-10T07:04:01.961Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 33% · 净杠杆 0.42x）",
+          "detail": "SPCX-USDT(77分) 预期盈亏比仅 1.18:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796886145274-szyv",
+          "time": "2026-12-10T07:02:25.274Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 33% · 净杠杆 0.42x）",
+          "detail": "SPCX-USDT(79分) 预期盈亏比仅 1.24:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796886063775-xlr9",
+          "time": "2026-12-10T07:01:03.775Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 33% · 净杠杆 0.42x）",
+          "detail": "SPCX-USDT(76分) 预期盈亏比仅 1.16:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796885995971-22nc",
+          "time": "2026-12-10T06:59:55.971Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 33% · 净杠杆 0.42x）",
+          "detail": "SPCX-USDT(79分) 预期盈亏比仅 1.24:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796885910946-hiif",
+          "time": "2026-12-10T06:58:30.946Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 33% · 净杠杆 0.42x）",
+          "detail": "SPCX-USDT(76分) 预期盈亏比仅 1.17:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796885824375-wrqf",
+          "time": "2026-12-10T06:57:04.375Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·短线热点脉冲] 做空 ORDI-USDT (ORDI 热点永续) · 1x",
+          "detail": "保证金 ¥33,289 (3.8%)｜名义 ¥33,289｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-CRYPTO-1796885824369-6vue",
+          "time": "2026-12-10T06:57:04.369Z",
+          "tag": "ORDER",
+          "title": "[清退蚂蚁仓] 平仓 DOGE-USDT 腾出核心席位",
+          "detail": "仅占 1.43% 资金的弱势旧仓已清理，集中兵力于高信念核心。",
+          "tone": "amber"
+        },
+        {
+          "id": "glog-CRYPTO-1796885734155-szap",
+          "time": "2026-12-10T06:55:34.155Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·A级波段短攻] 做空 DOGE-USDT (DOGE 永续合约) · 1x",
+          "detail": "保证金 ¥27,548 (4.0%)｜名义 ¥27,548｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-CRYPTO-1796885643512-petf",
+          "time": "2026-12-10T06:54:03.512Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 32% · 净杠杆 0.4x）",
+          "detail": "META-USDT(77分) 预期盈亏比仅 1.36:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796885574357-afis",
+          "time": "2026-12-10T06:52:54.357Z",
+          "tag": "ORDER",
+          "title": "[看好核心补足重仓] UNITREE-USDT 补仓 ¥377,088 (买涨 1.1x)",
+          "detail": "标的评分高达 96 分但原持仓占比仅 6.5%，按新净值补足核心信念仓位。",
+          "tone": "rose"
+        },
+        {
+          "id": "glog-CRYPTO-1796885495407-61kz",
+          "time": "2026-12-10T06:51:35.407Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 12% · 净杠杆 0.18x）",
+          "detail": "META-USDT(77分) 预期盈亏比仅 1.36:1 (< 1.45:1 短打底线)，宁缺毋滥放弃",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796885418272-dh1m",
+          "time": "2026-12-10T06:50:18.272Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 12% · 净杠杆 0.18x）",
+          "detail": "PLTR-USDT 虽具方向分，但日内顺向涨幅/偏离均线已过大(RSI 71.1)，按华尔街防追高纪律空仓等回踩",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796885339646-l7gk",
+          "time": "2026-12-10T06:48:59.646Z",
+          "tag": "ORDER",
+          "title": "[清退蚂蚁仓] 平仓 DOGE-USDT 腾出核心席位",
+          "detail": "仅占 0.92% 资金的弱势旧仓已清理，集中兵力于高信念核心。",
+          "tone": "amber"
+        },
+        {
+          "id": "glog-CRYPTO-1796885271548-ayfd",
+          "time": "2026-12-10T06:47:51.548Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·SS级重仓狙击] 做多 UNITREE-USDT (UNITREE 热点永续) · 1.1x",
+          "detail": "保证金 ¥125,881 (22.1%)｜名义 ¥138,470｜聚焦4席上限·动态预留机动做T空间",
+          "tone": "rose"
+        },
+        {
+          "id": "glog-CRYPTO-1796885175823-hqoy",
+          "time": "2026-12-10T06:46:15.823Z",
+          "tag": "ORDER",
+          "title": "[轻仓试探档·S级强主干重仓] 做空 DOGE-USDT (DOGE 永续合约) · 1x",
+          "detail": "保证金 ¥17,795 (6.9%)｜名义 ¥17,795｜聚焦6席上限·动态预留机动做T空间",
+          "tone": "emerald"
+        },
+        {
+          "id": "glog-CRYPTO-1796885070589-d40s",
+          "time": "2026-12-10T06:44:30.589Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 5% · 净杠杆 0.11x）",
+          "detail": "META-USDT(71分) 低于自进化开仓门槛 76 分（基准+8），保留现金",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796884988823-1wac",
+          "time": "2026-12-10T06:43:08.823Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 5% · 净杠杆 0.11x）",
+          "detail": "SPCX-USDT(70分) 低于自进化开仓门槛 76 分（基准+8），保留现金",
+          "tone": "indigo"
+        },
+        {
+          "id": "glog-CRYPTO-1796884903860-zr87",
+          "time": "2026-12-10T06:41:43.860Z",
+          "tag": "SCAN",
+          "title": "虚拟币全币种永续巡检维持持仓（保证金 5% · 净杠杆 0.11x）",
+          "detail": "META-USDT(71分) 低于自进化开仓门槛 76 分（基准+8），保留现金",
+          "tone": "indigo"
+        },
+        {
           "id": "glog-CRYPTO-1796884814644-i83o",
           "time": "2026-12-10T06:40:14.644Z",
           "tag": "ORDER",
@@ -28870,158 +29856,6 @@
           "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
           "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
           "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875668750-e30h",
-          "time": "2026-12-10T04:07:48.750Z",
-          "tag": "ORDER",
-          "title": "[Carry费率收租] 做空 BTW-USDT (年化 92%)",
-          "detail": "[费率基差套利·收租] 8H资金费率 +0.084% (年化 92%) · 溢价基差 +0.13%，反向做空赚取正Carry · 体制 [趋势0% · 震荡99% · 危机1%]",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-CRYPTO-1796875612781-ftr2",
-          "time": "2026-12-10T04:06:52.781Z",
-          "tag": "ORDER",
-          "title": "[Carry费率收租] 做多 IOTX-USDT (年化 747%)",
-          "detail": "[费率基差套利·收租] 8H负费率 -0.682% (年化 747%)，做多吸纳空头贴水费率 · 体制 [趋势0% · 震荡99% · 危机1%]",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-CRYPTO-1796875612777-krcy",
-          "time": "2026-12-10T04:06:52.777Z",
-          "tag": "RISK",
-          "title": "全平 IOTX-USDT (买涨 2x) · 获利 ¥3,442,379",
-          "detail": "[分时破位快退] 评分 40 分 (反向 9 分)，立即兑现换强",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-CRYPTO-1796875548411-h3zj",
-          "time": "2026-12-10T04:05:48.411Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
-          "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875491282-lyjt",
-          "time": "2026-12-10T04:04:51.282Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续震荡观望 · 体制[趋势0% · 震荡99% · 危机1%]（0%趋势新仓）",
-          "detail": "全网均值资金费率 -0.0135% · 24H多空情绪监控；有效趋势占比仅 0%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥9,415,302。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875455936-gdb1",
-          "time": "2026-12-10T04:04:15.936Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
-          "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875428378-d4ry",
-          "time": "2026-12-10T04:03:48.378Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续震荡观望 · 体制[趋势0% · 震荡99% · 危机1%]（0%趋势新仓）",
-          "detail": "全网均值资金费率 -0.0139% · 24H多空情绪监控；有效趋势占比仅 0%（强信念 0 只 · 凯利 0.90x），按华尔街 PM 铁律不勉强找票，静卧现金 ¥9,415,302。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875381628-cibp",
-          "time": "2026-12-10T04:03:01.628Z",
-          "tag": "ORDER",
-          "title": "[Carry费率收租] 做多 WLFI-USDT (年化 112.2%)",
-          "detail": "[费率基差套利·收租] 8H负费率 -0.102% (年化 112%)，做多吸纳空头贴水费率 · 体制 [趋势0% · 震荡99% · 危机1%]",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-CRYPTO-1796875381621-jiw7",
-          "time": "2026-12-10T04:03:01.621Z",
-          "tag": "RISK",
-          "title": "全平 ZETA-USDT (买涨 2x) · 止损 ¥-138,260",
-          "detail": "[分时破位快退] 评分 30 分 (反向 19 分)，立即兑现换强",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-CRYPTO-1796875337314-ooxm",
-          "time": "2026-12-10T04:02:17.314Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
-          "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796875311854-602i",
-          "time": "2026-12-10T04:01:51.854Z",
-          "tag": "ORDER",
-          "title": "全平 POWER-USDT (买跌 2x) · 获利 ¥189,397",
-          "detail": "[高换手短线止盈] 保证金获利 +41.3% 落袋兑现（峰值 +41.4%），立即切换下一热点",
-          "tone": "rose"
-        },
-        {
-          "id": "glog-CRYPTO-1796875252271-tn8g",
-          "time": "2026-12-10T04:00:52.271Z",
-          "tag": "ORDER",
-          "title": "[Carry费率收租] 做多 FET-USDT (年化 83.7%)",
-          "detail": "[费率基差套利·收租] 8H负费率 -0.076% (年化 84%)，做多吸纳空头贴水费率 · 体制 [趋势0% · 震荡99% · 危机1%]",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-CRYPTO-1796875252265-owd0",
-          "time": "2026-12-10T04:00:52.265Z",
-          "tag": "RISK",
-          "title": "全平 FET-USDT (买涨 2x) · 获利 ¥43,495",
-          "detail": "[分时破位快退] 评分 40 分 (反向 9 分)，立即兑现换强",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-CRYPTO-1796875009095-oxdj",
-          "time": "2026-12-10T03:56:49.095Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
-          "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796874974334-kg4f",
-          "time": "2026-12-10T03:56:14.334Z",
-          "tag": "ORDER",
-          "title": "[T+0 做T高抛] POWER-USDT 减持 · +¥41,661",
-          "detail": "[T+0 做T高抛减仓] 保证金浮盈 +10.5% 且日内动能偏热(-4.31% · ATR拉伸 1.96x · RSI --)，先抛 40% 落袋留现金等回踩低吸",
-          "tone": "rose"
-        },
-        {
-          "id": "glog-CRYPTO-1796874889027-d20p",
-          "time": "2026-12-10T03:54:49.027Z",
-          "tag": "HOLD",
-          "title": "虚拟币全币种永续暂无完整实时K线源，冻结开仓",
-          "detail": "坚持“无真行情与历史因子绝不盲买”纪律，继续保留当前保证金。",
-          "tone": "slate"
-        },
-        {
-          "id": "glog-CRYPTO-1796874830381-don0",
-          "time": "2026-12-10T03:53:50.382Z",
-          "tag": "ORDER",
-          "title": "[Carry费率收租] 做多 IOTX-USDT (年化 813.3%)",
-          "detail": "[费率基差套利·收租] 8H负费率 -0.743% (年化 813%)，做多吸纳空头贴水费率 · 体制 [趋势0% · 震荡99% · 危机1%]",
-          "tone": "indigo"
-        },
-        {
-          "id": "glog-CRYPTO-1796874830377-larp",
-          "time": "2026-12-10T03:53:50.377Z",
-          "tag": "RISK",
-          "title": "全平 IOTX-USDT (买涨 2x) · 获利 ¥1,615,445",
-          "detail": "[分时破位快退] 评分 40 分 (反向 9 分)，立即兑现换强",
-          "tone": "emerald"
-        },
-        {
-          "id": "glog-CRYPTO-1796874794366-pav5",
-          "time": "2026-12-10T03:53:14.366Z",
-          "tag": "ORDER",
-          "title": "[Carry费率收租] 做空 POWER-USDT (年化 55.5%)",
-          "detail": "[费率基差套利·收租] 8H资金费率 +0.051% (年化 56%) · 溢价基差 +0.38%，反向做空赚取正Carry · 体制 [趋势0% · 震荡99% · 危机1%]",
-          "tone": "indigo"
         }
       ],
       "equityCurve": [
@@ -29051,34 +29885,14 @@
         },
         {
           "date": "2026-12-10",
-          "time": "2026-12-10T05:54:08.056Z",
-          "totalAssets": 1919600.43,
-          "cash": 1575253.23,
-          "marketValue": 344347.2,
-          "returnPct": 91.96
+          "time": "2026-12-10T07:05:25.542Z",
+          "totalAssets": 1926679.8,
+          "cash": 1280868.09,
+          "marketValue": 645811.71,
+          "returnPct": 92.67
         }
       ],
       "intradayEquityTrail": [
-        {
-          "time": "2026-12-09T14:30:19.449Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887460.84
-        },
-        {
-          "time": "2026-12-09T14:32:18.212Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887379.67
-        },
-        {
-          "time": "2026-12-09T14:33:35.182Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887371.55
-        },
-        {
-          "time": "2026-12-09T14:35:35.524Z",
-          "date": "2026-12-09",
-          "totalAssets": 1887460.84
-        },
         {
           "time": "2026-12-09T14:36:38.615Z",
           "date": "2026-12-09",
@@ -29538,6 +30352,26 @@
           "time": "2026-12-10T05:53:49.545Z",
           "date": "2026-12-10",
           "totalAssets": 1919600.43
+        },
+        {
+          "time": "2026-12-10T06:47:51.081Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926335.72
+        },
+        {
+          "time": "2026-12-10T06:59:56.256Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926475.34
+        },
+        {
+          "time": "2026-12-10T07:04:01.350Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926781.56
+        },
+        {
+          "time": "2026-12-10T07:05:25.542Z",
+          "date": "2026-12-10",
+          "totalAssets": 1926679.8
         }
       ],
       "strategySleeves": {
@@ -29605,6 +30439,34 @@
       "consecutiveWins": 0,
       "kellyMultiplier": 0.9,
       "postMortems": [
+        {
+          "id": "pm-CRYPTO-1796885824369-teed",
+          "time": "2026-12-10T06:57:04.368Z",
+          "market": "CRYPTO",
+          "symbol": "DOGE-USDT",
+          "name": "DOGE 永续合约",
+          "sideLabel": "做空 1x",
+          "leverage": 1,
+          "pnlRmb": -50.07,
+          "roePct": -0.2,
+          "verdict": "PROTECTED_STOP",
+          "thesis": "[趋势跟踪 CTA·轻仓试探档·A级波段短攻·SOR:MARKET] 72分｜Bandit路由1.25x(TREND)｜重仓比例4.0%(ATR 8.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥6,612｜空头趋势共振 (STRONG_DOWN, RSI 39.1, 5D 15.81%)",
+          "reflection": "微幅反转/轮动切换平仓（-0.2% / ¥-50），属正常微调，不影响凯利置信乘数(0.9x)。"
+        },
+        {
+          "id": "pm-CRYPTO-1796885339646-7nga",
+          "time": "2026-12-10T06:48:59.644Z",
+          "market": "CRYPTO",
+          "symbol": "DOGE-USDT",
+          "name": "DOGE 永续合约",
+          "sideLabel": "做空 1x",
+          "leverage": 1,
+          "pnlRmb": -39.71,
+          "roePct": -0.2,
+          "verdict": "PROTECTED_STOP",
+          "thesis": "[暗盘潜伏 & 宏观事件·轻仓试探档·S级强主干重仓·SOR:MARKET] 79分｜Bandit路由1.00x(TREND)｜重仓比例6.9%(ATR 8.5% · 凯利0.90x)｜赔率预期+6%/单笔风控上限¥4,274｜空头趋势共振 (STRONG_DOWN, RSI 38.9, 5D 15.44%)",
+          "reflection": "微幅反转/轮动切换平仓（-0.2% / ¥-40），属正常微调，不影响凯利置信乘数(0.9x)。"
+        },
         {
           "id": "pm-CRYPTO-1796884814644-7ffv",
           "time": "2026-12-10T06:40:14.643Z",
@@ -30136,34 +30998,6 @@
           "verdict": "TRAILING_WIN",
           "thesis": "[费率基差套利·收租] 8H负费率 -0.663% (年化 726%)，做多吸纳空头贴水费率",
           "reflection": "判断兑现，收益 +0%（+¥59）；当前连胜 3 笔，凯利置信乘数维持 1.15x。"
-        },
-        {
-          "id": "pm-CRYPTO-1796870413387-u9vo",
-          "time": "2026-12-10T02:40:13.386Z",
-          "market": "CRYPTO",
-          "symbol": "IOTX-USDT",
-          "name": "IOTX 热点永续",
-          "sideLabel": "做多 2x",
-          "leverage": 2,
-          "pnlRmb": 473961.66,
-          "roePct": 308.6,
-          "verdict": "TARGET_HIT",
-          "thesis": "[费率基差套利·收租] 8H负费率 -0.685% (年化 751%)，做多吸纳空头贴水费率",
-          "reflection": "判断兑现，收益 +308.6%（+¥473,962）；当前连胜 3 笔，凯利置信乘数维持 1.15x。"
-        },
-        {
-          "id": "pm-CRYPTO-1796869670222-q996",
-          "time": "2026-12-10T02:27:50.220Z",
-          "market": "CRYPTO",
-          "symbol": "BTC-USDT",
-          "name": "BTC 永续合约",
-          "sideLabel": "做多 10x",
-          "leverage": 10,
-          "pnlRmb": 354456.38,
-          "roePct": 27.1,
-          "verdict": "TARGET_HIT",
-          "thesis": "人工市价开仓",
-          "reflection": "判断兑现，收益 +27.1%（+¥354,456）；当前连胜 2 笔，凯利置信乘数维持 1.05x。"
         }
       ],
       "lastCarrySettledAt": "2026-12-10T04:33:14.601Z",
@@ -30171,8 +31005,8 @@
       "archivedRealizedPnlRmb": -232.93,
       "archivedWinTrades": 0,
       "archivedClosedTrades": 6,
-      "updatedAt": "2026-12-10T06:40:14.935Z"
+      "updatedAt": "2026-12-10T07:05:25.543Z"
     }
   },
-  "updatedAt": "2026-12-10T06:40:14.935Z"
+  "updatedAt": "2026-12-10T07:05:25.543Z"
 }
