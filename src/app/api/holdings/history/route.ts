@@ -332,7 +332,7 @@ async function handleGET(req: NextRequest) {
       capitalDistribution,
       valuationRaw,
     ] = await Promise.all([
-      fetch(url, { cache: 'no-store' }),
+      fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(8_000) }),
       fetchBatchStockQuotes([tsCode]),
       fetchStockDailyMainFlow(tsCode, 60),
       fetchStockIntradayVwap(tsCode),

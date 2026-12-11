@@ -76,7 +76,7 @@ export default function EarningsCatalystPanel({
     try {
       const res = await fetch(
         `/api/market/earnings-catalyst${force ? '?refresh=1' : ''}`,
-        { cache: 'no-store' }
+        { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as EarningsCatalystDigest;
@@ -92,7 +92,7 @@ export default function EarningsCatalystPanel({
     let active = true;
     const load = async () => {
       try {
-        const res = await fetch('/api/market/earnings-catalyst', { cache: 'no-store' });
+        const res = await fetch('/api/market/earnings-catalyst', { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = (await res.json()) as EarningsCatalystDigest;
         if (active) {

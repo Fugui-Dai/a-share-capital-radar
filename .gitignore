@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -57,3 +58,25 @@ Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
+
+# Runtime state & regenerable artifacts
+# 下列文件/目录随运行自动重建，或含本机私有数据，不参与跨机同步。
+/data/cache/
+/data/trade-audit*.jsonl
+/data/audit-head.json
+/data/audit-head.marker
+/data/audit-tamper.jsonl
+/data/*.lock
+/data/.locks/
+/data/industry-map.json
+/data/sse-shares-history.json
+/data/champion-challenger.json
+/quant-engine/.venv/
+/quant-engine/**/__pycache__/
+/quant-engine/.env
+/.tmp/
+
+# desktop app artifacts
+/desktop/dist/
+/desktop/build/
+desktop/icon.png

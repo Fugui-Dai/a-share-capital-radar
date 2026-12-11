@@ -1,0 +1,33 @@
+# 构建上下文瘦身：以下内容不会进入镜像，也避免运行期状态/密钥泄露进构建层。
+node_modules
+.next
+out
+build
+coverage
+
+# 运行时数据与审计日志（应由卷挂载，而非打进镜像）
+data
+
+# 版本库与本地开发杂物
+.git
+.gitignore
+.github
+.vscode
+.idea
+*.log
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+
+# 环境变量与密钥（保留示例文件以供参考）
+.env*
+!.env.example
+
+# Python sidecar 的虚拟环境与字节码缓存（镜像只跑 Next.js）
+quant-engine/.venv
+quant-engine/**/__pycache__
+quant-engine/**/*.pyc
+
+# 镜像自身的描述文件无需进入上下文
+Dockerfile
+.dockerignore

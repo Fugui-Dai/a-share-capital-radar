@@ -127,7 +127,7 @@ export default function LadderTraceCard({
         const qs = requestedDate
           ? `?date=${encodeURIComponent(requestedDate)}`
           : '';
-        const res = await fetch(`/api/trace/ladder${qs}`, { cache: 'no-store' });
+        const res = await fetch(`/api/trace/ladder${qs}`, { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
         if (res.ok && !cancelled) {
           const json = (await res.json()) as LadderTracePayload;
           setTraceData(json);

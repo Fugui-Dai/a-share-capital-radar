@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.quantumradar.desktop",
+  "productName": "QuantumRadar",
+  "copyright": "Paper-trading research terminal. Not investment advice.",
+  "asar": false,
+  "directories": {
+    "output": "desktop/dist",
+    "buildResources": "desktop/build"
+  },
+  "files": [
+    "desktop/main.js",
+    "desktop/preload.js",
+    "desktop/icon.js",
+    "package.json",
+    "next.config.ts",
+    "tsconfig.json",
+    ".next/**/*",
+    "public/**/*",
+    "scripts/**/*",
+    "node_modules/**/*",
+    "!node_modules/.cache/**"
+  ],
+  "extraMetadata": {
+    "main": "desktop/main.js"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "desktop/icon.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "QUANTUM RADAR"
+  }
+}

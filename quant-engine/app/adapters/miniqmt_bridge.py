@@ -1,7 +1,9 @@
 """
-MiniQMT (XtQuant) Compliant A-Share Adapter Skeleton for NautilusTrader.
-Enforces 100-share lots, T+1 sell lock, and board-specific price-limit checks
-before forwarding any order to a broker's local MiniQMT terminal.
+A 股委托合规校验（纯函数，**绝不下单**）。
+
+用途：在把任何订单意图送入模拟撮合之前，先按板块涨跌幅限制、100 股整手与 T+1
+可卖数量做一次与交易所规则一致的合法性检查。本模块不 import `xtquant`、不建立
+任何网络连接，也不存在下单路径 —— 项目铁律要求模拟盘与真实券商资金接口彻底隔离。
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ class AShareOrderIntent:
 
 
 def get_board_limit_pct(ts_code: str, is_st: bool = False) -> float:
+    """板块涨跌幅限制：ST 5%，创业板/科创板 20%，北交所 30%，主板 10%。"""
     if is_st:
         return 5.0
     code = ts_code.split(".")[0]
@@ -32,6 +35,7 @@ def get_board_limit_pct(ts_code: str, is_st: bool = False) -> float:
 
 
 def validate_ashare_order(intent: AShareOrderIntent) -> tuple[bool, str]:
+    """返回 (是否合法, 原因)。封板不可成交、T+1 锁定均视为不合法。"""
     if intent.limit_price <= 0:
         return False, "Invalid limit price"
     if intent.shares < 100 or intent.shares % 100 != 0:

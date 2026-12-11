@@ -1,3 +1,4 @@
+import { getDataRoot } from './tenant-context';
 import fs from 'fs';
 import path from 'path';
 
@@ -28,7 +29,7 @@ export interface DiskCacheOptions {
 }
 
 const CACHE_SCHEMA_VERSION = 1;
-const DEFAULT_CACHE_DIR = path.join(process.cwd(), 'data', 'cache');
+const DEFAULT_CACHE_DIR = path.join(getDataRoot(), 'cache');
 
 /**
  * Bounded, atomic, debounced L2 server disk cache for slow-changing public market data

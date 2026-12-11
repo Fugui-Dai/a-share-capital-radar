@@ -1,3 +1,4 @@
+import { getDataRoot } from './tenant-context';
 import fs from 'fs';
 import path from 'path';
 import type { GlobalMarketId } from './global-markets';
@@ -167,7 +168,7 @@ export interface EvolutionDocProfileSnapshot {
   }[];
 }
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = getDataRoot();
 const DOCS_DIR = path.join(process.cwd(), 'docs');
 const PLAYBOOK_FILE = path.join(DATA_DIR, 'strategy-playbook.json');
 const STRATEGY_DOCS_FILE = path.join(DOCS_DIR, 'STRATEGY_FACTORS.md');
@@ -780,7 +781,7 @@ export function syncStrategyFactorsMarkdown(
 | 降压滞回缓冲 \`deleverageHysteresisPct\` | +${guardrails.deleverageHysteresisPct}% | 阻止保证金边界高频抽搐 |
 | 影子历史回测晋级闸门 | 夏普不退步且最大回撤增幅 ≤1.5% | 被动自进化仅更新 \`candidateMultipliers\`；候选参数只有跑赢90日基准才晋级写入生产 |
 | 基线回滚水印与黑名单冷却 | \`resetWatermarkIso\` 水印 + 4H独立到期 | 一键还原默认基因后通过水印过滤旧单不反弹；连续止损满 4 小时自动解封不滑移续期 |
-| 激进狙击重仓与焦点席位 | 常规 6~10 只 / 极看好狙击聚焦 2~4 只 | 信号 ≥85 分极看好时，单只王牌最高重仓至 35%~45%（股票 5.5x / 期货 7x / 加密 8x），无极品时分散 6~10 只 |
+| 激进狙击重仓与焦点席位 | 常规 6~10 只 / 极看好狙击聚焦 2~4 只 | 信号 ≥85 分极看好时，单只王牌保证金占比最高 42%~45%（杠杆仍受机构红线封顶：股票 ≤3x / 期货 ≤4x / 加密 ≤5x，动态热点 ≤3x，ATR≥5.5% 压至 ≤2x），无极品时分散 6~10 只 |
 | 高换手短线脉冲与多模式做T | 保证金 +8%~+15% 快止盈 / -6% 紧凑止损 / 5m 冷却 | 主仓重仓同样纳入短线脉冲（A股峰+3.2%或海外+8%~+15% / 分时破位快退），同步支持弱换强与保留原始因子快照的回踩低吸接回 |
 | 全市场动态扫雷与90s洗牌 | 极简留底 10~14 只 + 85%~90% 双维异动动态池（A股5500+ Top500 / 东证4401 / CME8291 / OKX等） | 按放量换手×涨跌异动双维排序每90s（或手动强制）洗牌换血至约100~140精算席位，保留已持仓动态标的追踪防脱轨 |
 
@@ -822,7 +823,7 @@ ${icRows}
 - **均线趋势（基分 \`${globalAsset.baseScore}\` × \`trendScale\`）**：\`STRONG_UP\` 多 \`+${globalAsset.strongTrendBonus}\`/空 \`${globalAsset.strongTrendCounterPenalty}\`，\`UP\` 多 \`+${globalAsset.mildTrendBonus}\`/空 \`${globalAsset.mildTrendCounterPenalty}\`，\`CHOP\` 多空各 \`${globalAsset.chopPenalty}\`，MA20 顺势回踩 \`+${globalAsset.pullbackSupportBonus}\`
 - **动量与结构（× \`momentumScale\`）**：5D 甜区 \`+${globalAsset.ret5dBonus}\` / 过热 \`${globalAsset.ret5dOverextendedPenalty}\`，20D \`+${globalAsset.ret20dBonus}\`，日内确认 \`+${globalAsset.intradayConfirmBonus}\` / 逆向急冲 \`${globalAsset.intradayCounterPenalty}\`，RSI14 甜区 \`+${globalAsset.rsiSweetBonus}\` / 极值 \`${globalAsset.rsiExtremePenalty}\`
 - **拥挤度与宏观风险（× \`macroOrNewsScale\`）**：永续资金费率过热 多 \`${globalAsset.fundingCrowdedLongPenalty}\`/空 \`+${globalAsset.fundingCrowdedShortBonus}\`；美股 VIX ≥ 26 多 \`${globalAsset.vixHighLongPenalty}\`/空 \`+${globalAsset.vixHighShortBonus}\`
-- **准入盈亏比、杠杆安全线与动态池**：常规准入 **R:R ≥ 1.45:1（≥80分高确信可放宽）**，历史回测引擎已同步该门槛；\`≥85\` 分重仓狙击允许美/日/韩/台最高 \`5.5x\`、期货最高 \`7x\`、加密旗舰 \`8x\`（动态热点 \`≤4x\`），触发紧凑 \`-6%\` 保证金止损与 \`+8%~+15%+\` 脉冲兑现；动态热点池由极简 \`66\` 锚定与各市场 \`90s\` 双维异动扫雷组成（落榜持仓自动维持 \`isDynamicHot\` 与专属 MMR 跟踪）。
+- **准入盈亏比、杠杆安全线与动态池**：常规准入 **R:R ≥ 1.45:1（≥80分高确信可放宽）**，历史回测引擎已同步该门槛；\`≥84\` 分高确信标的杠杆上限为港/美/日/韩/台 \`3x\`、期货 \`4x\`、加密旗舰 \`5x\`（常规分别 \`2x\` / \`3x\` / \`3.5x\`，动态热点 \`≤3x\`，ATR ≥5.5% 压至 \`≤2x\`、≥8% 压至 \`≤1.5x\`），触发紧凑 \`-6%\` 保证金止损与 \`+8%~+15%+\` 脉冲兑现；动态热点池由极简 \`66\` 锚定与各市场 \`90s\` 双维异动扫雷组成（落榜持仓自动维持 \`isDynamicHot\` 与专属 MMR 跟踪）。
 
 ---
 

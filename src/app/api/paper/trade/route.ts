@@ -1,6 +1,7 @@
 import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchBatchLiveQuotes, normalizeToTsCode } from '@/lib/live-quotes';
+import { isAShareAutoTradingSession } from '@/lib/ashare-time';
 import {
   appendDecisionLog,
   createDefaultPaperAccount,
@@ -23,7 +24,9 @@ import {
 import { resetEvolutionMarket } from '@/lib/strategy-evolution';
 import {
   appendTradeAuditLog,
+  claimIdempotentOrder,
   getIdempotentOrderReceipt,
+  releaseIdempotentOrder,
   rememberIdempotentOrderReceipt,
 } from '@/lib/trade-audit-log';
 
@@ -42,7 +45,8 @@ async function handlePOST(req: NextRequest) {
           ? Math.round(rawCap)
           : 1_000_000;
       const summary = await withPaperAccountLock(async () => {
-        const fresh = createDefaultPaperAccount(cap);
+        // 重置后默认暂停托管，避免初始化数秒内被自动巡检重新开仓
+        const fresh = createDefaultPaperAccount(cap, { autoPilotEnabled: false });
         writePaperAccount(fresh);
         resetEvolutionMarket('A');
         return repricePaperAccount(fresh, new Map());
@@ -212,6 +216,33 @@ async function handlePOST(req: NextRequest) {
         return NextResponse.json({ error: `未获取到 ${tsCode} 实时行情，禁止盲目下单` }, { status: 400 });
       }
 
+      // 保守撮合：休市时报价是陈旧收盘价，任何「需要即时成交」的委托类型一律拒绝；
+      // 只有限价单可入队，等开盘后由撮合器按真实报价成交。
+      const sessionClosed = !isAShareAutoTradingSession();
+      if (sessionClosed && orderType !== 'LIMIT') {
+        const orderLabel =
+          orderType === 'MARKET'
+            ? '市价单'
+            : orderType === 'TWAP'
+              ? 'TWAP 拆单'
+              : orderType === 'BRACKET'
+                ? '括号单（止盈损）'
+                : '追踪止损单';
+        return NextResponse.json(
+          {
+            error: `A 股当前休市（或交易日历未覆盖当年），${orderLabel}需要即时成交，已拒绝；休市期间仅支持限价挂单，开盘后自动撮合`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!claimIdempotentOrder('A:PLACE_ORDER', clientOrderId)) {
+        return NextResponse.json(
+          { error: '相同 clientOrderId 的委托正在处理中，已拦截重复提交', duplicate: true },
+          { status: 409 }
+        );
+      }
+
       const outcome = await withPaperAccountLock(async () => {
         let account = readPaperAccount();
         const nowIso = new Date().toISOString();
@@ -290,6 +321,7 @@ async function handlePOST(req: NextRequest) {
             return { ok: false as const, error: '限价单必须填写有效委托价格' };
           }
           const needQueue =
+            sessionClosed ||
             ((side === 'BUY' || side === 'COVER_SHORT') && live.price > limitPrice) ||
             ((side === 'SELL' || side === 'SHORT_OPEN') && live.price < limitPrice);
           if (needQueue) {
@@ -399,11 +431,16 @@ async function handlePOST(req: NextRequest) {
         writePaperAccount(account);
         const qMap = await fetchBatchLiveQuotes(account.positions.map((p) => p.tsCode));
         return { ok: true as const, queued: false, fill: res.fill, summary: repricePaperAccount(account, qMap) };
+      }).catch((err: unknown) => {
+        releaseIdempotentOrder('A:PLACE_ORDER', clientOrderId);
+        throw err;
       });
       if (!outcome.ok) {
+        releaseIdempotentOrder('A:PLACE_ORDER', clientOrderId);
         return NextResponse.json({ error: outcome.error }, { status: 400 });
       }
       rememberIdempotentOrderReceipt('A:PLACE_ORDER', clientOrderId, outcome);
+      releaseIdempotentOrder('A:PLACE_ORDER', clientOrderId);
       return NextResponse.json(outcome);
     }
 

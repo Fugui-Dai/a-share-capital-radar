@@ -43,7 +43,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - 顶栏单条高对比导航 **`量化交易台 | 资金雷达 | 策略实验室 | OMS账单`** + `Ctrl+K` 全局命令面板 (`CommandPaletteModal`) + 价格预警抽屉 (`PriceAlertDrawer`) + 宏观简报 + 实时行情滚动带 (`LiveTickerTape`) + 服务端 24h 守护开关。
   - 分层轮询：快通道盘中 `3s`/休市 `60s`，慢通道盘中 `30s`/休市 `120s`，以及开屏 `1s` 即检 + 可调周期（`30s/60s/180s`）全自动巡检 + `visibilitychange` 唤醒补检。
 - **工作区 1 — 8 市场统一量化交易台 (`trade` -> `QuantTradingWorkspace.tsx` + `Holo*` + `OrderbookLadderPanel.tsx`)**：
-  - 顶部驾驶舱 [HoloHeroStage.tsx](src/components/HoloHeroStage.tsx)：8 市场总资产 `LiveFlashNumber` + 资金配置进度条 + 负载/夏普双圆环 + **净敞口 / 总杠杆 / 35% 行业集中度红线矩阵 (`computePortfolioExposureMatrix`)** + 磷光面积净值曲线与 `.v6-beacon-ring` 呼吸信标 + `4×2` 无裁切市场瓦片 (`min-h-[92px] overflow-visible`)。
+  - 顶部驾驶舱 [HoloHeroStage.tsx](src/components/HoloHeroStage.tsx)：8 市场总资产 `LiveFlashNumber` + 资金配置进度条 + 负载/夏普双圆环 + **净敞口 / 总杠杆 / 35% 行业集中度红线矩阵 (`computePortfolioExposureMatrix`)** + 磷光面积净值曲线与 `.v6-beacon-ring` 呼吸信标 + `4×2` 无裁切市场瓦片 (`min-h-[92px] overflow-visible`)。控制栏含**单市场 AI 开关**与 **`全市场 x/8` 一键批量开关**（`POST /api/paper/autopilot-all`，A 股锁 → 全球锁同序写入，避免逐个点击 8 次）。
   - 中部四栏执行舱（支持热键 `B` 买/多、`S` 卖/空、`F` 大视野 K 线、`Esc` 重置）：
     - 左栏 [HoloWatchlistRail.tsx](src/components/HoloWatchlistRail.tsx)：带火花线、星标置顶、`高盈利高成长 / 低吸 / 主力抢筹 / 持仓` 不截断筛选胶囊的全市场扫盘池；
     - 中栏 [HoloAnalysisStage.tsx](src/components/HoloAnalysisStage.tsx)：F10 估值与财报剖析 (`/api/market/financials`) + TradingView `lightweight-charts` v5 多周期 K 线 + 实盘 **11 射线蒙特卡洛 7 日波动锥 (`computeRealVolatilityCone`)** + **`SIGNAL DECIDER` 三顶点向量平衡三角 (`computeSignalEquilibriumTriangle`)** + **五维因子风控雷达 (`computeFactorRadarProfile`)**；
@@ -74,7 +74,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - 止损与止盈纪律：统一采用 `1.8×~2.5× ATR` 波动率自适应止损；盈利达 `1.5R` 自动上移至保本+费用线并启动 ATR 追踪止盈防卖飞；最短软离场保护 `≥ 8` 分钟。
 - **混合量化 OMS 权限、服务端 24h 守护与双文件锁持久化**：
   - 支持前端自动巡检与 **服务端后台 24h 守护（`src/lib/server-autopilot.ts` + `/api/paper/server-daemon`）**，开启服务端守护后关闭浏览器标签页仍能在本地 Node 进程存活期间持续执行巡检与风控。
-  - **人工下单默认 `owner = 'MANUAL'` 受保护，AI 严禁对其进行自动止损、止盈、减仓或强平**；所有账本严格运行于纯本地 `data/*.json` 并经 `withPaperAccountLock` / `withGlobalPaperLock` 原子写盘（`.bak.json` → `.tmp` → 重命名），**严禁接入任何真实券商资金接口**。
+  - **人工下单默认 `owner = 'MANUAL'` 受保护，AI 严禁对其进行自动止损、止盈、减仓或强平**；所有账本严格运行于纯本地 `data/*.json` 并经 `withPaperAccountLock` / `withGlobalPaperLock` 原子写盘（`.bak.json` → `.tmp` → 重命名），**严禁接入任何真实券商资金接口**。三把账本锁必须同时持有进程内 Promise 队列与 `data/.locks/<name>.lock` 跨进程文件锁（[`file-lock.ts`](src/lib/file-lock.ts)），新增写账本入口不得绕过。
+- **交易日历与审计不可篡改铁律**：
+  - `isAShareTradingDay` 必须走 [`trading-calendar.ts`](src/lib/trading-calendar.ts) 的官方休市安排，**严禁**退回「只判周末」。新年份安排公布后须同步扩表并加入 `CN_CALENDAR_YEARS`；未覆盖年份 fail-closed —— `isAShareAutoTradingSession()` 返回 `false`，AI 自动开仓暂停，人工委托只能挂限价单。
+  - 交易审计走 `data/trade-audit-YYYYMM.jsonl` 分片 + `seq` / `prevHash` / `sha256` 哈希链，**严禁**恢复「超 8MB 截断只留 5000 行」的旧逻辑，**严禁**改写已落盘行；`GET /api/paper/audit?verify=1` 用于链完整性校验。
   - `docs/STRATEGY_FACTORS.md` 为 `data/strategy-playbook.json` 与 `data/strategy-evolution.json` 自动同步输出产物，手改前务必核对其自动生成机制。
 - **国内直连多源降级与防缓存陈旧铁律（Windows Node.js `fetch` 不走系统代理）**：
   - 上游容灾优先级：美股/港股/外盘期货主走 **新浪财经 (`hq.sinajs.cn` / `US_MinKService` / `MoneyFlow`) + 腾讯财经 (`qt.gtimg.cn` / `web.ifzq.gtimg.cn`)**；日韩走 **Naver Finance（25/批分波次防 429，日股兼容含字母代码如 `130A.T`）**；台股走 **TWSE（支持 `.TW`→`tse_` 与 `.TWO`→`otc_`，40/批分批）**；加密走 **OKX + Gate.io 全链路兜底（行情/热币池/全周期 K 线/五档盘口/逐笔）**。
@@ -101,6 +104,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **零 Emoji 图标与 60fps 节电准则**：图标统一使用 `lucide-react`；弹窗开启时必须传 `paused` 暂停后台 Canvas 动画，并严格在 `@media (prefers-reduced-motion: reduce)` 下静止。
 
 ### 4. 代码安全、进程启动与 Git 铁律（最高优先级）
+- **严禁削弱主机密钥校验（`QR_OWNER_KEY`）**：服务端拿不到 TCP 对端地址，只能靠 `Host` / `X-Forwarded-For` 判定主机身份，而这两个头可被同网段任意设备伪造（伪造后即可清空账本、改写策略参数）。因此密钥由 [`scripts/dev-banner.mjs`](scripts/dev-banner.mjs) 在首次 `npm run dev` / `npm run start` / `.bat` 启动时自动生成（24 位随机）并写入 `.env.local`（已被 `.gitignore` 忽略），启动横幅打印一次性认领链接 `http://localhost:3000/?ownerKey=...`；**严禁**将其改为可选、置空、硬编码或提交入库，**严禁**移除 `isRequestFromLoopback` / `isLoopbackOwnerRequest` 中的密钥分支。
+- **桌面端（`desktop/`）铁律**：Electron 壳只监听 `127.0.0.1`，主机身份复用 `QR_OWNER_KEY` 认领流程，**严禁**加入任何跳过鉴权/写死 owner 的旁路；桌面能力（托盘、置顶、快捷键、开机启动）一律在主进程实现，**严禁**为此改动 `src/` 业务代码；`--smoke` 必须保持「起服务 → `/api/health` → 退出码 0」的可自动化验证。
 - **严禁随意启动服务或后台进程（除非用户明确要求启动）**：未经用户在当前对话中明确下达指令，**绝对禁止**擅自驻留启动 `npm run dev`、`npx next start` 或 `.bat` 启动器；开发完结后仅做 `npm test`、`npx tsc --noEmit`、`npm run lint`、`npm run build` 验证并确保端口 `3000` 清空或按需收尾。
 - 绝不向浏览器暴露 `Tushare Token`；
 - **严禁自动执行 `git commit` 或 `git push`**：未经用户在当前对话明确下达提交/推送指令，所有工作区修改均保留未提交状态交付用户验收。

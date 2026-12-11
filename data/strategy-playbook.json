@@ -782,46 +782,46 @@
         "macroOrNewsScale": 1
       },
       "HK": {
-        "trendScale": 0.82,
-        "momentumScale": 0.82,
-        "flowOrVolScale": 0.91,
-        "macroOrNewsScale": 1.15
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       },
       "US": {
-        "trendScale": 0.65,
-        "momentumScale": 0.65,
-        "flowOrVolScale": 0.65,
-        "macroOrNewsScale": 1.35
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       },
       "JP": {
-        "trendScale": 0.92,
-        "momentumScale": 0.7,
-        "flowOrVolScale": 0.91,
-        "macroOrNewsScale": 1.15
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       },
       "KR": {
-        "trendScale": 0.65,
-        "momentumScale": 0.65,
-        "flowOrVolScale": 0.82,
-        "macroOrNewsScale": 1.3
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       },
       "TW": {
-        "trendScale": 0.88,
-        "momentumScale": 0.94,
-        "flowOrVolScale": 0.97,
-        "macroOrNewsScale": 1.05
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       },
       "FUT": {
-        "trendScale": 0.65,
-        "momentumScale": 0.65,
-        "flowOrVolScale": 0.65,
-        "macroOrNewsScale": 1.35
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       },
       "CRYPTO": {
-        "trendScale": 0.65,
-        "momentumScale": 0.65,
-        "flowOrVolScale": 0.65,
-        "macroOrNewsScale": 1.35
+        "trendScale": 1,
+        "momentumScale": 1,
+        "flowOrVolScale": 1,
+        "macroOrNewsScale": 1
       }
     },
     "regimeMemory": {
@@ -992,21 +992,21 @@
         "stopLossAdjustPct": 0,
         "sellTooEarlyCount": 0,
         "goodEscapeCount": 0,
-        "updatedAt": "2026-12-10T04:55:25.753Z"
+        "updatedAt": null
       },
       "HK": {
         "trailingDropAdjustPct": 0,
         "stopLossAdjustPct": 0,
         "sellTooEarlyCount": 0,
         "goodEscapeCount": 0,
-        "updatedAt": "2026-12-10T04:56:03.636Z"
+        "updatedAt": null
       },
       "US": {
         "trailingDropAdjustPct": 0,
         "stopLossAdjustPct": 0,
         "sellTooEarlyCount": 0,
         "goodEscapeCount": 0,
-        "updatedAt": "2026-12-10T04:56:20.047Z"
+        "updatedAt": null
       },
       "JP": {
         "trailingDropAdjustPct": 0,
@@ -1076,20 +1076,20 @@
           "avgPnlRmb": 0,
           "icScore": 0
         },
-        "updatedAt": "2026-12-10T06:01:13.970Z"
+        "updatedAt": null
       },
       "HK": {
         "trend": {
-          "samples": 12,
-          "winRatePct": 25,
-          "avgPnlRmb": -4444.35,
-          "icScore": -0.1
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "momentum": {
-          "samples": 12,
-          "winRatePct": 25,
-          "avgPnlRmb": -4444.35,
-          "icScore": 0.01
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "flowOrVol": {
           "samples": 0,
@@ -1104,25 +1104,25 @@
           "icScore": 0
         },
         "highAtr": {
-          "samples": 2,
-          "winRatePct": 0,
-          "avgPnlRmb": -1196.04,
-          "icScore": -1
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
-        "updatedAt": "2026-12-10T04:56:03.636Z"
+        "updatedAt": null
       },
       "US": {
         "trend": {
-          "samples": 60,
-          "winRatePct": 20,
-          "avgPnlRmb": 1831.49,
-          "icScore": 0.1
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "momentum": {
-          "samples": 60,
-          "winRatePct": 20,
-          "avgPnlRmb": 1831.49,
-          "icScore": 0.15
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "flowOrVol": {
           "samples": 0,
@@ -1137,25 +1137,25 @@
           "icScore": 0
         },
         "highAtr": {
-          "samples": 20,
-          "winRatePct": 5,
-          "avgPnlRmb": 5504.05,
-          "icScore": 0.55
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
-        "updatedAt": "2026-12-10T04:56:20.047Z"
+        "updatedAt": null
       },
       "JP": {
         "trend": {
-          "samples": 37,
-          "winRatePct": 54.1,
-          "avgPnlRmb": 701.71,
-          "icScore": -0.11
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "momentum": {
-          "samples": 37,
-          "winRatePct": 54.1,
-          "avgPnlRmb": 701.71,
-          "icScore": 0.12
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "flowOrVol": {
           "samples": 0,
@@ -1170,31 +1170,130 @@
           "icScore": 0
         },
         "highAtr": {
-          "samples": 8,
-          "winRatePct": 75,
-          "avgPnlRmb": 2671.33,
-          "icScore": -1
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
-        "updatedAt": "2026-12-10T02:11:16.577Z"
+        "updatedAt": null
       },
       "KR": {
         "trend": {
-          "samples": 19,
-          "winRatePct": 10.5,
-          "avgPnlRmb": -2112.96,
-          "icScore": 0.06
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "momentum": {
-          "samples": 19,
-          "winRatePct": 10.5,
-          "avgPnlRmb": -2112.96,
-          "icScore": -0.3
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
         },
         "flowOrVol": {
           "samples": 0,
           "winRatePct": null,
           "avgPnlRmb": 0,
           "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "TW": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "FUT": {
+        "trend": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "momentum": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "flowOrVol": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "macroOrNews": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "highAtr": {
+          "samples": 0,
+          "winRatePct": null,
+          "avgPnlRmb": 0,
+          "icScore": 0
+        },
+        "updatedAt": null
+      },
+      "CRYPTO": {
+        "trend": {
+          "samples": 5,
+          "winRatePct": 80,
+          "avgPnlRmb": 265.61,
+          "icScore": -0.41
+        },
+        "momentum": {
+          "samples": 5,
+          "winRatePct": 80,
+          "avgPnlRmb": 265.61,
+          "icScore": -0.61
+        },
+        "flowOrVol": {
+          "samples": 4,
+          "winRatePct": 100,
+          "avgPnlRmb": 384.5,
+          "icScore": 1
         },
         "macroOrNews": {
           "samples": 0,
@@ -1204,131 +1303,15 @@
         },
         "highAtr": {
           "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -99.73,
-          "icScore": -1
+          "winRatePct": 100,
+          "avgPnlRmb": 624.6,
+          "icScore": 1
         },
-        "updatedAt": "2026-12-10T02:11:16.610Z"
-      },
-      "TW": {
-        "trend": {
-          "samples": 12,
-          "winRatePct": 66.7,
-          "avgPnlRmb": -116.26,
-          "icScore": -0.19
-        },
-        "momentum": {
-          "samples": 12,
-          "winRatePct": 66.7,
-          "avgPnlRmb": -116.26,
-          "icScore": 0.05
-        },
-        "flowOrVol": {
-          "samples": 0,
-          "winRatePct": null,
-          "avgPnlRmb": 0,
-          "icScore": 0
-        },
-        "macroOrNews": {
-          "samples": 0,
-          "winRatePct": null,
-          "avgPnlRmb": 0,
-          "icScore": 0
-        },
-        "highAtr": {
-          "samples": 4,
-          "winRatePct": 75,
-          "avgPnlRmb": 338.66,
-          "icScore": -1
-        },
-        "updatedAt": "2026-12-10T02:11:16.660Z"
-      },
-      "FUT": {
-        "trend": {
-          "samples": 51,
-          "winRatePct": 25.5,
-          "avgPnlRmb": -380.77,
-          "icScore": 0.12
-        },
-        "momentum": {
-          "samples": 51,
-          "winRatePct": 25.5,
-          "avgPnlRmb": -380.77,
-          "icScore": 0.06
-        },
-        "flowOrVol": {
-          "samples": 0,
-          "winRatePct": null,
-          "avgPnlRmb": 0,
-          "icScore": 0
-        },
-        "macroOrNews": {
-          "samples": 0,
-          "winRatePct": null,
-          "avgPnlRmb": 0,
-          "icScore": 0
-        },
-        "highAtr": {
-          "samples": 0,
-          "winRatePct": null,
-          "avgPnlRmb": 0,
-          "icScore": 0
-        },
-        "updatedAt": "2026-12-09T15:33:29.005Z"
-      },
-      "CRYPTO": {
-        "trend": {
-          "samples": 60,
-          "winRatePct": 25,
-          "avgPnlRmb": 18261.29,
-          "icScore": -0.07
-        },
-        "momentum": {
-          "samples": 45,
-          "winRatePct": 13.3,
-          "avgPnlRmb": 7859.43,
-          "icScore": 0.25
-        },
-        "flowOrVol": {
-          "samples": 58,
-          "winRatePct": 22.4,
-          "avgPnlRmb": 3706.29,
-          "icScore": -0.04
-        },
-        "macroOrNews": {
-          "samples": 0,
-          "winRatePct": null,
-          "avgPnlRmb": 0,
-          "icScore": 0
-        },
-        "highAtr": {
-          "samples": 41,
-          "winRatePct": 14.6,
-          "avgPnlRmb": 21480.62,
-          "icScore": -0.4
-        },
-        "updatedAt": "2026-12-10T04:29:52.876Z"
+        "updatedAt": "2026-12-11T05:56:43.668Z"
       }
     },
     "shadowValidations": {
-      "A": {
-        "lastCheckedAt": "2026-12-10T04:55:28.055Z",
-        "horizonDays": 90,
-        "promoted": false,
-        "baselineSharpe": -3.25,
-        "candidateSharpe": -3.25,
-        "baselineReturnPct": -4.66,
-        "candidateReturnPct": -4.66,
-        "baselineMaxDD": 6.45,
-        "candidateMaxDD": 6.45,
-        "candidateMultipliers": {
-          "trendScale": 1,
-          "momentumScale": 1,
-          "flowOrVolScale": 1,
-          "macroOrNewsScale": 1
-        },
-        "verdictNote": "[质疑拦截·REJECT] 质疑体检拦截（REJECT）：存在 1 项硬缺陷，建议先修复策略/样本后再晋级（候选夏普 -3.25 / 回撤 6.45%），硬拦截晋级。"
-      },
+      "A": null,
       "HK": null,
       "US": null,
       "JP": null,
@@ -1338,5 +1321,5 @@
       "CRYPTO": null
     }
   },
-  "updatedAt": "2026-12-10T06:01:13.971Z"
+  "updatedAt": "2026-12-11T05:56:43.669Z"
 }

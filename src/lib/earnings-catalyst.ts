@@ -1,7 +1,7 @@
 import {
   fetchUpcomingEarningsSchedule,
   type EarningsScheduleItem,
-} from './market-calendar';
+} from './earnings-calendar';
 import { registerServerCacheClearer } from './server-cache-registry';
 
 export type EarningsVerdict = 'BEAT_HIGH' | 'SOLID' | 'MISS_DROP' | 'LOSS_ALERT';

@@ -20,7 +20,9 @@ import {
   rememberIdempotentOrderReceipt,
 } from '@/lib/trade-audit-log';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.QR_DATA_DIR
+  ? path.resolve(process.env.QR_DATA_DIR)
+  : path.join(process.cwd(), 'data');
 const guestA = generateGuestTenantId();
 const guestB = generateGuestTenantId();
 
@@ -28,6 +30,21 @@ function hashOwnerFile(name: string): string | null {
   const p = path.join(DATA_DIR, name);
   if (!fs.existsSync(p)) return null;
   return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+}
+
+/** 审计日志按月分片，聚合主机侧全部 trade-audit*.jsonl 后取哈希。 */
+function hashOwnerAuditFiles(): string {
+  const h = crypto.createHash('sha256');
+  if (!fs.existsSync(DATA_DIR)) return h.digest('hex');
+  const files = fs
+    .readdirSync(DATA_DIR)
+    .filter((f) => /^trade-audit.*\.jsonl$/.test(f))
+    .sort();
+  for (const f of files) {
+    h.update(f);
+    h.update(fs.readFileSync(path.join(DATA_DIR, f)));
+  }
+  return h.digest('hex');
 }
 
 afterAll(() => {
@@ -69,7 +86,7 @@ describe('多租户访客沙箱隔离', () => {
   it('两个访客各自独立账户与审计日志，主机账户文件字节级不变', async () => {
     const ownerPaperBefore = hashOwnerFile('paper-account.json');
     const ownerGlobalBefore = hashOwnerFile('global-paper-accounts.json');
-    const ownerAuditBefore = hashOwnerFile('trade-audit.jsonl');
+    const ownerAuditBefore = hashOwnerAuditFiles();
 
     await runWithTenant(guestA, async () => {
       expect(getTenantDataDir()).toBe(path.join(DATA_DIR, 'users', guestA));
@@ -101,7 +118,7 @@ describe('多租户访客沙箱隔离', () => {
     expect(getIdempotentOrderReceipt('A', 'cid-1')).toBeNull();
     expect(hashOwnerFile('paper-account.json')).toBe(ownerPaperBefore);
     expect(hashOwnerFile('global-paper-accounts.json')).toBe(ownerGlobalBefore);
-    expect(hashOwnerFile('trade-audit.jsonl')).toBe(ownerAuditBefore);
+    expect(hashOwnerAuditFiles()).toBe(ownerAuditBefore);
     expect(fs.existsSync(path.join(DATA_DIR, 'users', guestA, 'paper-account.json'))).toBe(true);
   });
 });

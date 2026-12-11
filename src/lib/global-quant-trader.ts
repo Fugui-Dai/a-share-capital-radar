@@ -531,6 +531,8 @@ export function runGlobalMarketQuantCycle(
   account.circuitLockedReason = null;
   if (drawdownPct <= -28) {
     for (const pos of [...account.positions]) {
+      // 人工单受保护：AI 回撤降杠只处理 AI 自有头寸
+      if (isManualOwnedPosition(pos)) continue;
       const live = assetMap.get(pos.symbol);
       if (!live || live.price <= 0) continue;
       if (pos.unrealizedPctOnMargin <= -35) {

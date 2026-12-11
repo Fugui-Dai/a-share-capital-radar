@@ -1,109 +1,109 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T09:51:25.023Z",
+  "updatedAt": "2026-12-11T02:14:12.198Z",
   "entries": [
     {
-      "id": "DAILY-2026-12-10",
+      "id": "DAILY-2026-12-11",
       "cadence": "DAILY",
-      "periodKey": "2026-12-10",
-      "periodLabel": "日度复盘 2026-12-10",
-      "generatedAt": "2026-12-10T09:51:25.023Z",
+      "periodKey": "2026-12-11",
+      "periodLabel": "日度复盘 2026-12-11",
+      "generatedAt": "2026-12-11T02:14:12.198Z",
       "source": "MANUAL",
-      "totalClosedTrades": 50,
-      "overallWinRatePct": 48,
-      "totalRealizedPnlRmb": 717517,
+      "totalClosedTrades": 0,
+      "overallWinRatePct": null,
+      "totalRealizedPnlRmb": 0,
       "soldTooEarlyTotal": 0,
       "dodgedDropTotal": 0,
       "marketBreakdown": [
         {
           "market": "A",
           "label": "A股",
-          "closedCount": 2,
-          "winRatePct": 100,
-          "realizedPnlRmb": 40820,
-          "equityReturnPct": 4.04,
-          "openPositions": 4
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
+          "openPositions": 0
         },
         {
           "market": "HK",
           "label": "港股",
-          "closedCount": 6,
-          "winRatePct": 33,
-          "realizedPnlRmb": -535,
-          "equityReturnPct": -5.22,
-          "openPositions": 4
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
+          "openPositions": 0
         },
         {
           "market": "US",
           "label": "美股",
-          "closedCount": 1,
-          "winRatePct": 100,
-          "realizedPnlRmb": 140368,
-          "equityReturnPct": 15.35,
-          "openPositions": 4
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
+          "openPositions": 0
         },
         {
           "market": "JP",
           "label": "日股",
-          "closedCount": 4,
-          "winRatePct": 75,
-          "realizedPnlRmb": -838,
-          "equityReturnPct": 2.55,
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
           "openPositions": 0
         },
         {
           "market": "KR",
           "label": "韩股",
-          "closedCount": 4,
-          "winRatePct": 25,
-          "realizedPnlRmb": -1565,
-          "equityReturnPct": -4.03,
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
           "openPositions": 0
         },
         {
           "market": "TW",
           "label": "台股",
-          "closedCount": 4,
-          "winRatePct": 75,
-          "realizedPnlRmb": -1930,
-          "equityReturnPct": -0.16,
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
           "openPositions": 0
         },
         {
           "market": "FUT",
           "label": "期货",
-          "closedCount": 2,
-          "winRatePct": 0,
-          "realizedPnlRmb": -12068,
-          "equityReturnPct": -3.37,
-          "openPositions": 1
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": 0,
+          "openPositions": 0
         },
         {
           "market": "CRYPTO",
           "label": "虚拟币",
-          "closedCount": 27,
-          "winRatePct": 44,
-          "realizedPnlRmb": 553265,
-          "equityReturnPct": 90.42,
-          "openPositions": 4
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "equityReturnPct": -0.02,
+          "openPositions": 2
         }
       ],
       "sleeveBreakdown": [
         {
           "sleeveId": "trend_cta",
           "label": "趋势跟踪 CTA",
-          "closedCount": 5,
-          "winRatePct": 40,
-          "realizedPnlRmb": -405,
-          "avgRMultiple": -0.01
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "avgRMultiple": null
         },
         {
           "sleeveId": "breakout_momentum",
           "label": "动量突破",
-          "closedCount": 15,
-          "winRatePct": 47,
-          "realizedPnlRmb": -13104,
-          "avgRMultiple": -0.04
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "avgRMultiple": null
         },
         {
           "sleeveId": "mean_reversion",
@@ -116,18 +116,18 @@
         {
           "sleeveId": "stealth_event",
           "label": "暗盘事件潜伏",
-          "closedCount": 4,
-          "winRatePct": 25,
-          "realizedPnlRmb": -3533,
-          "avgRMultiple": -0.1
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "avgRMultiple": null
         },
         {
           "sleeveId": "carry_basis",
           "label": "费率基差套利",
-          "closedCount": 22,
-          "winRatePct": 45,
-          "realizedPnlRmb": 198914,
-          "avgRMultiple": 0.15
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "avgRMultiple": null
         },
         {
           "sleeveId": "stat_arb_pairs",
@@ -140,208 +140,50 @@
         {
           "sleeveId": "manual",
           "label": "人工自主委托",
-          "closedCount": 4,
-          "winRatePct": 100,
-          "realizedPnlRmb": 535644,
-          "avgRMultiple": 0.7
+          "closedCount": 0,
+          "winRatePct": null,
+          "realizedPnlRmb": 0,
+          "avgRMultiple": null
         }
       ],
-      "mistakeBook": [
-        {
-          "id": "dd-CRYPTO-gfill-CRYPTO-1796875381620-cwmx",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "虚拟币",
-          "symbol": "ZETA-USDT",
-          "name": "ZETA 热点永续",
-          "realizedPnlRmb": -138260,
-          "detail": "持仓最大不利偏离 MAE -13.7%，止损触发较晚（[分时破位快退] 评分 30 分 (反向 19 分)，立即兑现换）"
-        },
-        {
-          "id": "dd-CRYPTO-gfill-CRYPTO-1796873630372-3uyr",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "虚拟币",
-          "symbol": "ZETA-USDT",
-          "name": "ZETA 热点永续",
-          "realizedPnlRmb": -81342,
-          "detail": "持仓最大不利偏离 MAE -13.1%，止损触发较晚（[分时破位快退] 评分 30 分 (反向 19 分)，立即兑现换）"
-        },
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796892054353-q56v",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "IOTX-USDT",
-          "name": "IOTX 热点永续",
-          "realizedPnlRmb": -15857,
-          "detail": "盘中浮盈曾达 +5.2%，最终反亏 ¥15,857，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "dd-JP-gfill-JP-1796868638707-5jaa",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "日股",
-          "symbol": "543A.T",
-          "name": "ARCHION Corpor (",
-          "realizedPnlRmb": -12239,
-          "detail": "持仓最大不利偏离 MAE -8.6%，止损触发较晚（[分时破位快退] 评分 34 分 (反向 39 分)，立即兑现换）"
-        },
-        {
-          "id": "dd-FUT-gfill-FUT-1796884509865-4gik",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "期货",
-          "symbol": "OJ=F",
-          "name": "Frozen Concentra",
-          "realizedPnlRmb": -11460,
-          "detail": "持仓最大不利偏离 MAE -5.4%，止损触发较晚（[分时破位快退] 失守MA5/MA20均线 · 评分 37 分 ）"
-        },
-        {
-          "id": "dd-TW-gfill-TW-1796868638726-91cf",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "台股",
-          "symbol": "2382.TW",
-          "name": "广达电脑 (AI服务器)",
-          "realizedPnlRmb": -3477,
-          "detail": "持仓最大不利偏离 MAE -6.0%，止损触发较晚（[分时破位快退] 评分 34 分 (反向 34 分)，立即兑现换）"
-        },
-        {
-          "id": "gb-KR-gfill-KR-1796868638714-ns1e",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "韩股",
-          "symbol": "005930.KS",
-          "name": "三星电子",
-          "realizedPnlRmb": -1049,
-          "detail": "盘中浮盈曾达 +3.7%，最终反亏 ¥1,049，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796868638683-xbvo",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "7747.HK",
-          "name": "CSOP Samsung E (",
-          "realizedPnlRmb": -941,
-          "detail": "盘中浮盈曾达 +9.6%，最终反亏 ¥941，建议收紧移动止盈回撤阈值"
-        }
-      ],
-      "factorIcRank": [
-        {
-          "market": "HK",
-          "marketLabel": "港股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 2,
-          "winRatePct": 0,
-          "avgPnlRmb": -1196
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 8,
-          "winRatePct": 75,
-          "avgPnlRmb": 2671
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -100
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 75,
-          "avgPnlRmb": 339
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "高ATR风险因子",
-          "ic": 0.55,
-          "samples": 20,
-          "winRatePct": 5,
-          "avgPnlRmb": 5504
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "高ATR风险因子",
-          "ic": -0.4,
-          "samples": 41,
-          "winRatePct": 14.6,
-          "avgPnlRmb": 21481
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "动量因子",
-          "ic": -0.3,
-          "samples": 19,
-          "winRatePct": 10.5,
-          "avgPnlRmb": -2113
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "动量因子",
-          "ic": 0.25,
-          "samples": 45,
-          "winRatePct": 13.3,
-          "avgPnlRmb": 7859
-        }
-      ],
+      "mistakeBook": [],
+      "factorIcRank": [],
       "actionChecklist": [
-        "策略簇「动量突破」本周期 15 笔净亏 ¥13,104（胜率 47%），建议在策略矩阵将其权重下调 5%~10% 或提高入场阈值。",
-        "优势策略簇「人工自主委托」本周期净赚 +¥535,644（胜率 100%），下一周期优先保障其仓位预算。",
-        "检测到 3 笔高位浮盈回吐转亏单，建议对浮盈 ≥ +3% 的仓位启用保本移动止损（Breakeven Trailing Stop）。",
-        "检测到 3 笔 10 分钟内高频震荡止损单，建议维持最短持仓防误杀冷却（≥10m）并过滤窄幅震荡信号。",
-        "日股「高ATR风险因子」实盘 IC 为 -1.00（8 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。"
+        "本周期（2026-12-11）尚无已平仓成交样本；保持当前基准权重，待积累真实平仓样本后再评估调参。"
       ],
       "autopsyReport": {
-        "totalAnalyzed": 50,
+        "totalAnalyzed": 0,
         "buckets": [
           {
             "tag": "CHASE_HIGH",
             "label": "追高接盘",
-            "count": 2,
-            "sharePct": 4,
-            "netPnlRmb": -884,
+            "count": 0,
+            "sharePct": 0,
+            "netPnlRmb": 0,
             "tone": "danger"
           },
           {
             "tag": "CHOP_WHIPSAW",
             "label": "震荡打损",
-            "count": 16,
-            "sharePct": 32,
-            "netPnlRmb": -40540,
+            "count": 0,
+            "sharePct": 0,
+            "netPnlRmb": 0,
             "tone": "danger"
           },
           {
             "tag": "HEAVY_STOP_OUT",
             "label": "重损失控",
-            "count": 5,
-            "sharePct": 10,
-            "netPnlRmb": -246778,
+            "count": 0,
+            "sharePct": 0,
+            "netPnlRmb": 0,
             "tone": "danger"
           },
           {
             "tag": "PROFIT_GIVEBACK",
             "label": "盈利回吐",
-            "count": 3,
-            "sharePct": 6,
-            "netPnlRmb": -17847,
+            "count": 0,
+            "sharePct": 0,
+            "netPnlRmb": 0,
             "tone": "warn"
           },
           {
@@ -355,429 +197,39 @@
           {
             "tag": "CLEAN_ALPHA",
             "label": "精准抓肉",
-            "count": 24,
-            "sharePct": 48,
-            "netPnlRmb": 1023566,
+            "count": 0,
+            "sharePct": 0,
+            "netPnlRmb": 0,
             "tone": "good"
           }
         ],
-        "topMistakes": [
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796875381620-cwmx",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "ZETA-USDT",
-            "name": "ZETA 热点永续",
-            "tag": "HEAVY_STOP_OUT",
-            "tagLabel": "重损失控",
-            "realizedPnlRmb": -138259.62,
-            "returnPct": -13.74,
-            "detail": "单笔回撤 -13.74% (-1.47R)，超出稳健单笔风控线"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796873630372-3uyr",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "ZETA-USDT",
-            "name": "ZETA 热点永续",
-            "tag": "HEAVY_STOP_OUT",
-            "tagLabel": "重损失控",
-            "realizedPnlRmb": -81342.13,
-            "returnPct": -13.05,
-            "detail": "单笔回撤 -13.05% (-1.39R)，超出稳健单笔风控线"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796892054353-q56v",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "IOTX-USDT",
-            "name": "IOTX 热点永续",
-            "tag": "PROFIT_GIVEBACK",
-            "tagLabel": "盈利回吐",
-            "realizedPnlRmb": -15856.92,
-            "returnPct": -15.28,
-            "detail": "盘中曾浮盈 +5.2%，未及时移动保本最终转亏 -15.28%"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796876480855-qreq",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "BTW-USDT",
-            "name": "BTW 热点永续",
-            "tag": "CHOP_WHIPSAW",
-            "tagLabel": "震荡打损",
-            "realizedPnlRmb": -15796.62,
-            "returnPct": -1.08,
-            "detail": "短周期(14分钟)触发离场亏损 -1.08%，震荡市信号噪音偏高"
-          },
-          {
-            "id": "JP-gfill-JP-1796868638707-5jaa",
-            "market": "JP",
-            "marketLabel": "日股",
-            "symbol": "543A.T",
-            "name": "ARCHION Corpor (",
-            "tag": "HEAVY_STOP_OUT",
-            "tagLabel": "重损失控",
-            "realizedPnlRmb": -12238.92,
-            "returnPct": -8.63,
-            "detail": "单笔回撤 -8.63% (-0.56R)，超出稳健单笔风控线"
-          },
-          {
-            "id": "FUT-gfill-FUT-1796884509865-4gik",
-            "market": "FUT",
-            "marketLabel": "期货",
-            "symbol": "OJ=F",
-            "name": "Frozen Concentra",
-            "tag": "HEAVY_STOP_OUT",
-            "tagLabel": "重损失控",
-            "realizedPnlRmb": -11459.59,
-            "returnPct": -5.44,
-            "detail": "单笔回撤 -5.44% (-0.62R)，超出稳健单笔风控线"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796874595486-v8od",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "EVAA-USDT",
-            "name": "EVAA 热点永续",
-            "tag": "CHOP_WHIPSAW",
-            "tagLabel": "震荡打损",
-            "realizedPnlRmb": -9123.23,
-            "returnPct": -1.34,
-            "detail": "短周期(16分钟)触发离场亏损 -1.34%，震荡市信号噪音偏高"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796873630370-ztix",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "EVAA-USDT",
-            "name": "EVAA 热点永续",
-            "tag": "CHOP_WHIPSAW",
-            "tagLabel": "震荡打损",
-            "realizedPnlRmb": -4218.05,
-            "returnPct": -0.68,
-            "detail": "短周期(20分钟)触发离场亏损 -0.68%，震荡市信号噪音偏高"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796884418475-jjju",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "FET-USDT",
-            "name": "FET 热点永续",
-            "tag": "CHOP_WHIPSAW",
-            "tagLabel": "震荡打损",
-            "realizedPnlRmb": -3695.42,
-            "returnPct": -2.17,
-            "detail": "短周期(120分钟)触发离场亏损 -2.17%，震荡市信号噪音偏高"
-          },
-          {
-            "id": "TW-gfill-TW-1796868638726-91cf",
-            "market": "TW",
-            "marketLabel": "台股",
-            "symbol": "2382.TW",
-            "name": "广达电脑 (AI服务器)",
-            "tag": "HEAVY_STOP_OUT",
-            "tagLabel": "重损失控",
-            "realizedPnlRmb": -3477.36,
-            "returnPct": -6.03,
-            "detail": "单笔回撤 -6.03% (-0.35R)，超出稳健单笔风控线"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796872098389-os1w",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "NG-USDT",
-            "name": "NG 热点永续",
-            "tag": "CHOP_WHIPSAW",
-            "tagLabel": "震荡打损",
-            "realizedPnlRmb": -2719.16,
-            "returnPct": -1.09,
-            "detail": "短周期(13分钟)触发离场亏损 -1.09%，震荡市信号噪音偏高"
-          },
-          {
-            "id": "CRYPTO-gfill-CRYPTO-1796871293971-wxbc",
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "symbol": "NG-USDT",
-            "name": "NG 热点永续",
-            "tag": "CHOP_WHIPSAW",
-            "tagLabel": "震荡打损",
-            "realizedPnlRmb": -1208.01,
-            "returnPct": -0.62,
-            "detail": "短周期(13分钟)触发离场亏损 -0.62%，震荡市信号噪音偏高"
-          }
-        ],
-        "factorDecayAlerts": [
-          {
-            "market": "JP",
-            "marketLabel": "日股",
-            "factorKey": "highAtr",
-            "factorLabel": "高波过滤",
-            "ic": -1,
-            "samples": 8,
-            "winRatePct": 75,
-            "avgPnlRmb": 2671,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "TW",
-            "marketLabel": "台股",
-            "factorKey": "highAtr",
-            "factorLabel": "高波过滤",
-            "ic": -1,
-            "samples": 4,
-            "winRatePct": 75,
-            "avgPnlRmb": 339,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "factorKey": "highAtr",
-            "factorLabel": "高波过滤",
-            "ic": -0.4,
-            "samples": 41,
-            "winRatePct": 14.6,
-            "avgPnlRmb": 21481,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "KR",
-            "marketLabel": "韩股",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": -0.3,
-            "samples": 19,
-            "winRatePct": 10.5,
-            "avgPnlRmb": -2113,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "TW",
-            "marketLabel": "台股",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": -0.19,
-            "samples": 12,
-            "winRatePct": 66.7,
-            "avgPnlRmb": -116,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "JP",
-            "marketLabel": "日股",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": -0.11,
-            "samples": 37,
-            "winRatePct": 54.1,
-            "avgPnlRmb": 702,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "HK",
-            "marketLabel": "港股",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": -0.1,
-            "samples": 12,
-            "winRatePct": 25,
-            "avgPnlRmb": -4444,
-            "status": "DECAYING",
-            "advice": "因子近期呈负贡献（衰变），建议降权并叠加 Regime 震荡过滤。"
-          },
-          {
-            "market": "US",
-            "marketLabel": "美股",
-            "factorKey": "highAtr",
-            "factorLabel": "高波过滤",
-            "ic": 0.55,
-            "samples": 20,
-            "winRatePct": 5,
-            "avgPnlRmb": 5504,
-            "status": "ALPHA_STRONG",
-            "advice": "正向 Alpha 显著，可在样本外验证后适度加权。"
-          },
-          {
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": 0.25,
-            "samples": 45,
-            "winRatePct": 13.3,
-            "avgPnlRmb": 7859,
-            "status": "ALPHA_STRONG",
-            "advice": "正向 Alpha 显著，可在样本外验证后适度加权。"
-          },
-          {
-            "market": "US",
-            "marketLabel": "美股",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": 0.15,
-            "samples": 60,
-            "winRatePct": 20,
-            "avgPnlRmb": 1831,
-            "status": "ALPHA_STRONG",
-            "advice": "正向 Alpha 显著，可在样本外验证后适度加权。"
-          },
-          {
-            "market": "JP",
-            "marketLabel": "日股",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": 0.12,
-            "samples": 37,
-            "winRatePct": 54.1,
-            "avgPnlRmb": 702,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "FUT",
-            "marketLabel": "期货",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": 0.12,
-            "samples": 51,
-            "winRatePct": 25.5,
-            "avgPnlRmb": -381,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "US",
-            "marketLabel": "美股",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": 0.1,
-            "samples": 60,
-            "winRatePct": 20,
-            "avgPnlRmb": 1831,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": -0.07,
-            "samples": 60,
-            "winRatePct": 25,
-            "avgPnlRmb": 18261,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "KR",
-            "marketLabel": "韩股",
-            "factorKey": "trend",
-            "factorLabel": "趋势结构",
-            "ic": 0.06,
-            "samples": 19,
-            "winRatePct": 10.5,
-            "avgPnlRmb": -2113,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "FUT",
-            "marketLabel": "期货",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": 0.06,
-            "samples": 51,
-            "winRatePct": 25.5,
-            "avgPnlRmb": -381,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "TW",
-            "marketLabel": "台股",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": 0.05,
-            "samples": 12,
-            "winRatePct": 66.7,
-            "avgPnlRmb": -116,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "CRYPTO",
-            "marketLabel": "虚拟币",
-            "factorKey": "flowOrVol",
-            "factorLabel": "资金/量能",
-            "ic": -0.04,
-            "samples": 58,
-            "winRatePct": 22.4,
-            "avgPnlRmb": 3706,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          },
-          {
-            "market": "HK",
-            "marketLabel": "港股",
-            "factorKey": "momentum",
-            "factorLabel": "动量强弱",
-            "ic": 0.01,
-            "samples": 12,
-            "winRatePct": 25,
-            "avgPnlRmb": -4444,
-            "status": "NEUTRAL",
-            "advice": "样本表现中性，维持基线权重观察。"
-          }
-        ],
+        "topMistakes": [],
+        "factorDecayAlerts": [],
         "proposals": [
           {
-            "id": "prop-chop-regime",
-            "layer": "LAYER2_CODE",
-            "priority": "P0",
-            "title": "强化「震荡市 Regime 识别与趋势策略降权」",
-            "evidence": "震荡反复打损占比 32%（16 笔，累计 -40540 元）",
-            "action": "在布林带宽收窄且趋势斜率走平时自动切换 CHOP_CAUTION 模式：提高开仓门槛 +4 分、禁止短线追突破。"
-          },
-          {
-            "id": "prop-heavy-stop",
+            "id": "prop-baseline-ok",
             "layer": "LAYER1_PARAM",
-            "priority": "P0",
-            "title": "高波动标的自动降杠杆 + 硬止损前置",
-            "evidence": "出现 5 笔重损/强平单（累计 -246778 元）",
-            "action": "当 ATR14% ≥ 5.5% 时强制压缩单笔仓位与杠杆上限至 1.5x~2.0x，并严格限制单笔最大止损风险 ≤ 账户 1.5%。"
-          },
-          {
-            "id": "prop-factor-decay",
-            "layer": "LAYER2_CODE",
-            "priority": "P1",
-            "title": "替换或重构已衰变因子",
-            "evidence": "检测到 7 项因子呈负 IC 衰变：日股·高波过滤(IC=-1)、台股·高波过滤(IC=-1)、虚拟币·高波过滤(IC=-0.4)、韩股·动量强弱(IC=-0.3)",
-            "action": "运行样本外影子回测自动降权衰变因子，并在下一轮代码升级中引入订单流失衡/相对强弱 RS 等正交新因子。"
+            "priority": "P2",
+            "title": "继续积累真实平仓样本后再触发进化",
+            "evidence": "当前已分析 0 笔真实平仓回合，暂无显著异常错题集群",
+            "action": "保持现行稳健参数运行，待样本数 ≥ 10 笔后运行 Walk-Forward 样本外影子回测评估权重微调。"
           }
         ],
-        "aiUpgradePrompt": "请基于系统自动归档的真实交易复盘证据（共 50 笔平仓），为本项目执行新一轮策略与因子升级：\n- 追高接盘：2 笔（占比 4%，净盈亏 ¥-884）\n- 震荡打损：16 笔（占比 32%，净盈亏 ¥-40540）\n- 重损失控：5 笔（占比 10%，净盈亏 ¥-246778）\n- 盈利回吐：3 笔（占比 6%，净盈亏 ¥-17847）\n- 精准抓肉：24 笔（占比 48%，净盈亏 ¥1023566）\n- 衰变因子预警：日股/高波过滤 IC=-1；台股/高波过滤 IC=-1；虚拟币/高波过滤 IC=-0.4；韩股/动量强弱 IC=-0.3；台股/趋势结构 IC=-0.19\n优先落地的改进项：\n1. [代码/新因子] 强化「震荡市 Regime 识别与趋势策略降权」（依据：震荡反复打损占比 32%（16 笔，累计 -40540 元））\n2. [参数/风控] 高波动标的自动降杠杆 + 硬止损前置（依据：出现 5 笔重损/强平单（累计 -246778 元））\n3. [代码/新因子] 替换或重构已衰变因子（依据：检测到 7 项因子呈负 IC 衰变：日股·高波过滤(IC=-1)、台股·高波过滤(IC=-1)、虚拟币·高波过滤(IC=-0.4)、韩股·动量强弱(IC=-0.3)）\n要求：全部改动必须 100% 真实数据驱动，严禁未来函数，补齐单元测试并通过 Walk-Forward 样本外验证。"
+        "aiUpgradePrompt": "请基于系统自动归档的真实交易复盘证据（共 0 笔平仓），为本项目执行新一轮策略与因子升级：\n优先落地的改进项：\n1. [参数/风控] 继续积累真实平仓样本后再触发进化（依据：当前已分析 0 笔真实平仓回合，暂无显著异常错题集群）\n要求：全部改动必须 100% 真实数据驱动，严禁未来函数，补齐单元测试并通过 Walk-Forward 样本外验证。"
       },
       "attribution4D": {
-        "sampleCount": 50,
-        "grossPnlRmb": 754345,
-        "netPnlRmb": 717517,
-        "executionFrictionRmb": 36828,
-        "frictionDragPctOfGross": 4.9,
-        "longPnlRmb": 475582,
-        "shortPnlRmb": 241935,
-        "directionalTiltLabel": "多空双赢（低Beta纯Alpha）",
-        "avgMfeCapturePct": 49.3,
-        "whipsawLossRatePct": 100,
-        "alphaQualityScore": 74,
-        "diagnosis": "亏损单中 100% 属于短线噪波洗损/过早软退，已由 Pod 专属宽 ATR 协议抑制"
+        "sampleCount": 0,
+        "grossPnlRmb": 0,
+        "netPnlRmb": 0,
+        "executionFrictionRmb": 0,
+        "frictionDragPctOfGross": null,
+        "longPnlRmb": 0,
+        "shortPnlRmb": 0,
+        "directionalTiltLabel": "待采样",
+        "avgMfeCapturePct": null,
+        "whipsawLossRatePct": null,
+        "alphaQualityScore": 50,
+        "diagnosis": "暂无已平仓样本，系统将在闭环成交后自动执行四维归因（Beta/Alpha/摩擦/止损效率）。"
       },
       "banditRouting": {
         "regime": "TREND",
@@ -786,26 +238,26 @@
           "trend_cta": {
             "sleeveId": "trend_cta",
             "label": "趋势跟踪 CTA",
-            "samples": 5,
-            "winRatePct": 40,
-            "expectancyR": -0.01,
-            "realizedPnlRmb": -405,
-            "targetWeightPct": 31.1,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 31,
             "sizingMultiplier": 1.25,
             "status": "BOOST",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           "breakout_momentum": {
             "sleeveId": "breakout_momentum",
             "label": "动量突破",
-            "samples": 15,
-            "winRatePct": 46.7,
-            "expectancyR": -0.04,
-            "realizedPnlRmb": -13104,
-            "targetWeightPct": 24.8,
-            "sizingMultiplier": 1.18,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 25.2,
+            "sizingMultiplier": 1.2,
             "status": "BOOST",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           "mean_reversion": {
             "sleeveId": "mean_reversion",
@@ -822,26 +274,26 @@
           "stealth_event": {
             "sleeveId": "stealth_event",
             "label": "暗盘潜伏 & 事件",
-            "samples": 4,
-            "winRatePct": 25,
-            "expectancyR": -0.1,
-            "realizedPnlRmb": -3533,
-            "targetWeightPct": 13.3,
-            "sizingMultiplier": 0.99,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 13.4,
+            "sizingMultiplier": 1,
             "status": "NEUTRAL",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           "carry_basis": {
             "sleeveId": "carry_basis",
             "label": "费率 / 基差 Carry",
-            "samples": 22,
-            "winRatePct": 45.5,
-            "expectancyR": 0.15,
-            "realizedPnlRmb": 198914,
-            "targetWeightPct": 8.2,
-            "sizingMultiplier": 0.95,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 7.7,
+            "sizingMultiplier": 0.9,
             "status": "NEUTRAL",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           "stat_arb_pairs": {
             "sleeveId": "stat_arb_pairs",
@@ -872,26 +324,26 @@
           {
             "sleeveId": "trend_cta",
             "label": "趋势跟踪 CTA",
-            "samples": 5,
-            "winRatePct": 40,
-            "expectancyR": -0.01,
-            "realizedPnlRmb": -405,
-            "targetWeightPct": 31.1,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 31,
             "sizingMultiplier": 1.25,
             "status": "BOOST",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           {
             "sleeveId": "breakout_momentum",
             "label": "动量突破",
-            "samples": 15,
-            "winRatePct": 46.7,
-            "expectancyR": -0.04,
-            "realizedPnlRmb": -13104,
-            "targetWeightPct": 24.8,
-            "sizingMultiplier": 1.18,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 25.2,
+            "sizingMultiplier": 1.2,
             "status": "BOOST",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           {
             "sleeveId": "mean_reversion",
@@ -908,26 +360,26 @@
           {
             "sleeveId": "stealth_event",
             "label": "暗盘潜伏 & 事件",
-            "samples": 4,
-            "winRatePct": 25,
-            "expectancyR": -0.1,
-            "realizedPnlRmb": -3533,
-            "targetWeightPct": 13.3,
-            "sizingMultiplier": 0.99,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 13.4,
+            "sizingMultiplier": 1,
             "status": "NEUTRAL",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           {
             "sleeveId": "carry_basis",
             "label": "费率 / 基差 Carry",
-            "samples": 22,
-            "winRatePct": 45.5,
-            "expectancyR": 0.15,
-            "realizedPnlRmb": 198914,
-            "targetWeightPct": 8.2,
-            "sizingMultiplier": 0.95,
+            "samples": 0,
+            "winRatePct": null,
+            "expectancyR": null,
+            "realizedPnlRmb": 0,
+            "targetWeightPct": 7.7,
+            "sizingMultiplier": 0.9,
             "status": "NEUTRAL",
-            "note": "体制:TREND"
+            "note": "体制:TREND · 样本累积期(先验探索)"
           },
           {
             "sleeveId": "stat_arb_pairs",
@@ -947,7 +399,7 @@
             "id": "NEUTRAL_CARRY",
             "label": "柱1 · 市场中性 & Carry（打底降回撤）",
             "targetPct": 28,
-            "actualPct": 15.9,
+            "actualPct": 15.4,
             "pods": [
               "stat_arb_pairs",
               "carry_basis"
@@ -957,7 +409,7 @@
             "id": "TREND_CTA",
             "label": "柱2 · 趋势突破 CTA（吃主波段）",
             "targetPct": 44,
-            "actualPct": 55.9,
+            "actualPct": 56.2,
             "pods": [
               "trend_cta",
               "breakout_momentum"
@@ -967,7 +419,7 @@
             "id": "REVERSION_EVENT",
             "label": "柱3 · 均值回归 & 暗盘事件（超额增强）",
             "targetPct": 28,
-            "actualPct": 28.2,
+            "actualPct": 28.3,
             "pods": [
               "mean_reversion",
               "stealth_event"
@@ -976,1651 +428,7 @@
         ],
         "shieldNotes": []
       },
-      "negativeIcShields": [
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "shields": [
-            "动量因子 IC -0.30 (样本19笔) → 强熔断降权 0.50x"
-          ]
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "shields": [
-            "趋势因子 IC -0.19 (样本12笔) → 降权 0.70x"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "DAILY-2026-12-09",
-      "cadence": "DAILY",
-      "periodKey": "2026-12-09",
-      "periodLabel": "日度复盘 2026-12-09",
-      "generatedAt": "2026-12-09T10:41:04.443Z",
-      "source": "AUTO",
-      "totalClosedTrades": 49,
-      "overallWinRatePct": 35,
-      "totalRealizedPnlRmb": -20253,
-      "soldTooEarlyTotal": 0,
-      "dodgedDropTotal": 0,
-      "marketBreakdown": [
-        {
-          "market": "A",
-          "label": "A股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.41,
-          "openPositions": 1
-        },
-        {
-          "market": "HK",
-          "label": "港股",
-          "closedCount": 1,
-          "winRatePct": 0,
-          "realizedPnlRmb": -11102,
-          "equityReturnPct": -5.23,
-          "openPositions": 6
-        },
-        {
-          "market": "US",
-          "label": "美股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 10.57,
-          "openPositions": 2
-        },
-        {
-          "market": "JP",
-          "label": "日股",
-          "closedCount": 16,
-          "winRatePct": 50,
-          "realizedPnlRmb": 7849,
-          "equityReturnPct": 2.4,
-          "openPositions": 4
-        },
-        {
-          "market": "KR",
-          "label": "韩股",
-          "closedCount": 2,
-          "winRatePct": 0,
-          "realizedPnlRmb": -13158,
-          "equityReturnPct": -3.78,
-          "openPositions": 4
-        },
-        {
-          "market": "TW",
-          "label": "台股",
-          "closedCount": 6,
-          "winRatePct": 67,
-          "realizedPnlRmb": -26,
-          "equityReturnPct": -0.24,
-          "openPositions": 4
-        },
-        {
-          "market": "FUT",
-          "label": "期货",
-          "closedCount": 24,
-          "winRatePct": 21,
-          "realizedPnlRmb": -3816,
-          "equityReturnPct": -1.55,
-          "openPositions": 3
-        },
-        {
-          "market": "CRYPTO",
-          "label": "虚拟币",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 53.06,
-          "openPositions": 1
-        }
-      ],
-      "sleeveBreakdown": [
-        {
-          "sleeveId": "trend_cta",
-          "label": "趋势跟踪 CTA",
-          "closedCount": 11,
-          "winRatePct": 45,
-          "realizedPnlRmb": -10999,
-          "avgRMultiple": -0.03
-        },
-        {
-          "sleeveId": "breakout_momentum",
-          "label": "动量突破",
-          "closedCount": 28,
-          "winRatePct": 43,
-          "realizedPnlRmb": -5857,
-          "avgRMultiple": -0.07
-        },
-        {
-          "sleeveId": "mean_reversion",
-          "label": "均值回归做T",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stealth_event",
-          "label": "暗盘事件潜伏",
-          "closedCount": 10,
-          "winRatePct": 0,
-          "realizedPnlRmb": -3397,
-          "avgRMultiple": -0.04
-        },
-        {
-          "sleeveId": "carry_basis",
-          "label": "费率基差套利",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stat_arb_pairs",
-          "label": "协整配对套利",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "manual",
-          "label": "人工自主委托",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        }
-      ],
-      "mistakeBook": [
-        {
-          "id": "dd-KR-gfill-KR-1796782284860-5ltl",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "韩股",
-          "symbol": "035420.KS",
-          "name": "NAVER 韩国科技",
-          "realizedPnlRmb": -13065,
-          "detail": "持仓最大不利偏离 MAE -4.7%，止损触发较晚（[T+0 腾笼换鸟] 持仓 2736 分钟滞涨(评分 50)，全）"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796795516431-zo2d",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "9988.HK",
-          "name": "阿里巴巴-W",
-          "realizedPnlRmb": -11102,
-          "detail": "盘中浮盈曾达 +3.9%，最终反亏 ¥11,102，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "dd-JP-gfill-JP-1796796704509-h6tu",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "日股",
-          "symbol": "543A.T",
-          "name": "ARCHION Corpor (",
-          "realizedPnlRmb": -4281,
-          "detail": "持仓最大不利偏离 MAE -5.0%，止损触发较晚（[严控体制降压] 组合保证金 85% 超出当前体制安全上限(42）"
-        },
-        {
-          "id": "gb-TW-gfill-TW-1796779965804-98f2",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "台股",
-          "symbol": "7711.TW",
-          "name": "永擎 (7711)",
-          "realizedPnlRmb": -2798,
-          "detail": "盘中浮盈曾达 +3.9%，最终反亏 ¥2,798，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "dd-TW-gfill-TW-1796783490023-lo7u",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "台股",
-          "symbol": "2382.TW",
-          "name": "广达电脑 (AI服务器)",
-          "realizedPnlRmb": -2340,
-          "detail": "持仓最大不利偏离 MAE -6.0%，止损触发较晚（[严控体制降压] 组合保证金 45% 超出当前体制安全上限(42）"
-        },
-        {
-          "id": "gb-JP-gfill-JP-1796779965773-6bay",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "日股",
-          "symbol": "4980.T",
-          "name": "Dexerials Corp (",
-          "realizedPnlRmb": -769,
-          "detail": "盘中浮盈曾达 +4.6%，最终反亏 ¥769，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-JP-gfill-JP-1796780347329-uojh",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "日股",
-          "symbol": "4980.T",
-          "name": "Dexerials Corp (",
-          "realizedPnlRmb": -366,
-          "detail": "盘中浮盈曾达 +4.6%，最终反亏 ¥366，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-JP-gfill-JP-1796780560727-u5ex",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "日股",
-          "symbol": "4980.T",
-          "name": "Dexerials Corp (",
-          "realizedPnlRmb": -263,
-          "detail": "盘中浮盈曾达 +4.6%，最终反亏 ¥263，建议收紧移动止盈回撤阈值"
-        }
-      ],
-      "factorIcRank": [
-        {
-          "market": "HK",
-          "marketLabel": "港股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -1451
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 8,
-          "winRatePct": 75,
-          "avgPnlRmb": 2671
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "资金/费率因子",
-          "ic": -0.8,
-          "samples": 41,
-          "winRatePct": 9.8,
-          "avgPnlRmb": -2
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "高ATR风险因子",
-          "ic": 0.48,
-          "samples": 28,
-          "winRatePct": 3.6,
-          "avgPnlRmb": 3930
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "动量因子",
-          "ic": -0.37,
-          "samples": 60,
-          "winRatePct": 5,
-          "avgPnlRmb": 1829
-        },
-        {
-          "market": "HK",
-          "marketLabel": "港股",
-          "factorName": "动量因子",
-          "ic": -0.33,
-          "samples": 6,
-          "winRatePct": 16.7,
-          "avgPnlRmb": -8799
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "factorName": "高ATR风险因子",
-          "ic": 0.33,
-          "samples": 3,
-          "winRatePct": 66.7,
-          "avgPnlRmb": 251
-        },
-        {
-          "market": "HK",
-          "marketLabel": "港股",
-          "factorName": "趋势因子",
-          "ic": -0.32,
-          "samples": 6,
-          "winRatePct": 16.7,
-          "avgPnlRmb": -8799
-        }
-      ],
-      "actionChecklist": [
-        "策略簇「趋势跟踪 CTA」本周期 11 笔净亏 ¥10,999（胜率 45%），建议在策略矩阵将其权重下调 5%~10% 或提高入场阈值。",
-        "检测到 7 笔高位浮盈回吐转亏单，建议对浮盈 ≥ +3% 的仓位启用保本移动止损（Breakeven Trailing Stop）。",
-        "检测到 1 笔 10 分钟内高频震荡止损单，建议维持最短持仓防误杀冷却（≥10m）并过滤窄幅震荡信号。",
-        "日股「高ATR风险因子」实盘 IC 为 -1.00（8 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。",
-        "当前全市场共有 1 只标的处于连续止损 4H 黑名单冷却期，冷却到期前禁止重复追单。"
-      ]
-    },
-    {
-      "id": "DAILY-2026-12-08",
-      "cadence": "DAILY",
-      "periodKey": "2026-12-08",
-      "periodLabel": "日度复盘 2026-12-08",
-      "generatedAt": "2026-12-08T04:29:58.510Z",
-      "source": "MANUAL",
-      "totalClosedTrades": 63,
-      "overallWinRatePct": 6,
-      "totalRealizedPnlRmb": -58969,
-      "soldTooEarlyTotal": 0,
-      "dodgedDropTotal": 0,
-      "marketBreakdown": [
-        {
-          "market": "A",
-          "label": "A股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.31,
-          "openPositions": 1
-        },
-        {
-          "market": "HK",
-          "label": "港股",
-          "closedCount": 5,
-          "winRatePct": 20,
-          "realizedPnlRmb": -41695,
-          "equityReturnPct": -5.48,
-          "openPositions": 6
-        },
-        {
-          "market": "US",
-          "label": "美股",
-          "closedCount": 49,
-          "winRatePct": 0,
-          "realizedPnlRmb": -27,
-          "equityReturnPct": 7.18,
-          "openPositions": 2
-        },
-        {
-          "market": "JP",
-          "label": "日股",
-          "closedCount": 1,
-          "winRatePct": 100,
-          "realizedPnlRmb": 3929,
-          "equityReturnPct": 1.94,
-          "openPositions": 4
-        },
-        {
-          "market": "KR",
-          "label": "韩股",
-          "closedCount": 4,
-          "winRatePct": 0,
-          "realizedPnlRmb": -13574,
-          "equityReturnPct": -1.53,
-          "openPositions": 4
-        },
-        {
-          "market": "TW",
-          "label": "台股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.97,
-          "openPositions": 4
-        },
-        {
-          "market": "FUT",
-          "label": "期货",
-          "closedCount": 4,
-          "winRatePct": 50,
-          "realizedPnlRmb": -7602,
-          "equityReturnPct": -1.33,
-          "openPositions": 4
-        },
-        {
-          "market": "CRYPTO",
-          "label": "虚拟币",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 22.93,
-          "openPositions": 1
-        }
-      ],
-      "sleeveBreakdown": [
-        {
-          "sleeveId": "trend_cta",
-          "label": "趋势跟踪 CTA",
-          "closedCount": 5,
-          "winRatePct": 20,
-          "realizedPnlRmb": -18519,
-          "avgRMultiple": -0.18
-        },
-        {
-          "sleeveId": "breakout_momentum",
-          "label": "动量突破",
-          "closedCount": 58,
-          "winRatePct": 5,
-          "realizedPnlRmb": -40451,
-          "avgRMultiple": -0.08
-        },
-        {
-          "sleeveId": "mean_reversion",
-          "label": "均值回归做T",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stealth_event",
-          "label": "暗盘事件潜伏",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "carry_basis",
-          "label": "费率基差套利",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stat_arb_pairs",
-          "label": "协整配对套利",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "manual",
-          "label": "人工自主委托",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        }
-      ],
-      "mistakeBook": [
-        {
-          "id": "gb-HK-gfill-HK-1796700771534-gyr6",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "2513.HK",
-          "name": "Z.AI Co., Ltd. (",
-          "realizedPnlRmb": -29319,
-          "detail": "盘中浮盈曾达 +8.6%，最终反亏 ¥29,319，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "dd-KR-gfill-KR-1796692701638-r8c0",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "韩股",
-          "symbol": "373220.KS",
-          "name": "LG新能源",
-          "realizedPnlRmb": -9659,
-          "detail": "持仓最大不利偏离 MAE -8.0%，止损触发较晚（[分时破位快退] 评分 36 分 (反向 37 分)，立即兑现换）"
-        },
-        {
-          "id": "dd-HK-gfill-HK-1796698196575-u6gr",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "港股",
-          "symbol": "9988.HK",
-          "name": "阿里巴巴-W",
-          "realizedPnlRmb": -7981,
-          "detail": "持仓最大不利偏离 MAE -5.7%，止损触发较晚（[严控体制降压] 组合保证金 78% 超出当前体制安全上限(42）"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796698196577-w3cd",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "2513.HK",
-          "name": "Z.AI Co., Ltd. (",
-          "realizedPnlRmb": -3159,
-          "detail": "盘中浮盈曾达 +8.6%，最终反亏 ¥3,159，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796698196577-0ic7",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "7747.HK",
-          "name": "CSOP Samsung E (",
-          "realizedPnlRmb": -1451,
-          "detail": "盘中浮盈曾达 +9.6%，最终反亏 ¥1,451，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-KR-gfill-KR-1796698196600-efse",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "韩股",
-          "symbol": "005930.KS",
-          "name": "三星电子",
-          "realizedPnlRmb": -270,
-          "detail": "盘中浮盈曾达 +3.7%，最终反亏 ¥270，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-US-gfill-US-1796659348572-8l5h",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "美股",
-          "symbol": "SPCX",
-          "name": "Space Explorat",
-          "realizedPnlRmb": -9,
-          "detail": "盘中浮盈曾达 +5.8%，最终反亏 ¥9，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-US-gfill-US-1796659395156-ogyg",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "美股",
-          "symbol": "SPCX",
-          "name": "Space Explorat",
-          "realizedPnlRmb": -5,
-          "detail": "盘中浮盈曾达 +5.8%，最终反亏 ¥5，建议收紧移动止盈回撤阈值"
-        }
-      ],
-      "factorIcRank": [
-        {
-          "market": "HK",
-          "marketLabel": "港股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -1451
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "宏观/快讯因子",
-          "ic": 1,
-          "samples": 2,
-          "winRatePct": 100,
-          "avgPnlRmb": 745
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 20,
-          "winRatePct": 0,
-          "avgPnlRmb": -367
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "资金/费率因子",
-          "ic": -0.8,
-          "samples": 41,
-          "winRatePct": 9.8,
-          "avgPnlRmb": -2
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "趋势因子",
-          "ic": -0.6,
-          "samples": 5,
-          "winRatePct": 20,
-          "avgPnlRmb": 567
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "趋势因子",
-          "ic": -0.59,
-          "samples": 45,
-          "winRatePct": 11.1,
-          "avgPnlRmb": -275
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "动量因子",
-          "ic": -0.59,
-          "samples": 45,
-          "winRatePct": 11.1,
-          "avgPnlRmb": -275
-        },
-        {
-          "market": "FUT",
-          "marketLabel": "期货",
-          "factorName": "动量因子",
-          "ic": 0.43,
-          "samples": 13,
-          "winRatePct": 15.4,
-          "avgPnlRmb": -874
-        }
-      ],
-      "actionChecklist": [
-        "策略簇「动量突破」本周期 58 笔净亏 ¥40,451（胜率 5%），建议在策略矩阵将其权重下调 5%~10% 或提高入场阈值。",
-        "检测到 28 笔高位浮盈回吐转亏单，建议对浮盈 ≥ +3% 的仓位启用保本移动止损（Breakeven Trailing Stop）。",
-        "美股「高ATR风险因子」实盘 IC 为 -1.00（20 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。",
-        "当前全市场共有 5 只标的处于连续止损 4H 黑名单冷却期，冷却到期前禁止重复追单。"
-      ]
-    },
-    {
-      "id": "WEEKLY-2026-W50",
-      "cadence": "WEEKLY",
-      "periodKey": "2026-W50",
-      "periodLabel": "周度复盘 2026-W50",
-      "generatedAt": "2026-12-08T04:29:57.598Z",
-      "source": "MANUAL",
-      "totalClosedTrades": 160,
-      "overallWinRatePct": 11,
-      "totalRealizedPnlRmb": 273834,
-      "soldTooEarlyTotal": 0,
-      "dodgedDropTotal": 0,
-      "marketBreakdown": [
-        {
-          "market": "A",
-          "label": "A股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.31,
-          "openPositions": 1
-        },
-        {
-          "market": "HK",
-          "label": "港股",
-          "closedCount": 5,
-          "winRatePct": 20,
-          "realizedPnlRmb": -41695,
-          "equityReturnPct": -5.48,
-          "openPositions": 6
-        },
-        {
-          "market": "US",
-          "label": "美股",
-          "closedCount": 72,
-          "winRatePct": 7,
-          "realizedPnlRmb": -12366,
-          "equityReturnPct": 7.18,
-          "openPositions": 2
-        },
-        {
-          "market": "JP",
-          "label": "日股",
-          "closedCount": 5,
-          "winRatePct": 20,
-          "realizedPnlRmb": 2834,
-          "equityReturnPct": 1.94,
-          "openPositions": 4
-        },
-        {
-          "market": "KR",
-          "label": "韩股",
-          "closedCount": 8,
-          "winRatePct": 13,
-          "realizedPnlRmb": -16487,
-          "equityReturnPct": -1.53,
-          "openPositions": 4
-        },
-        {
-          "market": "TW",
-          "label": "台股",
-          "closedCount": 2,
-          "winRatePct": 50,
-          "realizedPnlRmb": 561,
-          "equityReturnPct": -0.97,
-          "openPositions": 4
-        },
-        {
-          "market": "FUT",
-          "label": "期货",
-          "closedCount": 13,
-          "winRatePct": 15,
-          "realizedPnlRmb": -11358,
-          "equityReturnPct": -1.33,
-          "openPositions": 4
-        },
-        {
-          "market": "CRYPTO",
-          "label": "虚拟币",
-          "closedCount": 55,
-          "winRatePct": 13,
-          "realizedPnlRmb": 352346,
-          "equityReturnPct": 22.93,
-          "openPositions": 1
-        }
-      ],
-      "sleeveBreakdown": [
-        {
-          "sleeveId": "trend_cta",
-          "label": "趋势跟踪 CTA",
-          "closedCount": 11,
-          "winRatePct": 36,
-          "realizedPnlRmb": -19105,
-          "avgRMultiple": -0.07
-        },
-        {
-          "sleeveId": "breakout_momentum",
-          "label": "动量突破",
-          "closedCount": 146,
-          "winRatePct": 8,
-          "realizedPnlRmb": -59805,
-          "avgRMultiple": -0.08
-        },
-        {
-          "sleeveId": "mean_reversion",
-          "label": "均值回归做T",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stealth_event",
-          "label": "暗盘事件潜伏",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "carry_basis",
-          "label": "费率基差套利",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stat_arb_pairs",
-          "label": "协整配对套利",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "manual",
-          "label": "人工自主委托",
-          "closedCount": 3,
-          "winRatePct": 67,
-          "realizedPnlRmb": 352743,
-          "avgRMultiple": 0.53
-        }
-      ],
-      "mistakeBook": [
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796625974940-rd2l",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "ZETA-USDT",
-          "name": "ZETA 热点永续",
-          "realizedPnlRmb": -173628,
-          "detail": "盘中浮盈曾达 +22.8%，最终反亏 ¥173,628，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796700771534-gyr6",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "2513.HK",
-          "name": "Z.AI Co., Ltd. (",
-          "realizedPnlRmb": -29319,
-          "detail": "盘中浮盈曾达 +8.6%，最终反亏 ¥29,319，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "dd-KR-gfill-KR-1796692701638-r8c0",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "韩股",
-          "symbol": "373220.KS",
-          "name": "LG新能源",
-          "realizedPnlRmb": -9659,
-          "detail": "持仓最大不利偏离 MAE -8.0%，止损触发较晚（[分时破位快退] 评分 36 分 (反向 37 分)，立即兑现换）"
-        },
-        {
-          "id": "dd-HK-gfill-HK-1796698196575-u6gr",
-          "category": "HEAVY_DRAWDOWN",
-          "categoryLabel": "深度扛单止损",
-          "marketLabel": "港股",
-          "symbol": "9988.HK",
-          "name": "阿里巴巴-W",
-          "realizedPnlRmb": -7981,
-          "detail": "持仓最大不利偏离 MAE -5.7%，止损触发较晚（[严控体制降压] 组合保证金 78% 超出当前体制安全上限(42）"
-        },
-        {
-          "id": "gb-US-gfill-US-1796658352225-xbcq",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "美股",
-          "symbol": "SPCX",
-          "name": "Space Explorat",
-          "realizedPnlRmb": -4500,
-          "detail": "盘中浮盈曾达 +5.8%，最终反亏 ¥4,500，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796698196577-w3cd",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "2513.HK",
-          "name": "Z.AI Co., Ltd. (",
-          "realizedPnlRmb": -3159,
-          "detail": "盘中浮盈曾达 +8.6%，最终反亏 ¥3,159，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-US-gfill-US-1796658382229-euwf",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "美股",
-          "symbol": "SPCX",
-          "name": "Space Explorat",
-          "realizedPnlRmb": -2250,
-          "detail": "盘中浮盈曾达 +5.8%，最终反亏 ¥2,250，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-HK-gfill-HK-1796698196577-0ic7",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "港股",
-          "symbol": "7747.HK",
-          "name": "CSOP Samsung E (",
-          "realizedPnlRmb": -1451,
-          "detail": "盘中浮盈曾达 +9.6%，最终反亏 ¥1,451，建议收紧移动止盈回撤阈值"
-        }
-      ],
-      "factorIcRank": [
-        {
-          "market": "HK",
-          "marketLabel": "港股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -1451
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "宏观/快讯因子",
-          "ic": 1,
-          "samples": 2,
-          "winRatePct": 100,
-          "avgPnlRmb": 745
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 20,
-          "winRatePct": 0,
-          "avgPnlRmb": -367
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "资金/费率因子",
-          "ic": -0.8,
-          "samples": 41,
-          "winRatePct": 9.8,
-          "avgPnlRmb": -2
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "趋势因子",
-          "ic": -0.6,
-          "samples": 5,
-          "winRatePct": 20,
-          "avgPnlRmb": 567
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "趋势因子",
-          "ic": -0.59,
-          "samples": 45,
-          "winRatePct": 11.1,
-          "avgPnlRmb": -275
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "动量因子",
-          "ic": -0.59,
-          "samples": 45,
-          "winRatePct": 11.1,
-          "avgPnlRmb": -275
-        },
-        {
-          "market": "FUT",
-          "marketLabel": "期货",
-          "factorName": "动量因子",
-          "ic": 0.43,
-          "samples": 13,
-          "winRatePct": 15.4,
-          "avgPnlRmb": -874
-        }
-      ],
-      "actionChecklist": [
-        "策略簇「动量突破」本周期 146 笔净亏 ¥59,805（胜率 8%），建议在策略矩阵将其权重下调 5%~10% 或提高入场阈值。",
-        "优势策略簇「人工自主委托」本周期净赚 +¥352,743（胜率 67%），下一周期优先保障其仓位预算。",
-        "检测到 38 笔高位浮盈回吐转亏单，建议对浮盈 ≥ +3% 的仓位启用保本移动止损（Breakeven Trailing Stop）。",
-        "美股「高ATR风险因子」实盘 IC 为 -1.00（20 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。",
-        "当前全市场共有 5 只标的处于连续止损 4H 黑名单冷却期，冷却到期前禁止重复追单。"
-      ]
-    },
-    {
-      "id": "DAILY-2026-12-07",
-      "cadence": "DAILY",
-      "periodKey": "2026-12-07",
-      "periodLabel": "日度复盘 2026-12-07",
-      "generatedAt": "2026-12-07T11:46:57.471Z",
-      "source": "AUTO",
-      "totalClosedTrades": 35,
-      "overallWinRatePct": 14,
-      "totalRealizedPnlRmb": 345149,
-      "soldTooEarlyTotal": 0,
-      "dodgedDropTotal": 0,
-      "marketBreakdown": [
-        {
-          "market": "A",
-          "label": "A股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 0.67,
-          "openPositions": 1
-        },
-        {
-          "market": "HK",
-          "label": "港股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 0,
-          "openPositions": 0
-        },
-        {
-          "market": "US",
-          "label": "美股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.01,
-          "openPositions": 1
-        },
-        {
-          "market": "JP",
-          "label": "日股",
-          "closedCount": 4,
-          "winRatePct": 0,
-          "realizedPnlRmb": -1096,
-          "equityReturnPct": -0.5,
-          "openPositions": 4
-        },
-        {
-          "market": "KR",
-          "label": "韩股",
-          "closedCount": 4,
-          "winRatePct": 25,
-          "realizedPnlRmb": -2913,
-          "equityReturnPct": 0.13,
-          "openPositions": 4
-        },
-        {
-          "market": "TW",
-          "label": "台股",
-          "closedCount": 2,
-          "winRatePct": 50,
-          "realizedPnlRmb": 561,
-          "equityReturnPct": -0.01,
-          "openPositions": 4
-        },
-        {
-          "market": "FUT",
-          "label": "期货",
-          "closedCount": 9,
-          "winRatePct": 0,
-          "realizedPnlRmb": -3756,
-          "equityReturnPct": -0.81,
-          "openPositions": 4
-        },
-        {
-          "market": "CRYPTO",
-          "label": "虚拟币",
-          "closedCount": 16,
-          "winRatePct": 19,
-          "realizedPnlRmb": 352354,
-          "equityReturnPct": 35.21,
-          "openPositions": 0
-        }
-      ],
-      "sleeveBreakdown": [
-        {
-          "sleeveId": "trend_cta",
-          "label": "趋势跟踪 CTA",
-          "closedCount": 4,
-          "winRatePct": 25,
-          "realizedPnlRmb": -2076,
-          "avgRMultiple": -0.05
-        },
-        {
-          "sleeveId": "breakout_momentum",
-          "label": "动量突破",
-          "closedCount": 29,
-          "winRatePct": 10,
-          "realizedPnlRmb": -5403,
-          "avgRMultiple": -0.03
-        },
-        {
-          "sleeveId": "mean_reversion",
-          "label": "均值回归做T",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stealth_event",
-          "label": "暗盘事件潜伏",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "manual",
-          "label": "人工自主委托",
-          "closedCount": 2,
-          "winRatePct": 50,
-          "realizedPnlRmb": 352628,
-          "avgRMultiple": 0.74
-        }
-      ],
-      "mistakeBook": [
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796625974940-rd2l",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "ZETA-USDT",
-          "name": "ZETA 热点永续",
-          "realizedPnlRmb": -173628,
-          "detail": "盘中浮盈曾达 +22.8%，最终反亏 ¥173,628，建议收紧移动止盈回撤阈值"
-        }
-      ],
-      "factorIcRank": [
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "趋势因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -274
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "动量因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -274
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -34
-        },
-        {
-          "market": "FUT",
-          "marketLabel": "期货",
-          "factorName": "趋势因子",
-          "ic": -1,
-          "samples": 9,
-          "winRatePct": 0,
-          "avgPnlRmb": -417
-        },
-        {
-          "market": "FUT",
-          "marketLabel": "期货",
-          "factorName": "动量因子",
-          "ic": -1,
-          "samples": 9,
-          "winRatePct": 0,
-          "avgPnlRmb": -417
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "资金/费率因子",
-          "ic": -1,
-          "samples": 3,
-          "winRatePct": 0,
-          "avgPnlRmb": -21
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "动量因子",
-          "ic": -0.49,
-          "samples": 4,
-          "winRatePct": 25,
-          "avgPnlRmb": -728
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "趋势因子",
-          "ic": -0.26,
-          "samples": 4,
-          "winRatePct": 25,
-          "avgPnlRmb": -728
-        }
-      ],
-      "actionChecklist": [
-        "策略簇「动量突破」本周期 29 笔净亏 ¥5,403（胜率 10%），建议在策略矩阵将其权重下调 5%~10% 或提高入场阈值。",
-        "优势策略簇「人工自主委托」本周期净赚 +¥352,628（胜率 50%），下一周期优先保障其仓位预算。",
-        "检测到 1 笔高位浮盈回吐转亏单，建议对浮盈 ≥ +3% 的仓位启用保本移动止损（Breakeven Trailing Stop）。",
-        "日股「趋势因子」实盘 IC 为 -1.00（4 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。"
-      ]
-    },
-    {
-      "id": "DAILY-2026-12-06",
-      "cadence": "DAILY",
-      "periodKey": "2026-12-06",
-      "periodLabel": "日度复盘 2026-12-06",
-      "generatedAt": "2026-12-06T02:10:13.344Z",
-      "source": "MANUAL",
-      "totalClosedTrades": 0,
-      "overallWinRatePct": null,
-      "totalRealizedPnlRmb": 0,
-      "soldTooEarlyTotal": 14,
-      "dodgedDropTotal": 5,
-      "marketBreakdown": [
-        {
-          "market": "A",
-          "label": "A股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 0,
-          "openPositions": 0
-        },
-        {
-          "market": "US",
-          "label": "美股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 0.84,
-          "openPositions": 4
-        },
-        {
-          "market": "JP",
-          "label": "日股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.29,
-          "openPositions": 4
-        },
-        {
-          "market": "KR",
-          "label": "韩股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.35,
-          "openPositions": 4
-        },
-        {
-          "market": "TW",
-          "label": "台股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -0.27,
-          "openPositions": 4
-        },
-        {
-          "market": "FUT",
-          "label": "期货",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -2.86,
-          "openPositions": 4
-        },
-        {
-          "market": "CRYPTO",
-          "label": "虚拟币",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": -3.19,
-          "openPositions": 1
-        }
-      ],
-      "sleeveBreakdown": [
-        {
-          "sleeveId": "trend_cta",
-          "label": "趋势跟踪 CTA",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "breakout_momentum",
-          "label": "动量突破",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "mean_reversion",
-          "label": "均值回归做T",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stealth_event",
-          "label": "暗盘事件潜伏",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "manual",
-          "label": "人工自主委托",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        }
-      ],
-      "mistakeBook": [],
-      "factorIcRank": [
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -58
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -73
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "趋势因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -231
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "动量因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -231
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "factorName": "趋势因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -778
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "factorName": "动量因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -778
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "资金/费率因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -32117
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "趋势因子",
-          "ic": 0.96,
-          "samples": 12,
-          "winRatePct": 16.7,
-          "avgPnlRmb": -97
-        }
-      ],
-      "actionChecklist": [
-        "本周期（2026-12-06）尚无已平仓成交样本；保持当前基准权重，待积累真实平仓样本后再评估调参。",
-        "全局清仓追踪显示「卖飞 14 次 vs 逃顶 5 次」，止盈偏早，建议趋势主升阶段放宽跟踪回撤容忍度 +0.5%~1.0%。",
-        "美股「高ATR风险因子」实盘 IC 为 -1.00（4 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。"
-      ]
-    },
-    {
-      "id": "WEEKLY-2026-W49",
-      "cadence": "WEEKLY",
-      "periodKey": "2026-W49",
-      "periodLabel": "周度复盘 2026-W49",
-      "generatedAt": "2026-12-05T05:45:56.941Z",
-      "source": "AUTO",
-      "totalClosedTrades": 128,
-      "overallWinRatePct": 46,
-      "totalRealizedPnlRmb": 15281,
-      "soldTooEarlyTotal": 14,
-      "dodgedDropTotal": 5,
-      "marketBreakdown": [
-        {
-          "market": "A",
-          "label": "A股",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "equityReturnPct": 0,
-          "openPositions": 0
-        },
-        {
-          "market": "US",
-          "label": "美股",
-          "closedCount": 40,
-          "winRatePct": 25,
-          "realizedPnlRmb": -6327,
-          "equityReturnPct": 0.84,
-          "openPositions": 4
-        },
-        {
-          "market": "JP",
-          "label": "日股",
-          "closedCount": 1,
-          "winRatePct": 0,
-          "realizedPnlRmb": -73,
-          "equityReturnPct": -0.29,
-          "openPositions": 4
-        },
-        {
-          "market": "KR",
-          "label": "韩股",
-          "closedCount": 4,
-          "winRatePct": 0,
-          "realizedPnlRmb": -923,
-          "equityReturnPct": -0.35,
-          "openPositions": 4
-        },
-        {
-          "market": "TW",
-          "label": "台股",
-          "closedCount": 2,
-          "winRatePct": 0,
-          "realizedPnlRmb": -974,
-          "equityReturnPct": -0.27,
-          "openPositions": 4
-        },
-        {
-          "market": "FUT",
-          "label": "期货",
-          "closedCount": 9,
-          "winRatePct": 33,
-          "realizedPnlRmb": -1917,
-          "equityReturnPct": 0.06,
-          "openPositions": 4
-        },
-        {
-          "market": "CRYPTO",
-          "label": "虚拟币",
-          "closedCount": 72,
-          "winRatePct": 64,
-          "realizedPnlRmb": 25496,
-          "equityReturnPct": 3.68,
-          "openPositions": 0
-        }
-      ],
-      "sleeveBreakdown": [
-        {
-          "sleeveId": "trend_cta",
-          "label": "趋势跟踪 CTA",
-          "closedCount": 115,
-          "winRatePct": 49,
-          "realizedPnlRmb": 91011,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "breakout_momentum",
-          "label": "动量突破",
-          "closedCount": 9,
-          "winRatePct": 22,
-          "realizedPnlRmb": -255,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "mean_reversion",
-          "label": "均值回归做T",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "stealth_event",
-          "label": "暗盘事件潜伏",
-          "closedCount": 0,
-          "winRatePct": null,
-          "realizedPnlRmb": 0,
-          "avgRMultiple": null
-        },
-        {
-          "sleeveId": "manual",
-          "label": "人工自主委托",
-          "closedCount": 4,
-          "winRatePct": 25,
-          "realizedPnlRmb": -75475,
-          "avgRMultiple": -0.07
-        }
-      ],
-      "mistakeBook": [
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796444725523-9idw",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "LAB-USDT",
-          "name": "LAB 热点永续",
-          "realizedPnlRmb": -55239,
-          "detail": "盘中浮盈曾达 +8.1%，最终反亏 ¥55,239，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "ws-CRYPTO-gfill-CRYPTO-1796445693147-pqca",
-          "category": "CHOPPY_WHIPSAW",
-          "categoryLabel": "高频震荡磨损",
-          "marketLabel": "虚拟币",
-          "symbol": "BTC-USDT",
-          "name": "BTC 永续合约",
-          "realizedPnlRmb": -32117,
-          "detail": "仅持仓 9 分钟即亏损平仓，疑似在震荡区间频繁追涨杀跌"
-        },
-        {
-          "id": "ws-CRYPTO-gfill-CRYPTO-1796444147744-lvte",
-          "category": "CHOPPY_WHIPSAW",
-          "categoryLabel": "高频震荡磨损",
-          "marketLabel": "虚拟币",
-          "symbol": "BTC-USDT",
-          "name": "BTC 永续合约",
-          "realizedPnlRmb": -20000,
-          "detail": "仅持仓 5 分钟即亏损平仓，疑似在震荡区间频繁追涨杀跌"
-        },
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796441018907-p0dx",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "TQQQ-USDT",
-          "name": "TQQQ 热点永续",
-          "realizedPnlRmb": -1558,
-          "detail": "盘中浮盈曾达 +4.6%，最终反亏 ¥1,558，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796443940997-mmex",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "ALLO-USDT",
-          "name": "ALLO 热点永续",
-          "realizedPnlRmb": -52,
-          "detail": "盘中浮盈曾达 +3.3%，最终反亏 ¥52，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "gb-CRYPTO-gfill-CRYPTO-1796443940997-6v7v",
-          "category": "PROFIT_GIVEBACK",
-          "categoryLabel": "高位利润回吐",
-          "marketLabel": "虚拟币",
-          "symbol": "ALLO-USDT",
-          "name": "ALLO 热点永续",
-          "realizedPnlRmb": -52,
-          "detail": "盘中浮盈曾达 +3.3%，最终反亏 ¥52，建议收紧移动止盈回撤阈值"
-        },
-        {
-          "id": "ws-CRYPTO-gfill-CRYPTO-1796443856733-ifuw",
-          "category": "CHOPPY_WHIPSAW",
-          "categoryLabel": "高频震荡磨损",
-          "marketLabel": "虚拟币",
-          "symbol": "ONE-USDT",
-          "name": "ONE 热点永续",
-          "realizedPnlRmb": -31,
-          "detail": "仅持仓 5 分钟即亏损平仓，疑似在震荡区间频繁追涨杀跌"
-        },
-        {
-          "id": "ws-CRYPTO-gfill-CRYPTO-1796443856731-ln4g",
-          "category": "CHOPPY_WHIPSAW",
-          "categoryLabel": "高频震荡磨损",
-          "marketLabel": "虚拟币",
-          "symbol": "ONE-USDT",
-          "name": "ONE 热点永续",
-          "realizedPnlRmb": -31,
-          "detail": "仅持仓 5 分钟即亏损平仓，疑似在震荡区间频繁追涨杀跌"
-        }
-      ],
-      "factorIcRank": [
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -58
-        },
-        {
-          "market": "JP",
-          "marketLabel": "日股",
-          "factorName": "高ATR风险因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -73
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "趋势因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -231
-        },
-        {
-          "market": "KR",
-          "marketLabel": "韩股",
-          "factorName": "动量因子",
-          "ic": -1,
-          "samples": 4,
-          "winRatePct": 0,
-          "avgPnlRmb": -231
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "factorName": "趋势因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -778
-        },
-        {
-          "market": "TW",
-          "marketLabel": "台股",
-          "factorName": "动量因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -778
-        },
-        {
-          "market": "CRYPTO",
-          "marketLabel": "虚拟币",
-          "factorName": "资金/费率因子",
-          "ic": -1,
-          "samples": 1,
-          "winRatePct": 0,
-          "avgPnlRmb": -32117
-        },
-        {
-          "market": "US",
-          "marketLabel": "美股",
-          "factorName": "趋势因子",
-          "ic": 0.96,
-          "samples": 12,
-          "winRatePct": 16.7,
-          "avgPnlRmb": -97
-        }
-      ],
-      "actionChecklist": [
-        "策略簇「动量突破」本周期 9 笔净亏 ¥255（胜率 22%），建议在策略矩阵将其权重下调 5%~10% 或提高入场阈值。",
-        "优势策略簇「趋势跟踪 CTA」本周期净赚 +¥91,011（胜率 49%），下一周期优先保障其仓位预算。",
-        "检测到 4 笔高位浮盈回吐转亏单，建议对浮盈 ≥ +3% 的仓位启用保本移动止损（Breakeven Trailing Stop）。",
-        "检测到 4 笔 10 分钟内高频震荡止损单，建议维持最短持仓防误杀冷却（≥10m）并过滤窄幅震荡信号。",
-        "全局清仓追踪显示「卖飞 14 次 vs 逃顶 5 次」，止盈偏早，建议趋势主升阶段放宽跟踪回撤容忍度 +0.5%~1.0%。",
-        "美股「高ATR风险因子」实盘 IC 为 -1.00（4 笔样本），存在明显负贡献，请等待 90 日影子回测确认后降权。",
-        "当前全市场共有 2 只标的处于连续止损 4H 黑名单冷却期，冷却到期前禁止重复追单。"
-      ]
+      "negativeIcShields": []
     }
   ]
 }

@@ -11,11 +11,13 @@ export interface ParamSweepCell {
   returnPct: number;
   maxDrawdownPct: number;
   trades: number;
+  /** 仅 Python sidecar 返回（原生 TS 引擎不统计胜率） */
+  winRatePct?: number;
 }
 
 export interface ParamSweepPayload {
   ok: boolean;
-  engine: 'native-ts-vector' | 'python-vectorbt-sidecar';
+  engine: 'native-ts-vector' | 'python-vectorbt-sidecar' | 'builtin-numpy-sweep';
   market: AllMarketTabId;
   symbol: string;
   maWindows: number[];
@@ -185,7 +187,7 @@ async function handlePOST(req: NextRequest) {
       );
     }
 
-    // Optional Python VectorBT Sidecar delegation when QUANT_ENGINE_URL is configured
+    // Optional Python research sidecar delegation when QUANT_ENGINE_URL is configured
     const sidecarUrl = process.env.QUANT_ENGINE_URL?.trim();
     if (sidecarUrl) {
       try {
@@ -197,9 +199,12 @@ async function handlePOST(req: NextRequest) {
             bars,
             ma_windows: maWindows,
             stop_losses: stopLosses,
-            fee_bps: feeBps,
+            // 成本口径必须与 sidecar 对齐：佣金 + A 股卖出印花税 + 滑点（不重复计价）
+            commission_bps: feeBps,
+            stamp_duty_bps: market === 'A' ? 5 : 0,
+            slippage_bps: 0,
           }),
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(60_000),
         });
         if (res.ok) {
           const pyJson = await res.json();

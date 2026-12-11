@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import { getTenantDataDir, tenantScopedKey } from './tenant-context';
+import { atomicReplaceFile, quarantineCorruptLedger } from './ledger-file-io';
 import {
   GLOBAL_MARKET_IDS,
   GLOBAL_MARKET_META,
@@ -24,6 +26,7 @@ import {
   type GlobalSubAccountSummary,
 } from './global-paper-types';
 import { getShanghaiDateStr } from './paper-trading';
+import { withFileLock, isLockHeldByCurrentContext, FileLockReentrancyError } from './file-lock';
 import {
   calcTradeRMultiple,
   evaluatePreTradeGate,
@@ -52,10 +55,15 @@ const DEFAULT_GLOBAL_CAPITAL_RMB = 1_000_000;
 const globalPaperLockKey = '__globalPaperWriteQueue__' as const;
 
 export function withGlobalPaperLock<T>(task: () => Promise<T>): Promise<T> {
+  if (isLockHeldByCurrentContext('global-paper')) {
+    return Promise.reject(new FileLockReentrancyError('global-paper'));
+  }
   const g = globalThis as unknown as Record<string, Promise<unknown> | undefined>;
   const key = tenantScopedKey(globalPaperLockKey);
   const prev = g[key] ?? Promise.resolve();
-  const next = prev.catch(() => undefined).then(() => task());
+  // 进程内队列 + 跨进程文件锁（与 A 股账本同样防止双进程覆盖）
+  const lockDir = getTenantDataDir();
+  const next = prev.catch(() => undefined).then(() => withFileLock('global-paper', task, lockDir));
   g[key] = next;
   next.finally(() => {
     if (g[key] === next) delete g[key];
@@ -65,16 +73,18 @@ export function withGlobalPaperLock<T>(task: () => Promise<T>): Promise<T> {
 
 export function createDefaultGlobalSubAccount(
   market: GlobalMarketId,
-  initialCapitalRmb = DEFAULT_GLOBAL_CAPITAL_RMB
+  initialCapitalRmb = DEFAULT_GLOBAL_CAPITAL_RMB,
+  options?: { autoPilotEnabled?: boolean }
 ): GlobalSubAccountState {
   const meta = GLOBAL_MARKET_META[market];
   const nowIso = new Date().toISOString();
   const today = getShanghaiDateStr();
+  const autoPilotEnabled = options?.autoPilotEnabled ?? true;
   return {
     market,
     initialCapitalRmb,
     cashRmb: initialCapitalRmb,
-    autoPilotEnabled: true,
+    autoPilotEnabled,
     peakEquityRmb: initialCapitalRmb,
     circuitLockedReason: null,
     lastAutopilotAt: null,
@@ -87,8 +97,8 @@ export function createDefaultGlobalSubAccount(
         id: `glog-init-${market}-${Date.now()}`,
         time: nowIso,
         tag: 'MACRO',
-        title: `${meta.label}独立自营仓已初始化（本金 ¥${(initialCapitalRmb / 10_000).toFixed(0)}万）`,
-        detail: `${meta.settlementNote}；AI 4 大策略簇协同人工限价/条件单执行交易，并对每笔盈亏进行滑点与 MAE/MFE 问责复盘。`,
+        title: `${meta.label}独立自营仓已初始化（本金 ¥${(initialCapitalRmb / 10_000).toFixed(0)}万）${autoPilotEnabled ? '' : ' · 托管暂停待人工确认'}`,
+        detail: `${meta.settlementNote}；${autoPilotEnabled ? 'AI 4 大策略簇协同人工限价/条件单执行交易，并对每笔盈亏进行滑点与 MAE/MFE 问责复盘。' : '托管默认暂停，避免初始化后数秒内被自动开仓覆盖；人工确认后再恢复巡检。'}`,
         tone: 'indigo',
       },
     ],
@@ -117,11 +127,12 @@ export function createDefaultGlobalSubAccount(
 }
 
 export function createDefaultGlobalPaperStore(
-  initialCapitalRmb = DEFAULT_GLOBAL_CAPITAL_RMB
+  initialCapitalRmb = DEFAULT_GLOBAL_CAPITAL_RMB,
+  options?: { autoPilotEnabled?: boolean }
 ): GlobalPaperStoreState {
   const accounts = {} as Record<GlobalMarketId, GlobalSubAccountState>;
   for (const m of GLOBAL_MARKET_IDS) {
-    accounts[m] = createDefaultGlobalSubAccount(m, initialCapitalRmb);
+    accounts[m] = createDefaultGlobalSubAccount(m, initialCapitalRmb, options);
   }
   return {
     version: 1,
@@ -320,6 +331,8 @@ export function readGlobalPaperStore(): GlobalPaperStoreState {
     return backup;
   }
 
+  // 主文件与备份都无法解析：先隔离留档损坏现场，再写新账本，杜绝静默清零后无据可查。
+  quarantineCorruptLedger([globalPaperFile(), globalPaperBakFile()]);
   const fresh = createDefaultGlobalPaperStore();
   writeGlobalPaperStore(fresh);
   return fresh;
@@ -416,16 +429,7 @@ export function writeGlobalPaperStore(state: GlobalPaperStoreState): GlobalPaper
     .toString(36)
     .slice(2, 8)}.tmp`;
   fs.writeFileSync(tmpFile, payload, 'utf-8');
-  try {
-    fs.renameSync(tmpFile, globalPaperFile());
-  } catch {
-    fs.copyFileSync(tmpFile, globalPaperFile());
-    try {
-      fs.unlinkSync(tmpFile);
-    } catch {
-      // ignore cleanup error
-    }
-  }
+  atomicReplaceFile(tmpFile, globalPaperFile());
   return next;
 }
 
@@ -455,7 +459,7 @@ export function appendGlobalLog(
     return;
   }
   acc.decisionLogs.unshift({
-    id: `glog-${acc.market}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `glog-${acc.market}-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: new Date().toISOString(),
     ...entry,
   });
@@ -994,7 +998,7 @@ export function openGlobalMarginPosition(
 
   const nowIso = new Date().toISOString();
   const fill: GlobalPaperTradeFill = {
-    id: `gfill-${asset.market}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `gfill-${asset.market}-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: nowIso,
     date: getShanghaiDateStr(),
     market: asset.market,
@@ -1148,7 +1152,7 @@ export function closeGlobalMarginPosition(
   });
 
   const fill: GlobalPaperTradeFill = {
-    id: `gfill-${pos.market}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `gfill-${pos.market}-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: nowIso,
     date: getShanghaiDateStr(),
     market: pos.market,
@@ -1241,7 +1245,7 @@ export function closeGlobalMarginPosition(
   }
 
   const postMortem: AccountabilityPostMortem = {
-    id: `pm-${pos.market}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `pm-${pos.market}-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: nowIso,
     market: pos.market,
     symbol: pos.symbol,

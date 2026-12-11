@@ -15,7 +15,6 @@ import {
   Palette,
   Pause,
   Play,
-  Radar,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
@@ -157,11 +156,16 @@ export default function MonitorTerminal() {
   const slowInFlightRef = useRef(false);
   const paperSeqRef = useRef(0);
   const globalSeqRef = useRef(0);
+  const calendarWarnedRef = useRef(false);
+  const lastSkipReasonRef = useRef<string | null>(null);
+  const showCacheNoticeRef = useRef<(tone: 'ok' | 'err', text: string) => void>(() => {});
 
   const [etfLoading, setEtfLoading] = useState(true);
   const [etfError, setEtfError] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [inTradingSession, setInTradingSession] = useState(true);
+  // 交易日历未覆盖当年 → 服务端 fail-closed 暂停 AI 开仓，前端必须让用户看见
+  const [calendarPaused, setCalendarPaused] = useState(false);
   const [tierFilter, setTierFilter] = useState<string>('ALL');
   const [onlyAlerts, setOnlyAlerts] = useState(false);
   const [selectedEtfCode, setSelectedEtfCode] = useState<string | null>(null);
@@ -225,6 +229,7 @@ export default function MonitorTerminal() {
   const [alertSoundEnabled, setAlertSoundEnabled] = useState(true);
   const alertRulesRef = useRef<PriceAlertRule[]>([]);
   const [initAck, setInitAck] = useState(false);
+  const [initWipeAll, setInitWipeAll] = useState(true);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheResetSeq, setCacheResetSeq] = useState(0);
   const [cacheNotice, setCacheNotice] = useState<{
@@ -246,6 +251,8 @@ export default function MonitorTerminal() {
   const [globalSummaries, setGlobalSummaries] = useState<GlobalPaperStoreSummary | null>(null);
   const [globalAutopilotBusy, setGlobalAutopilotBusy] = useState(false);
   const globalAutopilotLockRef = useRef(false);
+  const [bulkAutopilotBusy, setBulkAutopilotBusy] = useState(false);
+  const bulkAutopilotLockRef = useRef(false);
   const [nextAutoTickAt, setNextAutoTickAt] = useState<number>(0);
   const [autoIntervalSec, setAutoIntervalSec] = useState<30 | 60 | 180>(60);
   const autoIntervalSecRef = useRef<number>(60);
@@ -321,9 +328,9 @@ export default function MonitorTerminal() {
     const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     try {
       const [rtRes, mktRes, newsRes] = await Promise.all([
-        fetch('/api/etf/realtime', { cache: 'no-store' }),
-        fetch('/api/market/flow', { cache: 'no-store' }),
-        fetch('/api/market/news', { cache: 'no-store' }),
+        fetch('/api/etf/realtime', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+        fetch('/api/market/flow', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+        fetch('/api/market/news', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
       ]);
       const rtJson = await rtRes.json();
       if (!rtRes.ok) throw new Error(rtJson.error || '获取实时行情失败');
@@ -352,11 +359,11 @@ export default function MonitorTerminal() {
     slowInFlightRef.current = true;
     try {
       const [aggRes, sharesRes, trajRes, ipoRes, stealthRes] = await Promise.all([
-        fetch('/api/etf/aggregate', { cache: 'no-store' }),
-        fetch('/api/etf/shares', { cache: 'no-store' }),
-        fetch('/api/market/trajectory', { cache: 'no-store' }),
-        fetch('/api/market/ipo', { cache: 'no-store' }),
-        fetch('/api/market/stealth', { cache: 'no-store' }),
+        fetch('/api/etf/aggregate', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+        fetch('/api/etf/shares', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+        fetch('/api/market/trajectory', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+        fetch('/api/market/ipo', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+        fetch('/api/market/stealth', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
       ]);
       if (aggRes.ok) setAggData(await aggRes.json());
       if (sharesRes.ok) setEtfShares(await sharesRes.json());
@@ -481,11 +488,12 @@ export default function MonitorTerminal() {
     const seq = ++paperSeqRef.current;
     setPaperLoading(true);
     try {
-      const res = await fetch('/api/paper', { cache: 'no-store' });
+      const res = await fetch('/api/paper', { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
       if (res.ok && seq === paperSeqRef.current) {
         const json = await res.json();
         if (json?.summary && seq === paperSeqRef.current) setPaperSummary(json.summary);
         if (seq === paperSeqRef.current) setGuestSandbox(json?.tenantMode === 'GUEST_SANDBOX');
+        if (seq === paperSeqRef.current) setCalendarPaused(Boolean(json?.calendarPaused));
         return true;
       }
       return false;
@@ -500,6 +508,8 @@ export default function MonitorTerminal() {
     const seq = ++globalSeqRef.current;
     try {
       const res = await fetch(force ? '/api/paper/global?force=1' : '/api/paper/global', {
+        // 服务端最多等 12s（force 20s）后降级到上一份快照，客户端要留出余量，否则会先掐断
+        signal: AbortSignal.timeout(25_000),
         cache: 'no-store',
       });
       if (res.ok && seq === globalSeqRef.current) {
@@ -536,9 +546,24 @@ export default function MonitorTerminal() {
     }, 3600);
   }, []);
 
+  // 供早期定义的 useCallback（自动巡检）调用，避免声明顺序导致的 TDZ
+  useEffect(() => {
+    showCacheNoticeRef.current = showCacheNotice;
+  }, [showCacheNotice]);
+
+  // 日历未覆盖当年的提示：数据到达后提示一次，避免用户以为「AI 坏了」
+  useEffect(() => {
+    if (!calendarPaused || calendarWarnedRef.current) return;
+    calendarWarnedRef.current = true;
+    showCacheNotice(
+      'err',
+      '交易日历未覆盖当年官方休市安排，AI 自动开仓已暂停（仅支持人工限价挂单）'
+    );
+  }, [calendarPaused, showCacheNotice]);
+
   const refreshServerDaemonStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/paper/server-daemon', { cache: 'no-store' });
+      const res = await fetch('/api/paper/server-daemon', { signal: AbortSignal.timeout(60_000), cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
         if (json?.status) setServerDaemon(json.status);
@@ -554,6 +579,7 @@ export default function MonitorTerminal() {
     try {
       const nextAction = serverDaemon.running ? 'STOP' : 'START';
       const res = await fetch('/api/paper/server-daemon', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -883,10 +909,11 @@ export default function MonitorTerminal() {
       }
 
       const clearRes = await fetch('/api/cache/clear', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         cache: 'no-store',
-        body: JSON.stringify({ resetAccounts: true }),
+        body: JSON.stringify({ resetAccounts: true, wipeAll: initWipeAll }),
       });
       const clearJson = await clearRes.json().catch(() => null);
       if (!clearRes.ok) {
@@ -900,19 +927,21 @@ export default function MonitorTerminal() {
       await Promise.all([
         fetchFastRealtime(),
         fetchSlowAnalytics(),
-        fetch('/api/market/long-trajectory', { cache: 'no-store' })
+        fetch('/api/market/long-trajectory', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
           .then((r) => (r.ok ? r.json() : null))
           .then((lt: LongTrajectoryPayload | null) => {
             if (lt) setLongTrajectory(lt);
           })
           .catch(() => {}),
         fetch('/api/holdings/sync', {
+          signal: AbortSignal.timeout(60_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ period: syncTargetPeriod, source: 'eastmoney' }),
         })
           .then(async () => {
             const hRes = await fetch(`/api/holdings?period=${syncTargetPeriod}`, {
+              signal: AbortSignal.timeout(8_000),
               cache: 'no-store',
             });
             if (hRes.ok) {
@@ -932,9 +961,22 @@ export default function MonitorTerminal() {
       const diskCount = Array.isArray(clearJson?.clearedDiskFiles)
         ? clearJson.clearedDiskFiles.length
         : 0;
+      const archiveCount = Array.isArray(clearJson?.fullReset?.removedFiles)
+        ? clearJson.fullReset.removedFiles.length
+        : 0;
+      const dirCount = Array.isArray(clearJson?.fullReset?.removedDirs)
+        ? clearJson.fullReset.removedDirs.length
+        : 0;
+      const freedMb =
+        typeof clearJson?.fullReset?.freedBytes === 'number'
+          ? (clearJson.fullReset.freedBytes / 1024 / 1024).toFixed(1)
+          : null;
+      const archivePart = clearJson?.fullReset
+        ? ` · 已删除 ${archiveCount} 份持久化数据 / ${dirCount} 个目录${freedMb ? `（释放 ${freedMb}MB）` : ''}`
+        : ' · 历史数据保留';
       showCacheNotice(
         'ok',
-        `全盘初始化完成：8大市场已恢复 ¥100万 底仓（0持仓），并清零服务端 ${memCount} 个内存池 · ${diskCount} 个磁盘文件 · 浏览器 ${browserCacheCleared} 项缓存`
+        `全盘初始化完成：8大市场已恢复 ¥100万 底仓（0持仓）· AI 托管已暂停待确认${archivePart} · 服务端 ${memCount} 个内存池 · ${diskCount} 个磁盘文件 · 浏览器 ${browserCacheCleared} 项缓存`
       );
     } catch (err) {
       showCacheNotice(
@@ -952,6 +994,7 @@ export default function MonitorTerminal() {
     fetchPaperSummary,
     fetchSlowAnalytics,
     showCacheNotice,
+    initWipeAll,
   ]);
 
   const buildAutopilotPayload = useCallback(
@@ -1161,6 +1204,7 @@ export default function MonitorTerminal() {
       if (force) setAutopilotBusy(true);
       try {
         const res = await fetch('/api/paper/autopilot', {
+          signal: AbortSignal.timeout(60_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildAutopilotPayloadRef.current(force)),
@@ -1168,6 +1212,12 @@ export default function MonitorTerminal() {
         if (!res.ok) return false;
         const json = await res.json();
         if (json?.summary && seq === paperSeqRef.current) setPaperSummary(json.summary);
+        // 休市 / 非盘中 / 日历未覆盖时的跳过原因必须让用户看见，否则像「AI 坏了」
+        if (json?.skipped && typeof json.skipReason === 'string' && json.skipReason !== lastSkipReasonRef.current) {
+          lastSkipReasonRef.current = json.skipReason;
+          showCacheNoticeRef.current('err', json.skipReason);
+        }
+        if (!json?.skipped) lastSkipReasonRef.current = null;
         setNextAutoTickAt(Date.now() + autoIntervalSecRef.current * 1000);
         return true;
       } catch {
@@ -1185,6 +1235,7 @@ export default function MonitorTerminal() {
       const seq = ++paperSeqRef.current;
       try {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'CONFIG', ...patch }),
@@ -1207,6 +1258,7 @@ export default function MonitorTerminal() {
       const seq = ++paperSeqRef.current;
       try {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'RESET', initialCapital }),
@@ -1232,6 +1284,7 @@ export default function MonitorTerminal() {
       const seq = ++paperSeqRef.current;
       try {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1269,6 +1322,7 @@ export default function MonitorTerminal() {
           summary: n.summary,
         }));
         const res = await fetch('/api/paper/global/autopilot', {
+          signal: AbortSignal.timeout(60_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ market: target, force, newsHeadlines }),
@@ -1297,6 +1351,7 @@ export default function MonitorTerminal() {
       const seq = ++globalSeqRef.current;
       try {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1319,6 +1374,37 @@ export default function MonitorTerminal() {
     []
   );
 
+  // 一键切换 8 个市场（A 股 + 7 个全球市场）的 AI 托管：单次请求、服务端单锁内完成
+  const handleToggleAllAutopilot = useCallback(
+    async (enabled: boolean): Promise<{ ok: boolean; error?: string }> => {
+      if (bulkAutopilotLockRef.current) {
+        return { ok: false, error: '正在切换全市场 AI 托管，请稍候' };
+      }
+      bulkAutopilotLockRef.current = true;
+      setBulkAutopilotBusy(true);
+      try {
+        const res = await fetch('/api/paper/autopilot-all', {
+          signal: AbortSignal.timeout(60_000),
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          return { ok: false, error: json?.error ?? '全市场 AI 托管切换失败' };
+        }
+        await Promise.all([fetchPaperSummary(), fetchGlobalPaper()]);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: '网络请求失败，请稍后重试' };
+      } finally {
+        bulkAutopilotLockRef.current = false;
+        setBulkAutopilotBusy(false);
+      }
+    },
+    [fetchPaperSummary, fetchGlobalPaper]
+  );
+
   const handleGlobalReset = useCallback(
     async (
       target: GlobalMarketId | 'ALL',
@@ -1327,6 +1413,7 @@ export default function MonitorTerminal() {
       const seq = ++globalSeqRef.current;
       try {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
@@ -1362,6 +1449,7 @@ export default function MonitorTerminal() {
       const seq = ++globalSeqRef.current;
       try {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1393,13 +1481,13 @@ export default function MonitorTerminal() {
       try {
         const [etfRes, aggRes, mktRes, sharesRes, trajRes, holdRes, cfgRes] =
           await Promise.all([
-            fetch('/api/etf/realtime', { cache: 'no-store' }),
-            fetch('/api/etf/aggregate', { cache: 'no-store' }),
-            fetch('/api/market/flow', { cache: 'no-store' }),
-            fetch('/api/etf/shares', { cache: 'no-store' }),
-            fetch('/api/market/trajectory', { cache: 'no-store' }),
-            fetch('/api/holdings', { cache: 'no-store' }),
-            fetch('/api/config', { cache: 'no-store' }),
+            fetch('/api/etf/realtime', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+            fetch('/api/etf/aggregate', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+            fetch('/api/market/flow', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+            fetch('/api/etf/shares', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+            fetch('/api/market/trajectory', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+            fetch('/api/holdings', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
+            fetch('/api/config', { signal: AbortSignal.timeout(8_000), cache: 'no-store' }),
           ]);
 
         if (!cancelled) {
@@ -1451,38 +1539,38 @@ export default function MonitorTerminal() {
       }
     };
     init();
-    fetch('/api/market/long-trajectory', { cache: 'no-store' })
+    fetch('/api/market/long-trajectory', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((lt: LongTrajectoryPayload | null) => {
         if (!cancelled && lt) setLongTrajectory(lt);
       })
       .catch(() => {});
-    fetch('/api/market/news', { cache: 'no-store' })
+    fetch('/api/market/news', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((nw: MarketNewsPayload | null) => {
         if (!cancelled && nw) setMarketNews(nw);
       })
       .catch(() => {});
-    fetch('/api/market/ipo', { cache: 'no-store' })
+    fetch('/api/market/ipo', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((ipo: IpoCalendarPayload | null) => {
         if (!cancelled && ipo) setIpoData(ipo);
       })
       .catch(() => {});
-    fetch('/api/market/stealth', { cache: 'no-store' })
+    fetch('/api/market/stealth', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((st: StealthSleeperPayload | null) => {
         if (!cancelled && st) setStealthData(st);
       })
       .catch(() => {});
-    fetch('/api/paper', { cache: 'no-store' })
+    fetch('/api/paper', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((res: { summary?: PaperAccountSummary; tenantMode?: string } | null) => {
         if (!cancelled && res?.summary) setPaperSummary(res.summary);
         if (!cancelled && res) setGuestSandbox(res.tenantMode === 'GUEST_SANDBOX');
       })
       .catch(() => {});
-    fetch('/api/paper/global', { cache: 'no-store' })
+    fetch('/api/paper/global', { signal: AbortSignal.timeout(25_000), cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then(
         (
@@ -1568,7 +1656,7 @@ export default function MonitorTerminal() {
       try {
         const res = await fetch(
           `/api/market/quotes?codes=${encodeURIComponent(watchedCodes.join(','))}`,
-          { cache: 'no-store' }
+          { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
         );
         if (!cancelled && res.ok) {
           const json = await res.json();
@@ -1594,6 +1682,7 @@ export default function MonitorTerminal() {
     setThresholdSaving(true);
     try {
       const res = await fetch('/api/config', {
+        signal: AbortSignal.timeout(30_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ volumeRatioThreshold: nextVal }),
@@ -1732,6 +1821,7 @@ export default function MonitorTerminal() {
     setSyncMsg(null);
     try {
       const res = await fetch('/api/holdings/sync', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ period: targetPeriod, source: 'eastmoney' }),
@@ -1742,6 +1832,7 @@ export default function MonitorTerminal() {
       }
       // Re-fetch /api/holdings to also get updated cachedQuarters list
       const hRes = await fetch(`/api/holdings?period=${targetPeriod}`, {
+        signal: AbortSignal.timeout(8_000),
         cache: 'no-store',
       });
       if (hRes.ok) {
@@ -2810,6 +2901,7 @@ export default function MonitorTerminal() {
                               onSelectPeriod={async (period) => {
                                 try {
                                   const r = await fetch(`/api/holdings?period=${encodeURIComponent(period)}`, {
+                                    signal: AbortSignal.timeout(8_000),
                                     cache: 'no-store',
                                   });
                                   if (!r.ok) {
@@ -2894,6 +2986,8 @@ export default function MonitorTerminal() {
             onToggleAutopilot={(enabled) =>
               handlePaperConfig({ autoPilotEnabled: enabled })
             }
+            onToggleAllAutopilot={handleToggleAllAutopilot}
+            bulkAutopilotBusy={bulkAutopilotBusy}
             onRunAutopilotOnce={() => runAutopilotCycle(true)}
             onResetAccount={handlePaperReset}
             onAdjustPaperCapital={handlePaperAdjustCapital}
@@ -3218,10 +3312,34 @@ export default function MonitorTerminal() {
                   抹除全部历史追加/减资变动，<strong>8 大账户本金与现金统一恢复初始 ¥100万 标准底仓（同步还原策略进化基线）</strong>；
                 </li>
                 <li>
+                  <strong>AI 托管默认切换为暂停态</strong>，需在顶栏人工确认后才恢复自动巡检，避免初始化后被立即重新开仓；
+                </li>
+                <li>
                   清空<strong>服务端全部内存缓存、行情与季报磁盘文件、以及浏览器本地存储与自选股</strong>，并按新策略重新拉取实盘。
+                </li>
+                <li>
+                  勾选下方选项时，<strong>data/ 下所有持久化数据与旧业绩报告一并删除</strong>（含访客沙箱目录），系统回到出厂态。
                 </li>
               </ul>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-white/[0.08] bg-[#101725] px-3 py-2 text-slate-200 hover:border-rose-400/40">
+              <input
+                type="checkbox"
+                checked={initWipeAll}
+                disabled={clearingCache}
+                onChange={(e) => setInitWipeAll(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-rose-500"
+              />
+              <span className="min-w-0 leading-snug">
+                <span className="font-semibold text-slate-100">同时清空全部持久化数据</span>
+                <span className="text-slate-400">
+                  ：data/ 下审计流水、学习日志、ML 模型、赛马档案、自学习状态、行情与季报缓存、
+                  特征快照、访客沙箱目录，以及 docs/ 旧业绩报告。
+                  不勾选则仅重置账户与持仓，历史账单和学习记录继续保留。
+                </span>
+              </span>
+            </label>
 
             <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-white/[0.08] bg-[#101725] px-3 py-2 text-slate-200 hover:border-rose-400/40">
               <input

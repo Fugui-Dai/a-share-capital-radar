@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Award,
   Bot,
   Cpu,
+  Layers,
   Pause,
   Play,
   RefreshCw,
@@ -67,6 +68,12 @@ interface HoloHeroStageProps {
   onSelectSymbol?: (market: AllMarketTabId, symbol: string) => void;
   onPickSectorFilter?: (sectorName: string) => void;
   onToggleAutopilot: () => void;
+  /** 当前已开启 AI 托管的市场数（含 A 股），用于「全市场」批量按钮 */
+  autopilotOnCount?: number;
+  /** 参与批量切换的市场总数（8） */
+  autopilotTotal?: number;
+  bulkAutopilotBusy?: boolean;
+  onToggleAllAutopilot?: () => void;
   onRunSingleCycle: () => void;
   onRefreshAll: () => void;
   onOpenCapitalModal: () => void;
@@ -158,14 +165,15 @@ function countDistinctValues(values: number[]): number {
   return distinct;
 }
 
+/**
+ * 市场瓦片火花线只允许由「账户自身权益」驱动（日内权益轨迹 → 日净值曲线）。
+ * 严禁回退到标的行情/指数分时：那是市场价格，不是账户净值。
+ * 账户归零/初始化后净值走平，应如实画一条平线，而不是让人误以为还有历史业绩。
+ */
 function pickMeaningfulSparkSeries(
-  primaryMarketSeries: number[],
   intradayTrail: number[],
   dailyCurve: number[]
 ): number[] {
-  if (primaryMarketSeries.length >= 4 && countDistinctValues(primaryMarketSeries) >= 3) {
-    return primaryMarketSeries;
-  }
   const compactTrail = compressFlatRuns(intradayTrail, 2);
   if (compactTrail.length >= 4 && countDistinctValues(compactTrail) >= 3) {
     return compactTrail;
@@ -178,31 +186,33 @@ function pickMeaningfulSparkSeries(
   return dailyCurve;
 }
 
-function renderMiniSparkPath(values: number[], w = 92, h = 22): { line: string; area: string; isFlat: boolean } | null {
-  if (!Array.isArray(values) || values.length < 2) return null;
-  const clean = values.filter((v) => Number.isFinite(v));
-  if (clean.length < 2) return null;
+/** 最小纵轴带宽（相对本金 0.8%）：防止 0.01% 的微盈被拉伸成"大阳线"。 */
+const SPARK_MIN_BAND_REL = 8e-3;
+
+/**
+ * 账户权益火花线：始终用实线按真实比例绘制（涨则上、跌则下）。
+ * 无波动时自然是一条居中水平实线；微小波动按比例轻微起伏，不做满高度归一化。
+ */
+function renderMiniSparkPath(values: number[], w = 92, h = 22): { line: string; area: string } | null {
+  if (!Array.isArray(values) || values.length === 0) return null;
+  const finite = values.filter((v) => Number.isFinite(v));
+  if (finite.length === 0) return null;
+  // 初始化后只有 1 个真实权益样本：按该值画水平实线（权益尚无变化），而不是留空
+  const clean = finite.length === 1 ? [finite[0], finite[0]] : finite;
   const lo = Math.min(...clean);
   const hi = Math.max(...clean);
-  const isFlat = hi - lo <= Math.max(1e-6, Math.abs(hi) * 1e-6);
-  if (isFlat) {
-    const midY = (h / 2).toFixed(1);
-    return {
-      line: `M 0,${midY} L ${w},${midY}`,
-      area: `M 0,${h} L 0,${midY} L ${w},${midY} L ${w},${h} Z`,
-      isFlat: true,
-    };
-  }
-  const span = hi - lo;
+  const base = Math.max(Math.abs(hi), Math.abs(lo), 1);
+  const band = Math.max(hi - lo, base * SPARK_MIN_BAND_REL);
+  const center = (hi + lo) / 2;
+  const plotLo = center - band / 2;
   const pts = clean.map((v, i) => {
     const x = (i / Math.max(1, clean.length - 1)) * w;
-    const y = h - 3 - ((v - lo) / span) * (h - 6);
+    const y = h - 3 - ((v - plotLo) / band) * (h - 6);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   return {
     line: `M ${pts.join(' L ')}`,
     area: `M 0,${h} L ${pts.join(' L ')} L ${w},${h} Z`,
-    isFlat: false,
   };
 }
 
@@ -221,6 +231,10 @@ export default function HoloHeroStage({
   onAutoIntervalChange,
   marketScanStats,
   onToggleAutopilot,
+  autopilotOnCount = 0,
+  autopilotTotal = 8,
+  bulkAutopilotBusy = false,
+  onToggleAllAutopilot,
   onRunSingleCycle,
   onRefreshAll,
   onOpenCapitalModal,
@@ -228,6 +242,14 @@ export default function HoloHeroStage({
   serverDaemon,
   onToggleDaemon,
 }: HoloHeroStageProps) {
+  // 资金配置条 hover 详情：鼠标悬浮显示该市场/现金的金额与占比
+  const [allocHover, setAllocHover] = useState<{
+    label: string;
+    amountRmb: number;
+    pct: number;
+    leftPct: number;
+  } | null>(null);
+
   const agg = useMemo(() => {
     let totalAssetsAll = summaryA?.totalAssets ?? 0;
     let totalInitAll = summaryA?.initialCapital ?? 0;
@@ -236,12 +258,9 @@ export default function HoloHeroStage({
     let totalPositionsCount = summaryA?.positions.length ?? 0;
     let totalCommittedAll = summaryA?.marketValue ?? 0;
 
-    const aIntradayIdx = (marketFlow?.indexSeries?.[0]?.intraday ?? [])
-      .slice(-24)
-      .map((p) => p.pct);
     const aTrail = (summaryA?.intradayEquityTrail ?? []).map((p) => p.totalAssets);
     const aCurve = (summaryA?.equityCurve ?? []).map((p) => p.totalAssets);
-    const aSpark = pickMeaningfulSparkSeries(aIntradayIdx, aTrail, aCurve);
+    const aSpark = pickMeaningfulSparkSeries(aTrail, aCurve);
 
     const globalBuckets: {
       market: string;
@@ -306,11 +325,6 @@ export default function HoloHeroStage({
       }
       const mTrail = (acc?.intradayEquityTrail ?? []).map((p) => p.totalAssets);
       const mCurve = (acc?.equityCurve ?? []).map((p) => p.totalAssets);
-      const marketAssets = globalFeeds?.assets[m] ?? [];
-      const bestFlagship = marketAssets.find(
-        (a) => Array.isArray(a.recentCloses) && a.recentCloses.length >= 6 && countDistinctValues(a.recentCloses.slice(-20)) >= 4
-      );
-      const flagshipCloses = bestFlagship?.recentCloses?.slice(-20) ?? [];
       byMarket[m] = {
         market: m,
         label: MARKET_SHORT[m],
@@ -319,7 +333,7 @@ export default function HoloHeroStage({
         returnPct: acc?.totalReturnPct ?? 0,
         positionsCount: acc?.positions.length ?? 0,
         openNow: Boolean(driver?.sessionOpen),
-        sparkValues: pickMeaningfulSparkSeries(flagshipCloses, mTrail, mCurve),
+        sparkValues: pickMeaningfulSparkSeries(mTrail, mCurve),
       };
     }
 
@@ -392,7 +406,16 @@ export default function HoloHeroStage({
       chartPts,
       marketItems,
     };
-  }, [activeMarketTab, summaryA, globalSummaries, globalFeeds, inTradingSession, marketFlow]);
+  }, [activeMarketTab, summaryA, globalSummaries, globalFeeds, inTradingSession]);
+
+  // 资金配置条每段的累计起点 → 用于悬浮提示的水平定位
+  const allocSegmentLayout = useMemo(() => {
+    const segments = agg.allocation.segments;
+    return segments.map((seg, index) => {
+      const prefixPct = segments.slice(0, index).reduce((sum, item) => sum + item.pct, 0);
+      return { ...seg, leftPct: prefixPct + seg.pct / 2 };
+    });
+  }, [agg.allocation.segments]);
 
   const isA = activeMarketTab === 'A';
 
@@ -576,35 +599,110 @@ export default function HoloHeroStage({
             </div>
 
             {/* Real Multi-Market Allocation Stacked Bar (Zero-CLS locked height) */}
-            <div className="min-h-[30px] space-y-1.5">
+            <div className="relative min-h-[30px] space-y-1.5">
+              {agg.readinessReady && allocHover && (
+                <div
+                  role="tooltip"
+                  className="pointer-events-none absolute bottom-full z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-sky-400/35 bg-[#0a111c]/95 px-2 py-1 text-[11px] font-mono text-slate-100 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.95)] backdrop-blur-sm"
+                  style={{ left: `${Math.min(88, Math.max(12, allocHover.leftPct))}%` }}
+                >
+                  <span className="font-sans text-slate-300">{allocHover.label}</span>
+                  <span className="mx-1 text-slate-500">·</span>
+                  <span className="font-bold text-white">{fmtRmbExact(allocHover.amountRmb)}</span>
+                  <span className="ml-1 text-sky-300">{allocHover.pct}%</span>
+                </div>
+              )}
               {agg.readinessReady ? (
                 <div className="v6-data-reveal space-y-1.5">
-                  <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-white/[0.05]">
-                    {agg.allocation.segments.map((seg) => (
+                  <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-white/[0.05]">
+                    {allocSegmentLayout.map((seg) => (
                       <div
                         key={seg.id}
-                        className={`h-full transition-[width] duration-300 ${seg.colorClass}`}
+                        role="img"
+                        tabIndex={0}
+                        aria-label={`${seg.label} ${fmtRmbExact(seg.valueRmb)} 占比 ${seg.pct}%`}
+                        className={`h-full cursor-help transition-[width] duration-300 hover:brightness-125 focus:brightness-125 focus:outline-none ${seg.colorClass}`}
                         style={{ width: `${Math.max(2, seg.pct)}%` }}
-                        title={`${seg.label}: ${fmtRmbCompact(seg.valueRmb)} (${seg.pct}%)`}
+                        onMouseEnter={() =>
+                          setAllocHover({
+                            label: seg.label,
+                            amountRmb: seg.valueRmb,
+                            pct: seg.pct,
+                            leftPct: seg.leftPct,
+                          })
+                        }
+                        onMouseLeave={() => setAllocHover(null)}
+                        onFocus={() =>
+                          setAllocHover({
+                            label: seg.label,
+                            amountRmb: seg.valueRmb,
+                            pct: seg.pct,
+                            leftPct: seg.leftPct,
+                          })
+                        }
+                        onBlur={() => setAllocHover(null)}
                       />
                     ))}
                     {agg.allocation.cashPct > 0 && (
                       <div
-                        className="h-full bg-slate-600/65 transition-[width] duration-300"
+                        role="img"
+                        tabIndex={0}
+                        aria-label={`现金备用 ${fmtRmbExact(agg.allocation.cashRmb)} 占比 ${agg.allocation.cashPct}%`}
+                        className="h-full cursor-help bg-slate-600/65 transition-[width] duration-300 hover:brightness-125 focus:brightness-125 focus:outline-none"
                         style={{ width: `${agg.allocation.cashPct}%` }}
-                        title={`现金备用: ${fmtRmbCompact(agg.allocation.cashRmb)} (${agg.allocation.cashPct}%)`}
+                        onMouseEnter={() =>
+                          setAllocHover({
+                            label: '现金备用',
+                            amountRmb: agg.allocation.cashRmb,
+                            pct: agg.allocation.cashPct,
+                            leftPct: 100 - agg.allocation.cashPct / 2,
+                          })
+                        }
+                        onMouseLeave={() => setAllocHover(null)}
+                        onFocus={() =>
+                          setAllocHover({
+                            label: '现金备用',
+                            amountRmb: agg.allocation.cashRmb,
+                            pct: agg.allocation.cashPct,
+                            leftPct: 100 - agg.allocation.cashPct / 2,
+                          })
+                        }
+                        onBlur={() => setAllocHover(null)}
                       />
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] text-slate-300">
-                    {agg.allocation.segments.slice(0, 4).map((seg) => (
-                      <span key={seg.id} className="inline-flex items-center gap-1">
+                    {allocSegmentLayout.slice(0, 4).map((seg) => (
+                      <span
+                        key={seg.id}
+                        className="inline-flex cursor-help items-center gap-1"
+                        onMouseEnter={() =>
+                          setAllocHover({
+                            label: seg.label,
+                            amountRmb: seg.valueRmb,
+                            pct: seg.pct,
+                            leftPct: seg.leftPct,
+                          })
+                        }
+                        onMouseLeave={() => setAllocHover(null)}
+                      >
                         <span className={`h-1.5 w-1.5 rounded-full ${seg.colorClass}`} />
                         <span className="font-sans text-slate-300">{seg.label}</span>
                         <span>{seg.pct}%</span>
                       </span>
                     ))}
-                    <span className="inline-flex items-center gap-1">
+                    <span
+                      className="inline-flex cursor-help items-center gap-1"
+                      onMouseEnter={() =>
+                        setAllocHover({
+                          label: '现金备用',
+                          amountRmb: agg.allocation.cashRmb,
+                          pct: agg.allocation.cashPct,
+                          leftPct: 100 - agg.allocation.cashPct / 2,
+                        })
+                      }
+                      onMouseLeave={() => setAllocHover(null)}
+                    >
                       <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
                       <span className="font-sans text-slate-300">现金</span>
                       <span>{agg.allocation.cashPct}%</span>
@@ -762,15 +860,13 @@ export default function HoloHeroStage({
                   }}
                 >
                   <span
-                    className={`absolute -inset-1.5 rounded-full opacity-45 animate-ping ${
+                    className={`absolute -inset-1 rounded-full opacity-20 animate-ping motion-reduce:hidden ${
                       curveSvg.isUp ? 'bg-rose-400' : 'bg-sky-400'
                     }`}
                   />
                   <span
-                    className={`relative block h-2.5 w-2.5 rounded-full border-2 bg-white shadow-sm ${
-                      curveSvg.isUp
-                        ? 'border-rose-500 shadow-rose-400/60'
-                        : 'border-sky-400 shadow-sky-400/60'
+                    className={`relative block h-2 w-2 rounded-full border-2 bg-slate-300/80 ${
+                      curveSvg.isUp ? 'border-rose-500/80' : 'border-sky-400/80'
                     }`}
                   />
                 </span>
@@ -898,14 +994,13 @@ export default function HoloHeroStage({
 
                 {spark ? (
                   <svg viewBox="0 0 96 22" preserveAspectRatio="none" className="v6-spark-draw mt-1.5 h-[20px] w-full">
-                    <path d={spark.area} fill={strokeCol} fillOpacity={spark.isFlat ? '0.05' : '0.12'} />
+                    <path d={spark.area} fill={strokeCol} fillOpacity="0.12" />
                     <path
                       d={spark.line}
                       fill="none"
                       stroke={strokeCol}
                       strokeWidth="1.4"
                       strokeLinecap="round"
-                      strokeDasharray={spark.isFlat ? '3 3' : undefined}
                       vectorEffect="non-scaling-stroke"
                     />
                   </svg>
@@ -1032,6 +1127,34 @@ export default function HoloHeroStage({
               >
                 <Cpu className="h-3 w-3 shrink-0" />
                 <span>{serverDaemon?.running ? `守护(${serverDaemon.tickCount})` : '后端守护'}</span>
+              </button>
+            )}
+
+            {onToggleAllAutopilot && (
+              <button
+                type="button"
+                onClick={onToggleAllAutopilot}
+                disabled={bulkAutopilotBusy}
+                title={
+                  autopilotOnCount >= autopilotTotal
+                    ? '一键暂停全部 8 个市场（A股/港股/美股/日股/韩股/台股/期货/加密）的 AI 托管'
+                    : '一键开启全部 8 个市场的 AI 托管（各市场仍按自身时段与风控门控开仓）'
+                }
+                aria-label="一键切换全部市场 AI 自动托管"
+                className={`inline-flex h-8 min-w-[92px] shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                  autopilotOnCount >= autopilotTotal
+                    ? 'border-indigo-400/45 bg-indigo-500/18 text-indigo-100 hover:bg-indigo-500/26'
+                    : 'border-white/[0.1] bg-white/[0.03] text-slate-300 hover:text-white'
+                }`}
+              >
+                <Layers className="h-3 w-3 shrink-0" />
+                <span>
+                  {bulkAutopilotBusy
+                    ? '切换中…'
+                    : autopilotOnCount >= autopilotTotal
+                      ? `全市场 全开 ${autopilotOnCount}/${autopilotTotal}`
+                      : `全市场 ${autopilotOnCount}/${autopilotTotal}`}
+                </span>
               </button>
             )}
 

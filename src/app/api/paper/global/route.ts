@@ -6,7 +6,7 @@ import {
   roundToTickSize,
   type GlobalMarketId,
 } from '@/lib/global-markets';
-import { getGlobalMarketFeedBundle } from '@/lib/global-market-feeds';
+import { getGlobalMarketFeedBundle, getGlobalMarketFeedBundleWithFallback } from '@/lib/global-market-feeds';
 import {
   appendGlobalLog,
   buildAllGlobalSummaries,
@@ -30,7 +30,9 @@ import {
 import { resetEvolutionMarket } from '@/lib/strategy-evolution';
 import {
   appendTradeAuditLog,
+  claimIdempotentOrder,
   getIdempotentOrderReceipt,
+  releaseIdempotentOrder,
   rememberIdempotentOrderReceipt,
 } from '@/lib/trade-audit-log';
 
@@ -43,10 +45,17 @@ async function handleGET(req: NextRequest) {
   try {
     const force = req.nextUrl.searchParams.get('force') === '1';
     const allowTwap = req.nextUrl.searchParams.get('runTick') === '1';
-    const feeds = await getGlobalMarketFeedBundle(force);
+    // 只读展示路径允许「超时降级到上一份快照」，否则海外行情长尾会让右侧 8 市场面板长时间不刷新
+    const { bundle: feeds, degraded } = await getGlobalMarketFeedBundleWithFallback(
+      force ? 20_000 : 8_000
+    );
     const summaries = await withGlobalPaperLock(async () => {
       const store = readGlobalPaperStore();
       for (const m of GLOBAL_MARKET_IDS) {
+        // 休市市场的报价为收盘陈旧价，挂单/条件单不撮合
+        if (feeds.drivers[m]?.sessionOpen === false) continue;
+        // 降级快照可能已过期 → 只做重估，绝不用陈旧报价撮合
+        if (degraded) continue;
         const assetMap = new Map((feeds.assets[m] ?? []).map((a) => [a.symbol, a]));
         matchPendingGlobalOrders(store.accounts[m], assetMap, feeds.fx, { allowTwap });
       }
@@ -67,6 +76,8 @@ async function handleGET(req: NextRequest) {
     return NextResponse.json({
       feeds,
       summaries,
+      // true = 本次用的是上一份快照（行情源超时），前端可显示「数据延迟」
+      degraded,
     });
   } catch (err) {
     return NextResponse.json(
@@ -97,6 +108,7 @@ async function handlePOST(req: NextRequest) {
         'REVERSE_POSITION',
         'FLATTEN_ALL',
         'CANCEL_ORDER',
+        'EDIT_ORDER',
         'MODIFY_POSITION_RISK',
         'TOGGLE_POSITION_OWNER',
         'UPDATE_STRATEGY_CONFIG',
@@ -129,7 +141,10 @@ async function handlePOST(req: NextRequest) {
           : 1_000_000;
       const summaries = await withGlobalPaperLock(async () => {
         const store = readGlobalPaperStore();
-        store.accounts[market] = createDefaultGlobalSubAccount(market, cap);
+        // 单市场重置后默认暂停托管，需人工确认后再恢复 AI 巡检
+        store.accounts[market] = createDefaultGlobalSubAccount(market, cap, {
+          autoPilotEnabled: false,
+        });
         writeGlobalPaperStore(store);
         resetEvolutionMarket(market);
         return buildAllGlobalSummaries(store, feeds.assets, feeds.fx);
@@ -145,7 +160,7 @@ async function handlePOST(req: NextRequest) {
           ? Math.round(body.initialCapitalRmb)
           : 1_000_000;
       const summaries = await withGlobalPaperLock(async () => {
-        const fresh = createDefaultGlobalPaperStore(cap);
+        const fresh = createDefaultGlobalPaperStore(cap, { autoPilotEnabled: false });
         writeGlobalPaperStore(fresh);
         for (const m of GLOBAL_MARKET_IDS) resetEvolutionMarket(m);
         return buildAllGlobalSummaries(fresh, feeds.assets, feeds.fx);
@@ -345,6 +360,33 @@ async function handlePOST(req: NextRequest) {
         );
       }
 
+      // 保守撮合：休市时任何即时成交都只能按收盘陈旧价撮合，一律拒绝；限价单改为挂单待开盘撮合
+      const sessionClosed = feeds.drivers[market]?.sessionOpen === false;
+      if (sessionClosed && orderType !== 'LIMIT') {
+        const orderLabel =
+          orderType === 'MARKET'
+            ? '市价单'
+            : orderType === 'TWAP'
+              ? 'TWAP 拆单'
+              : orderType === 'BRACKET'
+                ? '括号单（止盈损）'
+                : '追踪止损单';
+        return NextResponse.json(
+          {
+            error: `${market} 当前休市，${orderLabel}需要即时成交，已拒绝；休市期间仅支持限价挂单，开盘后自动撮合`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const idemScope = `${market}:PLACE_ORDER`;
+      if (!claimIdempotentOrder(idemScope, clientOrderId)) {
+        return NextResponse.json(
+          { error: '相同 clientOrderId 的委托正在处理中，已拦截重复提交', duplicate: true },
+          { status: 409 }
+        );
+      }
+
       const outcome = await withGlobalPaperLock(async () => {
         const store = readGlobalPaperStore();
         const acc = store.accounts[market];
@@ -440,6 +482,7 @@ async function handlePOST(req: NextRequest) {
               ? roundToTickSize(takeProfitPrice, micro.tickSize)
               : undefined;
           const needQueue =
+            sessionClosed ||
             (side === 'BUY_LONG' && asset.price > snappedLimitPrice) ||
             (side === 'SELL_LONG' && asset.price < snappedLimitPrice) ||
             (side === 'SHORT_OPEN' && asset.price < snappedLimitPrice) ||
@@ -531,12 +574,17 @@ async function handlePOST(req: NextRequest) {
         }
         writeGlobalPaperStore(store);
         return { ok: true as const, queued: false, summaries: buildAllGlobalSummaries(store, feeds.assets, feeds.fx) };
+      }).catch((err: unknown) => {
+        releaseIdempotentOrder(idemScope, clientOrderId);
+        throw err;
       });
 
       if (!outcome.ok) {
+        releaseIdempotentOrder(idemScope, clientOrderId);
         return NextResponse.json({ error: outcome.error }, { status: 400 });
       }
-      rememberIdempotentOrderReceipt(`${market}:PLACE_ORDER`, clientOrderId, outcome);
+      rememberIdempotentOrderReceipt(idemScope, clientOrderId, outcome);
+      releaseIdempotentOrder(idemScope, clientOrderId);
       return NextResponse.json({ ...outcome, feeds });
     }
 

@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { AllMarketTabId } from './global-markets';
-import { isCurrentTenantOwner } from './tenant-context';
+import { isCurrentTenantOwner, getDataRoot } from './tenant-context';
 import type { FactorMultiplierSet } from './strategy-playbook';
 
 export type ChallengerStage = 'IDLE' | 'SHADOW' | 'CANARY_15';
@@ -55,7 +55,7 @@ export interface PromotionGateDecision {
   reasons: string[];
 }
 
-const STORE_FILE = path.join(process.cwd(), 'data', 'champion-challenger.json');
+const STORE_FILE = path.join(getDataRoot(), 'champion-challenger.json');
 
 const DEFAULT_MULTS: FactorMultiplierSet = {
   trendScale: 1,

@@ -93,7 +93,7 @@ export default function SectorParticleFlowCard({
       try {
         const res = await fetch(
           `/api/market/sector-detail?code=${encodeURIComponent(selectedSectorCode)}`,
-          { cache: 'no-store' }
+          { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
         );
         if (res.ok && !cancelled) {
           const json: SectorDrilldownData = await res.json();

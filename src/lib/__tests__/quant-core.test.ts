@@ -14,7 +14,7 @@ import {
   neutralizeCrossSectionTarget,
   predictGbdtModel,
 } from '../quant-ml-trainer';
-import { checkEarningsBlackout } from '@/lib/market-calendar';
+import { checkEarningsBlackout } from '@/lib/earnings-calendar';
 import {
   checkCatalystToxicVeto,
   classifyAnnouncementCatalyst,

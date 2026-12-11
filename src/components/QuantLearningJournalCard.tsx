@@ -37,7 +37,7 @@ export default function QuantLearningJournalCard() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/paper/learning-journal', { cache: 'no-store' });
+      const res = await fetch('/api/paper/learning-journal', { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
       const json = await res.json();
       if (!res.ok || !json?.ok) {
         throw new Error(json?.error || '读取持续学习档案失败');
@@ -66,6 +66,7 @@ export default function QuantLearningJournalCard() {
     setError(null);
     try {
       const res = await fetch('/api/paper/learning-journal', {
+        signal: AbortSignal.timeout(8_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cadence }),

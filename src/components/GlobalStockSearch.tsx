@@ -39,7 +39,7 @@ export default function GlobalStockSearch({
       try {
         const res = await fetch(
           `/api/market/search?q=${encodeURIComponent(q)}`,
-          { cache: 'no-store' }
+          { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
         );
         if (!cancelled && res.ok) {
           const json = await res.json();

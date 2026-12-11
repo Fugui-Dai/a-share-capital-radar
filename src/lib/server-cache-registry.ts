@@ -1,3 +1,4 @@
+import { getDataRoot } from './tenant-context';
 import fs from 'fs';
 import path from 'path';
 
@@ -12,7 +13,7 @@ const KNOWN_GLOBAL_CACHE_KEYS = [
   '__stealthSleeperCache__',
 ] as const;
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = getDataRoot();
 const DISK_CACHE_FILES = [
   'sse-daily-shares-cache.json',
   'sse-shares-history.json',

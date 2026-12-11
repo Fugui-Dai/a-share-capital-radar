@@ -493,7 +493,7 @@ export function computeRawFactorVector(params: {
  * Residualizes collinear factor columns via cross-sectional OLS projection so trend/momentum
  * features do not double-count common market movement.
  */
-function orthogonalizeVectorAgainst(target: number[], basis: number[]): number[] {
+export function orthogonalizeVectorAgainst(target: number[], basis: number[]): number[] {
   const n = Math.min(target.length, basis.length);
   if (n < 4) return target;
   const mt = mean(target);

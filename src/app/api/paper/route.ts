@@ -1,7 +1,8 @@
 import { withTenantRoute } from '@/lib/tenant-route';
 import { isCurrentTenantOwner } from '@/lib/tenant-context';
 import { connection, NextRequest, NextResponse } from 'next/server';
-import { isAShareTradingSession } from '@/lib/ashare-time';
+import { isAShareAutoTradingSession, isAShareTradingSession } from '@/lib/ashare-time';
+import { getAShareCalendarStatus } from '@/lib/trading-calendar';
 import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
 import {
   matchPendingPaperOrders,
@@ -38,8 +39,12 @@ async function handleGET(req: NextRequest) {
         for (const [k, v] of extra.entries()) quotesMap.set(k, v);
       }
 
-      const matched = matchPendingPaperOrders(latest, quotesMap, { allowTwap });
-      latest = matched.account;
+      // 休市时报价是收盘陈旧价，挂单/条件单不得撮合（与 autopilot 路由的时段门控一致）。
+      // 必须用 isAShareAutoTradingSession：未覆盖年份/节假日一律不许撮合，避免按陈旧收盘价成交。
+      if (isAShareAutoTradingSession()) {
+        const matched = matchPendingPaperOrders(latest, quotesMap, { allowTwap });
+        latest = matched.account;
+      }
       const repriced = repricePaperAccount(latest, quotesMap);
       writePaperAccount({
         ...latest,
@@ -54,6 +59,7 @@ async function handleGET(req: NextRequest) {
     return NextResponse.json({
       summary,
       inTradingSession: isAShareTradingSession(),
+      calendarPaused: !getAShareCalendarStatus().yearCovered,
       tenantMode: isCurrentTenantOwner() ? 'OWNER' : 'GUEST_SANDBOX',
     });
   } catch (err) {

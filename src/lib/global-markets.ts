@@ -578,6 +578,7 @@ export const GLOBAL_INSTRUMENTS: GlobalInstrumentSpec[] = [
     currency: 'USD',
     source: 'yahoo',
     sourceSymbol: 'SI=F',
+    sinaQuoteKey: 'hf_SI',
     decimals: 2,
     maintenanceMarginRate: 0.08,
     defaultStopPct: 4.8,
@@ -1029,6 +1030,7 @@ export const GLOBAL_INSTRUMENTS: GlobalInstrumentSpec[] = [
     currency: 'USD',
     source: 'yahoo',
     sourceSymbol: 'YM=F',
+    sinaQuoteKey: 'hf_YM',
     decimals: 1,
     maintenanceMarginRate: 0.08,
     defaultStopPct: 3.5,
@@ -1175,14 +1177,14 @@ export const GLOBAL_INSTRUMENTS: GlobalInstrumentSpec[] = [
   { symbol: '2301.TW', name: '光宝科技', market: 'TW', category: 'AI电源管理', currency: 'TWD', source: 'yahoo', sourceSymbol: '2301.TW', decimals: 2, maintenanceMarginRate: 0.2, defaultStopPct: 6.0, defaultTrailingPct: 4.2 },
 
   // --- Expanded Global Futures (+10) ---
-  { symbol: 'BZ=F', name: 'ICE 布伦特原油期货', market: 'FUT', category: '国际能源定价', currency: 'USD', source: 'yahoo', sourceSymbol: 'BZ=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 6.0, defaultTrailingPct: 4.2 },
+  { symbol: 'BZ=F', name: 'ICE 布伦特原油期货', market: 'FUT', category: '国际能源定价', currency: 'USD', source: 'yahoo', sourceSymbol: 'BZ=F', sinaQuoteKey: 'hf_OIL', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 6.0, defaultTrailingPct: 4.2 },
   { symbol: 'ZB=F', name: 'CBOT 30年期美债期货', market: 'FUT', category: '长端利率对冲', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZB=F', decimals: 2, maintenanceMarginRate: 0.08, defaultStopPct: 4.2, defaultTrailingPct: 3.0 },
   { symbol: 'ZN=F', name: 'CBOT 10年期美债期货', market: 'FUT', category: '基准利率期货', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZN=F', decimals: 2, maintenanceMarginRate: 0.08, defaultStopPct: 3.2, defaultTrailingPct: 2.4 },
   { symbol: 'PL=F', name: 'NYMEX 纽约铂金期货', market: 'FUT', category: '贵金属工业品', currency: 'USD', source: 'yahoo', sourceSymbol: 'PL=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 6.2, defaultTrailingPct: 4.4 },
   { symbol: 'PA=F', name: 'NYMEX 纽约钯金期货', market: 'FUT', category: '汽车催化金属', currency: 'USD', source: 'yahoo', sourceSymbol: 'PA=F', decimals: 2, maintenanceMarginRate: 0.12, defaultStopPct: 7.5, defaultTrailingPct: 5.2 },
-  { symbol: 'ZC=F', name: 'CBOT 美玉米主力', market: 'FUT', category: '农产品通胀', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZC=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.0, defaultTrailingPct: 3.6 },
-  { symbol: 'ZS=F', name: 'CBOT 美大豆主力', market: 'FUT', category: '大宗粮油主力', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZS=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.0, defaultTrailingPct: 3.6 },
-  { symbol: 'ZW=F', name: 'CBOT 美小麦主力', market: 'FUT', category: '粮食避险周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZW=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
+  { symbol: 'ZC=F', name: 'CBOT 美玉米主力', market: 'FUT', category: '农产品通胀', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZC=F', sinaQuoteKey: 'hf_C', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.0, defaultTrailingPct: 3.6 },
+  { symbol: 'ZS=F', name: 'CBOT 美大豆主力', market: 'FUT', category: '大宗粮油主力', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZS=F', sinaQuoteKey: 'hf_S', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.0, defaultTrailingPct: 3.6 },
+  { symbol: 'ZW=F', name: 'CBOT 美小麦主力', market: 'FUT', category: '粮食避险周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZW=F', sinaQuoteKey: 'hf_W', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
   { symbol: '6E=F', name: 'CME 欧元外汇期货', market: 'FUT', category: 'G10外汇主力', currency: 'USD', source: 'yahoo', sourceSymbol: '6E=F', decimals: 4, maintenanceMarginRate: 0.06, defaultStopPct: 3.0, defaultTrailingPct: 2.2 },
   { symbol: '6J=F', name: 'CME 日元外汇期货', market: 'FUT', category: '套息货币锚', currency: 'USD', source: 'yahoo', sourceSymbol: '6J=F', decimals: 6, maintenanceMarginRate: 0.06, defaultStopPct: 3.5, defaultTrailingPct: 2.5 },
 
@@ -1335,13 +1337,13 @@ export const GLOBAL_INSTRUMENTS: GlobalInstrumentSpec[] = [
   { symbol: 'ZT=F', name: 'CBOT 2年期短端美债', market: 'FUT', category: '美联储降息风向', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZT=F', decimals: 3, maintenanceMarginRate: 0.05, defaultStopPct: 2.2, defaultTrailingPct: 1.6 },
   { symbol: 'ZF=F', name: 'CBOT 5年期中端美债', market: 'FUT', category: '中端国债期货', currency: 'USD', source: 'yahoo', sourceSymbol: 'ZF=F', decimals: 3, maintenanceMarginRate: 0.06, defaultStopPct: 2.6, defaultTrailingPct: 1.9 },
   { symbol: 'RB=F', name: 'NYMEX RBOB 汽油期货', market: 'FUT', category: '下游成品油裂解', currency: 'USD', source: 'yahoo', sourceSymbol: 'RB=F', decimals: 3, maintenanceMarginRate: 0.1, defaultStopPct: 6.5, defaultTrailingPct: 4.6 },
-  { symbol: 'HO=F', name: 'NYMEX 取暖油/柴油期货', market: 'FUT', category: '工业能源运输', currency: 'USD', source: 'yahoo', sourceSymbol: 'HO=F', decimals: 3, maintenanceMarginRate: 0.1, defaultStopPct: 6.2, defaultTrailingPct: 4.4 },
-  { symbol: 'KC=F', name: 'ICE 阿拉比卡咖啡期货', market: 'FUT', category: '软商品气候炒作', currency: 'USD', source: 'yahoo', sourceSymbol: 'KC=F', decimals: 2, maintenanceMarginRate: 0.12, defaultStopPct: 7.5, defaultTrailingPct: 5.2 },
+  { symbol: 'HO=F', name: 'NYMEX 取暖油/柴油期货', market: 'FUT', category: '工业能源运输', currency: 'USD', source: 'yahoo', sourceSymbol: 'HO=F', sinaQuoteKey: 'hf_HO', decimals: 3, maintenanceMarginRate: 0.1, defaultStopPct: 6.2, defaultTrailingPct: 4.4 },
+  { symbol: 'KC=F', name: 'ICE 阿拉比卡咖啡期货', market: 'FUT', category: '软商品气候炒作', currency: 'USD', source: 'yahoo', sourceSymbol: 'KC=F', sinaQuoteKey: 'hf_KC', decimals: 2, maintenanceMarginRate: 0.12, defaultStopPct: 7.5, defaultTrailingPct: 5.2 },
   { symbol: 'SB=F', name: 'ICE 11号原糖主力期货', market: 'FUT', category: '农产品乙醇周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'SB=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 6.2, defaultTrailingPct: 4.4 },
-  { symbol: 'CC=F', name: 'ICE 可可主力期货', market: 'FUT', category: '高波动软商品', currency: 'USD', source: 'yahoo', sourceSymbol: 'CC=F', decimals: 0, maintenanceMarginRate: 0.14, defaultStopPct: 9.0, defaultTrailingPct: 6.2 },
-  { symbol: 'CT=F', name: 'ICE 2号美棉花期货', market: 'FUT', category: '纺织服装周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'CT=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
+  { symbol: 'CC=F', name: 'ICE 可可主力期货', market: 'FUT', category: '高波动软商品', currency: 'USD', source: 'yahoo', sourceSymbol: 'CC=F', sinaQuoteKey: 'hf_CC', decimals: 0, maintenanceMarginRate: 0.14, defaultStopPct: 9.0, defaultTrailingPct: 6.2 },
+  { symbol: 'CT=F', name: 'ICE 2号美棉花期货', market: 'FUT', category: '纺织服装周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'CT=F', sinaQuoteKey: 'hf_CT', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.5, defaultTrailingPct: 4.0 },
   { symbol: 'LE=F', name: 'CME 活牛主力期货', market: 'FUT', category: '美国蛋白通胀', currency: 'USD', source: 'yahoo', sourceSymbol: 'LE=F', decimals: 2, maintenanceMarginRate: 0.08, defaultStopPct: 4.2, defaultTrailingPct: 3.0 },
-  { symbol: 'HE=F', name: 'CME 瘦肉猪期货', market: 'FUT', category: '畜牧生猪周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'HE=F', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.8, defaultTrailingPct: 4.2 },
+  { symbol: 'HE=F', name: 'CME 瘦肉猪期货', market: 'FUT', category: '畜牧生猪周期', currency: 'USD', source: 'yahoo', sourceSymbol: 'HE=F', sinaQuoteKey: 'hf_LHC', decimals: 2, maintenanceMarginRate: 0.1, defaultStopPct: 5.8, defaultTrailingPct: 4.2 },
 ];
 
 export const INSTRUMENT_MAP = new Map<string, GlobalInstrumentSpec>(

@@ -1048,6 +1048,17 @@ html[data-theme="bloomberg"] .v6-scan-beam {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* 兜底：Tailwind 的 animate-* / transition-* 工具类不在下方白名单里，必须统一压平。
+     只压时长与循环次数，不动 transform（否则会破坏依赖位移的抽屉/Toast 定位）。 */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .animate-drawer-in,
   .vfx-modal-backdrop,
   .vfx-modal-enter,

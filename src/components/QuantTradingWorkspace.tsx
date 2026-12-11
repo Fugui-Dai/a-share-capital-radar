@@ -14,10 +14,12 @@ import type {
   ASharePoolStockItem,
 } from '@/lib/eastmoney-etf';
 import {
+  GLOBAL_MARKET_IDS,
   GLOBAL_MARKET_META,
   type AllMarketTabId,
   type GlobalMarketId,
 } from '@/lib/global-markets';
+import { countEnabledAutopilotMarkets } from '@/lib/autopilot-batch';
 import { readClientSwrCache, writeClientSwrCache } from '@/lib/client-swr-cache';
 import {
   formatNativeMoney,
@@ -76,6 +78,9 @@ interface QuantTradingWorkspaceProps {
   onConsumeInitialSymbol?: () => void;
   onRefresh: () => Promise<boolean | void>;
   onToggleAutopilot: (enabled: boolean) => Promise<{ ok: boolean; error?: string }>;
+  /** 一键切换 A 股 + 7 个全球市场的 AI 托管 */
+  onToggleAllAutopilot?: (enabled: boolean) => Promise<{ ok: boolean; error?: string }>;
+  bulkAutopilotBusy?: boolean;
   onRunAutopilotOnce: () => Promise<boolean>;
   onResetAccount: (initialCapital: number) => Promise<{ ok: boolean; error?: string }>;
   onAdjustPaperCapital?: (
@@ -181,6 +186,8 @@ export default function QuantTradingWorkspace({
   onConsumeInitialSymbol,
   onRefresh,
   onToggleAutopilot,
+  onToggleAllAutopilot,
+  bulkAutopilotBusy = false,
   onRunAutopilotOnce,
   onResetAccount,
   onAdjustPaperCapital,
@@ -209,6 +216,11 @@ export default function QuantTradingWorkspace({
   const activeAutoEnabled = isA
     ? Boolean(summary?.autoPilotEnabled)
     : Boolean(activeGlobalSummary?.autoPilotEnabled);
+  const autopilotTotal = 1 + GLOBAL_MARKET_IDS.length;
+  const autopilotOnCount = countEnabledAutopilotMarkets(
+    Boolean(summary?.autoPilotEnabled),
+    globalSummaries
+  );
 
   // Countdown without Date.now in render
   const [countdownSec, setCountdownSec] = useState(60);
@@ -238,7 +250,7 @@ export default function QuantTradingWorkspace({
 
   const refreshQuantPool = useCallback(async (force = false) => {
     try {
-      const r = await fetch(`/api/market/quant-pool${force ? '?force=1' : ''}`, { cache: 'no-store' });
+      const r = await fetch(`/api/market/quant-pool${force ? '?force=1' : ''}`, { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
       if (!r.ok) return;
       const json = await r.json();
       if (json?.ok) {
@@ -286,6 +298,7 @@ export default function QuantTradingWorkspace({
     if (!isA || preOpenPlan) return;
     let cancelled = false;
     fetch('/api/paper/preopen-plan', {
+      signal: AbortSignal.timeout(60_000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(getPreOpenPayload ? getPreOpenPayload() : {}),
@@ -643,7 +656,7 @@ export default function QuantTradingWorkspace({
       if (document.visibilityState === 'hidden') return;
       fetch(
         `/api/market/kline?market=${encodeURIComponent(activeMarketTab)}&symbol=${encodeURIComponent(activeSymbol)}&tf=${timeframe}&fqt=${fqt}&limit=120`,
-        { cache: 'no-store' }
+        { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
       )
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
@@ -702,7 +715,7 @@ export default function QuantTradingWorkspace({
     const fetchSnap = () => {
       fetch(
         `/api/market/orderbook?market=A&symbol=${encodeURIComponent(activeSymbol)}`,
-        { cache: 'no-store' }
+        { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
       )
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
@@ -815,6 +828,7 @@ export default function QuantTradingWorkspace({
     if (clean.length === 0) return;
     try {
       const qRes = await fetch(`/api/market/quotes?codes=${encodeURIComponent(clean.join(','))}`, {
+        signal: AbortSignal.timeout(8_000),
         cache: 'no-store',
       });
       if (!qRes.ok) return;
@@ -882,6 +896,7 @@ export default function QuantTradingWorkspace({
       setFullSearchLoading(true);
       try {
         const sRes = await fetch(`/api/market/search?q=${encodeURIComponent(q)}`, {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         if (!sRes.ok || cancelled) return;
@@ -1202,6 +1217,7 @@ export default function QuantTradingWorkspace({
 
         const clientOrderId = createClientOrderId('cli-A');
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1278,6 +1294,7 @@ export default function QuantTradingWorkspace({
 
         const clientOrderId = createClientOrderId(`cli-${activeMarketTab}`);
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1331,6 +1348,7 @@ export default function QuantTradingWorkspace({
       const trail = Number(editRiskTarget.trail);
       if (isA) {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1346,6 +1364,7 @@ export default function QuantTradingWorkspace({
         await onRefresh();
       } else {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1378,6 +1397,7 @@ export default function QuantTradingWorkspace({
       const sl = Number(editOrderTarget.sl);
       const tp = Number(editOrderTarget.tp);
       const res = await fetch(isA ? '/api/paper/trade' : '/api/paper/global', {
+        signal: AbortSignal.timeout(30_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1408,6 +1428,7 @@ export default function QuantTradingWorkspace({
     try {
       if (isA) {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'TOGGLE_POSITION_OWNER', tsCode: symbol, owner: nextOwner }),
@@ -1417,6 +1438,7 @@ export default function QuantTradingWorkspace({
         await onRefresh();
       } else {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1454,6 +1476,7 @@ export default function QuantTradingWorkspace({
     try {
       if (targetMarket === 'A') {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'CLOSE_POSITION', tsCode: symbol, fraction, positionSide }),
@@ -1465,6 +1488,7 @@ export default function QuantTradingWorkspace({
         await onRefresh();
       } else {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1495,6 +1519,7 @@ export default function QuantTradingWorkspace({
     setOrderBusy(true);
     try {
       const res = await fetch('/api/paper/global', {
+        signal: AbortSignal.timeout(30_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1524,6 +1549,7 @@ export default function QuantTradingWorkspace({
     try {
       if (targetMarket === 'A') {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'CANCEL_ORDER', orderId }),
@@ -1532,6 +1558,7 @@ export default function QuantTradingWorkspace({
         await onRefresh();
       } else {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1561,6 +1588,7 @@ export default function QuantTradingWorkspace({
     try {
       if (isA) {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'FLATTEN_ALL' }),
@@ -1575,6 +1603,7 @@ export default function QuantTradingWorkspace({
         await onRefresh();
       } else {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'FLATTEN_ALL', market: activeMarketTab }),
@@ -1819,6 +1848,16 @@ export default function QuantTradingWorkspace({
           isA
             ? onToggleAutopilot(!activeAutoEnabled)
             : onToggleGlobalAutopilot(activeMarketTab, !activeAutoEnabled)
+        }
+        autopilotOnCount={autopilotOnCount}
+        autopilotTotal={autopilotTotal}
+        bulkAutopilotBusy={bulkAutopilotBusy}
+        onToggleAllAutopilot={
+          onToggleAllAutopilot
+            ? () => {
+                void onToggleAllAutopilot(autopilotOnCount < autopilotTotal);
+              }
+            : undefined
         }
         onRunSingleCycle={() =>
           isA ? onRunAutopilotOnce() : onRunGlobalAutopilot(activeMarketTab)

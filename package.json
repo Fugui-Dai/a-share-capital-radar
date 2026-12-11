@@ -2,12 +2,18 @@
   "name": "a-share-capital-radar",
   "version": "0.1.0",
   "private": true,
+  "main": "desktop/main.js",
   "scripts": {
     "dev": "node scripts/dev-banner.mjs && next dev -H 0.0.0.0",
     "build": "next build",
     "start": "node scripts/dev-banner.mjs && next start -H 0.0.0.0",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "desktop": "electron .",
+    "desktop:dev": "electron . --dev",
+    "desktop:smoke": "electron . --smoke",
+    "desktop:icon": "node desktop/icon.js",
+    "desktop:package": "electron-builder --config desktop/electron-builder.json --win nsis"
   },
   "dependencies": {
     "lightweight-charts": "^5.3.0",
@@ -21,6 +27,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.7.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",

@@ -127,7 +127,7 @@ function tripYahooBlocked(): void {
 async function fetchYahooBars(
   symbol: string,
   forceRefresh = false
-): Promise<{ bars: DailyBar[]; price: number | null; prevClose: number | null }> {
+): Promise<{ bars: DailyBar[]; price: number | null; prevClose: number | null; stale?: boolean }> {
   const cache = getKlineMap();
   const cached = cache.get(`yahoo:${symbol}`);
   if (!forceRefresh && cached && Date.now() < cached.expiresAt) {
@@ -142,6 +142,7 @@ async function fetchYahooBars(
       bars: cached?.bars ?? [],
       price: cached?.latestPrice ?? null,
       prevClose: cached?.prevClose ?? null,
+      stale: true,
     };
   }
 
@@ -162,6 +163,7 @@ async function fetchYahooBars(
         bars: cached?.bars ?? [],
         price: cached?.latestPrice ?? null,
         prevClose: cached?.prevClose ?? null,
+        stale: true,
       };
     }
     const json = (await res.json()) as {
@@ -249,6 +251,7 @@ async function fetchYahooBars(
       bars: diskHit?.bars ?? [],
       price: diskHit?.latestPrice ?? null,
       prevClose: diskHit?.prevClose ?? null,
+      stale: true,
     };
   }
 }
@@ -260,9 +263,14 @@ async function fetchYahooBars(
 async function fetchYahooSparkBatch(
   symbols: string[],
   forceRefresh = false
-): Promise<Map<string, { bars: DailyBar[]; price: number | null; prevClose: number | null }>> {
+): Promise<Map<string, { bars: DailyBar[]; price: number | null; prevClose: number | null; stale?: boolean }>> {
   const cache = getKlineMap();
-  const out = new Map<string, { bars: DailyBar[]; price: number | null; prevClose: number | null }>();
+  const out = new Map<
+    string,
+    { bars: DailyBar[]; price: number | null; prevClose: number | null; stale?: boolean }
+  >();
+  // 磁盘快照超过该时长即视为过期现价：仍可提供 K 线指标，但不得冒充实时报价
+  const SPARK_PRICE_LIVE_MS = 3 * 60_000;
   const toFetch: string[] = [];
 
   const diskCache = getGlobalKlineDiskCache<CachedKlines>();
@@ -287,11 +295,14 @@ async function fetchYahooSparkBatch(
           bars: diskMeta.value.bars,
           price: diskMeta.value.latestPrice ?? null,
           prevClose: diskMeta.value.prevClose ?? null,
+          stale: Date.now() - diskMeta.savedAt > SPARK_PRICE_LIVE_MS,
         });
-        cache.set(`spark:${sym}`, {
-          ...diskMeta.value,
-          expiresAt: Date.now() + 90_000,
-        });
+        if (Date.now() - diskMeta.savedAt <= SPARK_PRICE_LIVE_MS) {
+          cache.set(`spark:${sym}`, {
+            ...diskMeta.value,
+            expiresAt: Date.now() + 90_000,
+          });
+        }
       } else {
         toFetch.push(sym);
       }
@@ -306,6 +317,7 @@ async function fetchYahooSparkBatch(
           bars: diskHit.bars,
           price: diskHit.latestPrice ?? null,
           prevClose: diskHit.prevClose ?? null,
+          stale: true,
         });
       }
     }
@@ -417,11 +429,59 @@ async function fetchSinaCha50Bars(forceRefresh = false): Promise<DailyBar[]> {
   }
 }
 
+/** OKX 不可达时的日 K 兜底：Gate.io USDT 永续（BTC-USDT-SWAP → BTC_USDT），国内直连可用。 */
+async function fetchGateCandles(instId: string): Promise<DailyBar[]> {
+  const contract = instId.replace(/-SWAP$/, '').replace('-', '_');
+  try {
+    const res = await fetch(
+      `https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${encodeURIComponent(
+        contract
+      )}&interval=1d&limit=75`,
+      {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return [];
+    const rows = (await res.json()) as { h?: string; l?: string; c?: string }[];
+    const bars: DailyBar[] = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const c = Number(row?.c);
+      const h = Number(row?.h);
+      const l = Number(row?.l);
+      if (Number.isFinite(c) && c > 0) {
+        bars.push({
+          high: Number.isFinite(h) && h > 0 ? h : c,
+          low: Number.isFinite(l) && l > 0 ? l : c,
+          close: c,
+        });
+      }
+    }
+    return bars;
+  } catch {
+    return [];
+  }
+}
+
 async function fetchOkxCandles(instId: string, forceRefresh = false): Promise<DailyBar[]> {
   const cache = getKlineMap();
   const cached = cache.get(`okx:${instId}`);
   if (!forceRefresh && cached && Date.now() < cached.expiresAt) return cached.bars;
+  const bars = await fetchOkxCandlesRaw(instId);
+  if (bars.length > 0) {
+    cache.set(`okx:${instId}`, { expiresAt: Date.now() + KLINE_TTL_MS, bars });
+    return bars;
+  }
+  const gateBars = await fetchGateCandles(instId);
+  if (gateBars.length > 0) {
+    cache.set(`okx:${instId}`, { expiresAt: Date.now() + KLINE_TTL_MS, bars: gateBars });
+    return gateBars;
+  }
+  return cached?.bars ?? [];
+}
 
+async function fetchOkxCandlesRaw(instId: string): Promise<DailyBar[]> {
   try {
     const url = `https://www.okx.com/api/v5/market/candles?instId=${encodeURIComponent(
       instId
@@ -437,7 +497,7 @@ async function fetchOkxCandles(instId: string, forceRefresh = false): Promise<Da
         signal: AbortSignal.timeout(4500),
       });
     }
-    if (!res.ok) return cached?.bars ?? [];
+    if (!res.ok) return [];
     const json = (await res.json()) as { data?: string[][] };
     const raw = json?.data ?? [];
     // OKX returns newest first -> reverse to chronological oldest->newest
@@ -455,10 +515,9 @@ async function fetchOkxCandles(instId: string, forceRefresh = false): Promise<Da
         });
       }
     }
-    cache.set(`okx:${instId}`, { expiresAt: Date.now() + KLINE_TTL_MS, bars });
     return bars;
   } catch {
-    return cached?.bars ?? [];
+    return [];
   }
 }
 
@@ -568,6 +627,11 @@ async function fetchSinaLivePacket(): Promise<SinaLivePacket> {
     'hf_CL',
     'hf_NG',
   ];
+  // 目录中所有带新浪外盘期货代码 (hf_*) 的合约一并拉取，避免 Yahoo 403 时非核心期货全部无价
+  for (const spec of GLOBAL_INSTRUMENTS) {
+    const k = spec.sinaQuoteKey;
+    if (k && k.startsWith('hf_') && !keys.includes(k)) keys.push(k);
+  }
 
   try {
     const res = await fetch(`https://hq.sinajs.cn/list=${keys.join(',')}`, {
@@ -1362,6 +1426,17 @@ async function fetchYahooDynamicHotSpecs(
     ingestUsTvStealth(usTvBreakoutRes, '美股潜伏放量突破');
     ingestUsTvStealth(usTvValueGrowthRes, '美股低估高ROE潜伏');
 
+    // Yahoo 403 / TradingView 超时（国内直连常态）时退回内置非锚定目录，
+    // 价格仍由新浪美股批量实时报价驱动，无报价的标的会在装配阶段被剔除。
+    if (usBestMap.size === 0 && usStealthScored.length === 0) {
+      for (const fallbackSpec of GLOBAL_INSTRUMENTS) {
+        if (fallbackSpec.market === 'US' && !anchorSet.has(fallbackSpec.symbol)) {
+          usBestMap.set(fallbackSpec.symbol, { score: 1, spec: fallbackSpec });
+        }
+      }
+      rawUsCount = Math.max(rawUsCount, usBestMap.size);
+    }
+
     specs.push(
       ...mergeMultiChannelCandidates([...usBestMap.values()], usStealthScored, 220, 50)
     );
@@ -1633,6 +1708,15 @@ async function fetchYahooDynamicHotSpecs(
         },
       });
     }
+    // TWSE openapi / Yahoo / TradingView 均不可达时退回内置非锚定目录（价格由 TWSE mis 实时批量报价驱动）
+    if (twBestMap.size === 0 && twStealthScored.length === 0) {
+      for (const fallbackSpec of GLOBAL_INSTRUMENTS) {
+        if (fallbackSpec.market === 'TW' && !anchorSet.has(fallbackSpec.symbol)) {
+          twBestMap.set(fallbackSpec.symbol, { score: 1, spec: fallbackSpec });
+        }
+      }
+      rawTwCount = Math.max(rawTwCount, twBestMap.size);
+    }
     specs.push(...mergeMultiChannelCandidates([...twBestMap.values()], twStealthScored, 190, 40));
 
     // 4. KR Discovery: Naver Finance KOSPI + KOSDAQ Movers & Liquidity Leaders -> Top 110
@@ -1836,6 +1920,70 @@ async function fetchOkxSwapMaxLeverages(forceRefresh = false): Promise<Map<strin
     if (cached) return cached.levers;
   }
   return levers.size > 0 ? levers : (cached?.levers ?? levers);
+}
+
+type GateFuturesTickerRow = {
+  contract?: string;
+  last?: string;
+  change_percentage?: string;
+  volume_24h_quote?: string;
+  volume_24h_settle?: string;
+  funding_rate?: string;
+  index_price?: string;
+  highest_bid?: string;
+  lowest_ask?: string;
+  highest_size?: string;
+  lowest_size?: string;
+};
+
+const gateTickerCacheKey = '__globalGateFuturesTickers__' as const;
+/** 新鲜期内直接复用；超过新鲜期先返回旧快照并后台刷新；超过最大陈旧期视为不可用（不拿过期价交易）。 */
+const GATE_TICKER_FRESH_MS = 45_000;
+const GATE_TICKER_MAX_STALE_MS = 5 * 60_000;
+
+/**
+ * Gate.io 全量 USDT 永续行情（OKX 不可达时的兜底源）。
+ * 全量 1000+ 合约约 500KB，国内直连实测完整传输 15~27s：若每轮同步等待会拖慢整个海外行情汇总，
+ * 因此采用 stale-while-revalidate：仅在完全没有快照时同步等待一次，其余时候后台刷新。
+ */
+async function getGateFuturesTickerRows(forceRefresh = false): Promise<GateFuturesTickerRow[] | null> {
+  const g = globalThis as unknown as Record<
+    string,
+    | { rows: GateFuturesTickerRow[] | null; fetchedAt: number; inFlight: Promise<void> | null }
+    | undefined
+  >;
+  const st = (g[gateTickerCacheKey] ??= { rows: null, fetchedAt: 0, inFlight: null });
+
+  const refresh = () => {
+    if (!st.inFlight) {
+      st.inFlight = fetch('https://api.gateio.ws/api/v4/futures/usdt/tickers', {
+        cache: 'no-store',
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(45_000),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const json = (await res.json()) as unknown;
+          if (Array.isArray(json) && json.length > 0) {
+            st.rows = json as GateFuturesTickerRow[];
+            st.fetchedAt = Date.now();
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          st.inFlight = null;
+        });
+    }
+    return st.inFlight;
+  };
+
+  const age = Date.now() - st.fetchedAt;
+  if (st.rows && age <= GATE_TICKER_MAX_STALE_MS) {
+    if (forceRefresh || age > GATE_TICKER_FRESH_MS) void refresh();
+    return st.rows;
+  }
+  await refresh();
+  return st.rows && Date.now() - st.fetchedAt <= GATE_TICKER_MAX_STALE_MS ? st.rows : null;
 }
 
 const okxPrevOiCacheKey = '__globalOkxPrevOiCache__' as const;
@@ -2082,25 +2230,8 @@ async function fetchOkxPerpMarket(
   // OKX 不可达时，自动无缝切换 Gate.io USDT 永续合约全量实时行情（国内直连 200 OK）
   if (tickers.size === 0) {
     try {
-      const gateRes = await fetch('https://api.gateio.ws/api/v4/futures/usdt/tickers', {
-        cache: 'no-store',
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (gateRes.ok) {
-        const rows = (await gateRes.json()) as {
-          contract?: string;
-          last?: string;
-          change_percentage?: string;
-          volume_24h_quote?: string;
-          volume_24h_settle?: string;
-          funding_rate?: string;
-          index_price?: string;
-          highest_bid?: string;
-          lowest_ask?: string;
-          highest_size?: string;
-          lowest_size?: string;
-        }[];
+      const rows = await getGateFuturesTickerRows(forceRefresh);
+      if (rows) {
         const wanted = new Set(instIds);
         const gateHotCandidates: {
           instId: string;
@@ -2239,6 +2370,8 @@ export function buildAssetFactor(
     oiUsd?: number | null;
     oiDeltaPct?: number | null;
     overrideMultipliers?: FactorMultiplierSet;
+    /** 现价仅来自过期缓存/上一根 K 线收盘：可展示，但禁止据此开仓或下单 */
+    quoteStale?: boolean;
   }
 ): GlobalMarketAssetFactor {
   const fxToCny = getFxToCny(spec.currency, params.fx);
@@ -2275,6 +2408,7 @@ export function buildAssetFactor(
 
   // 只要真实实时现货价与实时汇率有效即允许行情健康与人工下单，不因 Yahoo 历史 K 线 403 熔断导致全市场停摆
   const dataHealthy =
+    params.quoteStale !== true &&
     price > 0 &&
     prevClose > 0 &&
     params.fx.fxLive !== false &&
@@ -2566,6 +2700,49 @@ export function buildAssetFactor(
  */
 const bundleInflightKey = '__globalMarketFeedInflight__' as const;
 
+/** 读取任意已有快照（过期也返回），供「超时降级」使用。 */
+function getAnyBundleCache(): CachedBundle | null {
+  const g = globalThis as unknown as Record<string, CachedBundle | undefined>;
+  return g[globalFeedCacheKey] ?? null;
+}
+
+/**
+ * 供**只读展示**路径使用的取数：最多等 `maxWaitMs`，超时后回退到上一份快照并标记 `degraded`。
+ *
+ * 为什么要这个：7 个海外市场的行情源偶尔会有 8–40s 的网络长尾，而前端轮询不可能等这么久；
+ * 没有降级时页面会一直显示旧数据（用户观感就是「右侧 8 个资金盘不更新」）。
+ * 调用方必须在 `degraded=true` 时**跳过撮合**，只用快照做展示/重估，避免用陈旧报价成交。
+ */
+export async function getGlobalMarketFeedBundleWithFallback(
+  maxWaitMs = 8_000
+): Promise<{ bundle: GlobalMarketFeedBundle; degraded: boolean }> {
+  const task = getGlobalMarketFeedBundle(false);
+  const settled = task.then(
+    (bundle) => ({ ok: true as const, bundle }),
+    (error: unknown) => ({ ok: false as const, error })
+  );
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), maxWaitMs);
+  });
+
+  const raced = await Promise.race([settled, timeout]);
+  if (timer) clearTimeout(timer);
+
+  if (raced !== 'timeout') {
+    if (raced.ok) return { bundle: raced.bundle, degraded: false };
+    throw raced.error;
+  }
+
+  const stale = getAnyBundleCache();
+  if (stale) return { bundle: stale.data, degraded: true };
+  // 没有任何历史快照时只能继续等原始任务（宁可慢，也不能返回空行情）
+  const final = await settled;
+  if (final.ok) return { bundle: final.bundle, degraded: false };
+  throw final.error;
+}
+
 export async function getGlobalMarketFeedBundle(
   forceRefresh = false
 ): Promise<GlobalMarketFeedBundle> {
@@ -2731,7 +2908,7 @@ async function computeGlobalMarketFeedBundle(
 
   const yahooMap = new Map<
     string,
-    { bars: DailyBar[]; price: number | null; prevClose: number | null }
+    { bars: DailyBar[]; price: number | null; prevClose: number | null; stale?: boolean }
   >();
   for (const spec of yahooSpecs) {
     const cRes = chartMap.get(spec.symbol);
@@ -2878,6 +3055,9 @@ async function computeGlobalMarketFeedBundle(
       fx: sinaPacket.fx,
       vixPrice,
       isDynamicHot: hotYahooSet.has(spec.symbol) || extraHeldYahooSet.has(spec.symbol),
+      quoteStale:
+        !(twLive || sinaHfLive || sinaBatchLive || naverLive || sinaUsLive) &&
+        (y?.stale === true || typeof y?.price !== 'number' || !(y.price > 0)),
     });
     // Admit dynamically screened equities if live quote exists; AI autopilot still strictly filters on a.dataHealthy
     if (hotYahooSet.has(spec.symbol) && !built.dataHealthy && built.price <= 0) continue;

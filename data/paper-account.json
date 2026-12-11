@@ -1,240 +1,168 @@
 {
   "version": 2,
   "initialCapital": 1000000,
-  "cash": 452689.65,
-  "peakAssets": 1054364.47,
+  "cash": 811423.21,
+  "peakAssets": 1000960.61,
   "autoPilotEnabled": true,
   "riskProfile": "balanced",
-  "lastAutopilotAt": "2026-12-10T06:59:57.556Z",
+  "lastAutopilotAt": "2026-12-11T06:05:35.522Z",
   "positions": [
     {
-      "tsCode": "513070.SH",
-      "code": "513070",
-      "name": "港股通消费ETF易方达",
+      "tsCode": "560010.SH",
+      "code": "560010",
+      "name": "中证1000ETF广发",
       "assetType": "etf",
-      "sector": "全市场高流动ETF",
+      "sector": "中证1000",
       "positionSide": "LONG",
       "marginMode": "CASH",
       "leverage": 1,
-      "marginUsedRmb": 338497.5,
+      "marginUsedRmb": 148989.1,
       "borrowedRmb": 0,
-      "shares": 302500,
-      "todayBoughtShares": 302500,
-      "lastBuyDate": "2026-12-10",
-      "avgCost": 1.11927974,
-      "lastPrice": 1.12,
-      "changePct": 2,
-      "peakPrice": 1.12,
-      "stopLossPct": 7,
-      "trailingDropPct": 4.2,
-      "mfePct": 0.06,
-      "maePct": -0.65,
+      "shares": 58600,
+      "todayBoughtShares": 58600,
+      "lastBuyDate": "2026-12-11",
+      "avgCost": 2.54311451,
+      "lastPrice": 2.557,
+      "changePct": -1.01,
+      "peakPrice": 2.559,
+      "stopLossPct": 5.5,
+      "trailingDropPct": 3.5,
+      "mfePct": 0.74,
+      "maePct": -0.16,
       "owner": "AI",
-      "strategyId": "breakout_momentum",
-      "entryReason": "[动量突破·SS级重仓狙击·MVO定仓22%] [顺势浮盈加仓] 底仓趋势延续强化 (100分) · 宽基核心：量比4.03x (放量护盘警报) · 站稳均线 (MA5=1.096 / MA20=1.1 / 5日+2.85%) [分:100]",
+      "strategyId": "mean_reversion",
+      "entryReason": "[均值回归做 T·SS级重仓狙击·SOR:MARKET·自主定仓6%] [顺势浮盈加仓] 底仓趋势延续强化 (86分) · 宽基核心：量比3.27x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.34%) [分:86]",
       "entrySnapshot": {
         "trendScore": 0,
-        "momentumScore": 10,
+        "momentumScore": 0,
         "flowOrVolScore": 38,
         "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 100,
-        "mlWinProbability": 0.43
+        "regimeLabel": "标准趋势配置",
+        "scoreTotal": 86,
+        "mlWinProbability": 0.487
       },
-      "openedAt": "2026-12-10T02:26:50.871Z"
+      "openedAt": "2026-12-11T05:18:56.665Z"
     },
     {
-      "tsCode": "159869.SZ",
-      "code": "159869",
-      "name": "游戏ETF华夏",
-      "assetType": "etf",
-      "sector": "全市场高流动ETF",
-      "positionSide": "LONG",
-      "marginMode": "CASH",
-      "leverage": 1,
-      "marginUsedRmb": 52170,
-      "borrowedRmb": 0,
-      "shares": 56400,
-      "todayBoughtShares": 56400,
-      "lastBuyDate": "2026-12-10",
-      "avgCost": 0.92523121,
-      "lastPrice": 0.924,
-      "changePct": 2.33,
-      "peakPrice": 0.933,
-      "stopLossPct": 7,
-      "trailingDropPct": 4.2,
-      "mfePct": 0.84,
-      "maePct": -0.46,
-      "owner": "AI",
-      "strategyId": "breakout_momentum",
-      "entryReason": "[动量突破·SS级重仓狙击·自主定仓5%] 宽基核心：量比2.36x (放量护盘警报) · 站稳均线 (MA5=0.905 / MA20=0.928 / 5日-0.22%) [分:96]",
-      "entrySnapshot": {
-        "trendScore": 0,
-        "momentumScore": 10,
-        "flowOrVolScore": 38,
-        "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 96,
-        "mlWinProbability": 0.514
-      },
-      "openedAt": "2026-12-10T02:26:50.982Z"
-    },
-    {
-      "tsCode": "159937.SZ",
-      "code": "159937",
-      "name": "黄金ETF博时",
-      "assetType": "etf",
-      "sector": "全市场高流动ETF",
-      "positionSide": "LONG",
-      "marginMode": "CASH",
-      "leverage": 1,
-      "marginUsedRmb": 30636,
-      "borrowedRmb": 0,
-      "shares": 4000,
-      "todayBoughtShares": 4000,
-      "lastBuyDate": "2026-12-10",
-      "avgCost": 7.660915,
-      "lastPrice": 7.691,
-      "changePct": 0.68,
-      "peakPrice": 7.734,
-      "stopLossPct": 7,
-      "trailingDropPct": 4.2,
-      "mfePct": 0.95,
-      "maePct": -0.08,
-      "owner": "AI",
-      "strategyId": "breakout_momentum",
-      "entryReason": "[动量突破·SS级重仓狙击·MVO定仓3%] 宽基核心：量比2.26x (放量护盘警报) · 站稳均线 (MA5=7.575 / MA20=7.544 / 5日+4.46%) [分:95]",
-      "entrySnapshot": {
-        "trendScore": 0,
-        "momentumScore": 10,
-        "flowOrVolScore": 38,
-        "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 95,
-        "mlWinProbability": 0.589
-      },
-      "openedAt": "2026-12-10T02:26:51.190Z"
-    },
-    {
-      "tsCode": "002371.SZ",
-      "code": "002371",
-      "name": "北方华创",
+      "tsCode": "301526.SZ",
+      "code": "301526",
+      "name": "国际复材",
       "assetType": "stock",
       "sector": "全市场活跃",
       "positionSide": "LONG",
       "marginMode": "CASH",
       "leverage": 1,
-      "marginUsedRmb": 166678,
+      "marginUsedRmb": 39540,
       "borrowedRmb": 0,
-      "shares": 300,
-      "todayBoughtShares": 300,
-      "lastBuyDate": "2026-12-10",
-      "avgCost": 555.7378,
-      "lastPrice": 553.49,
-      "changePct": 4.24,
-      "peakPrice": 560,
-      "stopLossPct": 7,
-      "trailingDropPct": 4.2,
-      "mfePct": 0.77,
-      "maePct": -0.66,
+      "shares": 2000,
+      "todayBoughtShares": 2000,
+      "lastBuyDate": "2026-12-11",
+      "avgCost": 19.77514,
+      "lastPrice": 19.78,
+      "changePct": 3.29,
+      "peakPrice": 19.9,
+      "stopLossPct": 5.5,
+      "trailingDropPct": 3.5,
+      "mfePct": 0.63,
+      "maePct": -0.84,
       "owner": "AI",
       "strategyId": "breakout_momentum",
-      "entryReason": "[动量突破·SS级重仓狙击·SOR:LIMIT_MAKER·MVO定仓7%] [顺势浮盈加仓] 底仓趋势延续强化 (94分) · 主线强股：服务端直采池 · 主力+9.80亿 · 半导体 · 站稳均线 (MA5=540.202 / MA20=548.688 / 5日-2.11%) [分:94]",
+      "entryReason": "[动量突破·A级趋势短攻·SOR:LIMIT_MAKER·MVO定仓4%] 主线强股：服务端直采池 · 主力+4.49亿 · 全市场活跃 · 站稳均线 (MA5=18.77 / MA20=18.164 / 5日-4.63%) [分:75]",
       "entrySnapshot": {
         "trendScore": 8,
         "momentumScore": 10,
-        "flowOrVolScore": 34,
+        "flowOrVolScore": 19.1,
         "macroOrNewsScore": 0,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 94,
-        "mlWinProbability": 0.41
+        "regimeLabel": "标准趋势配置",
+        "scoreTotal": 75,
+        "mlWinProbability": 0.512
       },
-      "openedAt": "2026-12-10T06:01:13.965Z"
+      "openedAt": "2026-12-11T05:39:41.640Z"
     }
   ],
   "pendingOrders": [],
   "orderHistory": [],
   "trades": [
     {
-      "id": "fill-1796883287341-2a42",
-      "time": "2026-12-10T06:14:47.340Z",
-      "date": "2026-12-10",
+      "id": "fill-1796967937496-c4a8ccc6",
+      "time": "2026-12-11T05:45:37.495Z",
+      "date": "2026-12-11",
       "actor": "AI",
-      "strategyId": "breakout_momentum",
-      "orderType": "LIMIT",
-      "slippageBps": 0,
+      "strategyId": "mean_reversion",
+      "orderType": "MARKET",
+      "slippageBps": 1.61,
       "holdMinutes": null,
       "mfePct": null,
       "maePct": null,
       "side": "BUY",
       "marginMode": "CASH",
       "leverage": 1,
-      "tsCode": "002371.SZ",
-      "name": "北方华创",
-      "assetType": "stock",
-      "shares": 100,
-      "price": 554.44,
-      "amount": 55444,
-      "fee": 14.41,
+      "tsCode": "560010.SH",
+      "name": "中证1000ETF广发",
+      "assetType": "etf",
+      "shares": 23500,
+      "price": 2.548,
+      "amount": 59878,
+      "fee": 14.97,
       "stampDuty": 0,
       "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·SOR:LIMIT_MAKER·MVO定仓7%] [顺势浮盈加仓] 底仓趋势延续强化 (94分) · 主线强股：服务端直采池 · 主力+9.80亿 · 半导体 · 站稳均线 (MA5=540.202 / MA20=548.688 / 5日-2.11%) [分:94]",
+      "reason": "[均值回归做 T·SS级重仓狙击·SOR:MARKET·自主定仓6%] [顺势浮盈加仓] 底仓趋势延续强化 (86分) · 宽基核心：量比3.27x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.34%) [分:86]",
       "entrySnapshot": {
-        "trendScore": 8,
-        "momentumScore": 10,
-        "flowOrVolScore": 34,
-        "macroOrNewsScore": 0,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 94,
-        "mlWinProbability": 0.41
+        "trendScore": 0,
+        "momentumScore": 0,
+        "flowOrVolScore": 38,
+        "macroOrNewsScore": 6,
+        "regimeLabel": "标准趋势配置",
+        "scoreTotal": 86,
+        "mlWinProbability": 0.487
       },
-      "arrivalPrice": 554.44,
-      "executionAlgo": "LIMIT_MAKER",
+      "arrivalPrice": 2.548,
+      "executionAlgo": "MARKET",
       "implementationShortfallBps": 0,
-      "makerSavedRmb": 12.5
+      "makerSavedRmb": 0
     },
     {
-      "id": "fill-1796882505705-guqx",
-      "time": "2026-12-10T06:01:45.704Z",
-      "date": "2026-12-10",
+      "id": "fill-1796967832751-d6fa0abc",
+      "time": "2026-12-11T05:43:52.750Z",
+      "date": "2026-12-11",
       "actor": "AI",
-      "strategyId": "breakout_momentum",
-      "orderType": "LIMIT",
-      "slippageBps": 0,
+      "strategyId": "mean_reversion",
+      "orderType": "MARKET",
+      "slippageBps": 1.58,
       "holdMinutes": null,
       "mfePct": null,
       "maePct": null,
       "side": "BUY",
       "marginMode": "CASH",
       "leverage": 1,
-      "tsCode": "002371.SZ",
-      "name": "北方华创",
-      "assetType": "stock",
-      "shares": 100,
-      "price": 556.1,
-      "amount": 55610,
-      "fee": 14.46,
+      "tsCode": "560010.SH",
+      "name": "中证1000ETF广发",
+      "assetType": "etf",
+      "shares": 11700,
+      "price": 2.543,
+      "amount": 29753.1,
+      "fee": 7.44,
       "stampDuty": 0,
       "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·SOR:LIMIT_MAKER·自主定仓7%] [顺势浮盈加仓] 底仓趋势延续强化 (92分) · 主线强股：服务端直采池 · 主力+9.10亿 · 全市场活跃 · 站稳均线 (MA5=540.202 / MA20=548.688 / 5日-1.82%) [分:92]",
+      "reason": "[均值回归做 T·S级强主干仓·SOR:MARKET·自主定仓3%] [顺势浮盈加仓] 底仓趋势延续强化 (81分) · 宽基核心：量比3.12x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.53%) [分:81]",
       "entrySnapshot": {
-        "trendScore": 8,
-        "momentumScore": 10,
-        "flowOrVolScore": 34,
+        "trendScore": 0,
+        "momentumScore": 0,
+        "flowOrVolScore": 38,
         "macroOrNewsScore": 0,
         "regimeLabel": "标准趋势配置",
-        "scoreTotal": 92,
-        "mlWinProbability": 0.446
+        "scoreTotal": 81,
+        "mlWinProbability": 0.507
       },
-      "arrivalPrice": 556.1,
-      "executionAlgo": "LIMIT_MAKER",
+      "arrivalPrice": 2.543,
+      "executionAlgo": "MARKET",
       "implementationShortfallBps": 0,
-      "makerSavedRmb": 12.5
+      "makerSavedRmb": 0
     },
     {
-      "id": "fill-1796882473966-jh9w",
-      "time": "2026-12-10T06:01:13.965Z",
-      "date": "2026-12-10",
+      "id": "fill-1796967581641-5fc7538a",
+      "time": "2026-12-11T05:39:41.640Z",
+      "date": "2026-12-11",
       "actor": "AI",
       "strategyId": "breakout_momentum",
       "orderType": "LIMIT",
@@ -245,1400 +173,1277 @@
       "side": "BUY",
       "marginMode": "CASH",
       "leverage": 1,
-      "tsCode": "002371.SZ",
-      "name": "北方华创",
+      "tsCode": "301526.SZ",
+      "name": "国际复材",
       "assetType": "stock",
-      "shares": 100,
-      "price": 556.24,
-      "amount": 55624,
-      "fee": 14.47,
+      "shares": 2000,
+      "price": 19.77,
+      "amount": 39540,
+      "fee": 10.28,
       "stampDuty": 0,
       "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·SOR:LIMIT_MAKER·自主定仓8%] 主线强股：服务端直采池 · 主力+9.08亿 · 全市场活跃 · 站稳均线 (MA5=540.202 / MA20=548.688 / 5日-1.79%) [分:92]",
+      "reason": "[动量突破·A级趋势短攻·SOR:LIMIT_MAKER·MVO定仓4%] 主线强股：服务端直采池 · 主力+4.49亿 · 全市场活跃 · 站稳均线 (MA5=18.77 / MA20=18.164 / 5日-4.63%) [分:75]",
       "entrySnapshot": {
         "trendScore": 8,
         "momentumScore": 10,
-        "flowOrVolScore": 34,
+        "flowOrVolScore": 19.1,
         "macroOrNewsScore": 0,
         "regimeLabel": "标准趋势配置",
-        "scoreTotal": 92,
-        "mlWinProbability": 0.446
+        "scoreTotal": 75,
+        "mlWinProbability": 0.512
       },
-      "arrivalPrice": 556.24,
+      "arrivalPrice": 19.77,
       "executionAlgo": "LIMIT_MAKER",
       "implementationShortfallBps": 0,
-      "makerSavedRmb": 12.5
+      "makerSavedRmb": 8.9
     },
     {
-      "id": "fill-1796882471805-352f",
-      "time": "2026-12-10T06:01:11.805Z",
-      "date": "2026-12-10",
+      "id": "fill-1796966507260-d3ee080e",
+      "time": "2026-12-11T05:21:47.260Z",
+      "date": "2026-12-11",
       "actor": "AI",
-      "strategyId": "manual",
+      "strategyId": "mean_reversion",
       "orderType": "MARKET",
-      "slippageBps": 4.33,
-      "holdMinutes": 4371,
-      "mfePct": 6.34,
-      "maePct": -1.55,
-      "side": "SELL",
-      "marginMode": "CASH",
-      "leverage": 1,
-      "tsCode": "688169.SH",
-      "name": "石头科技",
-      "assetType": "stock",
-      "shares": 3800,
-      "price": 163.02,
-      "amount": 619476,
-      "fee": 161.06,
-      "stampDuty": 309.74,
-      "realizedPnl": 23732.47,
-      "initialRiskRmb": 35716.36,
-      "rMultiple": 0.66,
-      "reason": "[A股短线脉冲止盈] 隔日/波段获利兑现（峰值 +6.3% 回撤 2.1%），即刻换股追击新热点"
-    },
-    {
-      "id": "fill-1796869627873-5tfh",
-      "time": "2026-12-10T02:27:07.873Z",
-      "date": "2026-12-10",
-      "actor": "AI",
-      "strategyId": "breakout_momentum",
-      "orderType": "MARKET",
-      "slippageBps": 2.15,
+      "slippageBps": 1.56,
       "holdMinutes": null,
       "mfePct": null,
       "maePct": null,
       "side": "BUY",
       "marginMode": "CASH",
       "leverage": 1,
-      "tsCode": "513070.SH",
-      "name": "港股通消费ETF易方达",
+      "tsCode": "560010.SH",
+      "name": "中证1000ETF广发",
       "assetType": "etf",
-      "shares": 50700,
-      "price": 1.119,
-      "amount": 56733.3,
-      "fee": 14.18,
+      "shares": 7800,
+      "price": 2.535,
+      "amount": 19773,
+      "fee": 5,
       "stampDuty": 0,
       "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·MVO定仓22%] [顺势浮盈加仓] 底仓趋势延续强化 (100分) · 宽基核心：量比4.03x (放量护盘警报) · 站稳均线 (MA5=1.096 / MA20=1.1 / 5日+2.85%) [分:100]",
+      "reason": "[均值回归做 T·S级强主干仓·SOR:MARKET·自主定仓2%] [顺势浮盈加仓] 底仓趋势延续强化 (82分) · 宽基核心：量比3.46x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.83%) [分:82]",
       "entrySnapshot": {
         "trendScore": 0,
-        "momentumScore": 10,
+        "momentumScore": 0,
         "flowOrVolScore": 38,
-        "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 100,
-        "mlWinProbability": 0.43
-      }
+        "macroOrNewsScore": 0,
+        "regimeLabel": "震荡分化试探",
+        "scoreTotal": 82,
+        "mlWinProbability": 0.519
+      },
+      "arrivalPrice": 2.535,
+      "executionAlgo": "MARKET",
+      "implementationShortfallBps": 0,
+      "makerSavedRmb": 0
     },
     {
-      "id": "fill-1796869611190-nrxj",
-      "time": "2026-12-10T02:26:51.190Z",
-      "date": "2026-12-10",
+      "id": "fill-1796966387783-f7ad99d8",
+      "time": "2026-12-11T05:19:47.783Z",
+      "date": "2026-12-11",
       "actor": "AI",
-      "strategyId": "breakout_momentum",
+      "strategyId": "mean_reversion",
       "orderType": "MARKET",
-      "slippageBps": 1.6,
+      "slippageBps": 1.56,
       "holdMinutes": null,
       "mfePct": null,
       "maePct": null,
       "side": "BUY",
       "marginMode": "CASH",
       "leverage": 1,
-      "tsCode": "159937.SZ",
-      "name": "黄金ETF博时",
+      "tsCode": "560010.SH",
+      "name": "中证1000ETF广发",
       "assetType": "etf",
-      "shares": 4000,
-      "price": 7.659,
-      "amount": 30636,
-      "fee": 7.66,
+      "shares": 7800,
+      "price": 2.537,
+      "amount": 19788.6,
+      "fee": 5,
       "stampDuty": 0,
       "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·MVO定仓3%] 宽基核心：量比2.26x (放量护盘警报) · 站稳均线 (MA5=7.575 / MA20=7.544 / 5日+4.46%) [分:95]",
+      "reason": "[均值回归做 T·S级强主干仓·SOR:MARKET·自主定仓2%] [顺势浮盈加仓] 底仓趋势延续强化 (82分) · 宽基核心：量比3.49x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.76%) [分:82]",
       "entrySnapshot": {
         "trendScore": 0,
-        "momentumScore": 10,
+        "momentumScore": 0,
         "flowOrVolScore": 38,
-        "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 95,
-        "mlWinProbability": 0.589
-      }
+        "macroOrNewsScore": 0,
+        "regimeLabel": "震荡分化试探",
+        "scoreTotal": 82,
+        "mlWinProbability": 0.518
+      },
+      "arrivalPrice": 2.537,
+      "executionAlgo": "MARKET",
+      "implementationShortfallBps": 0,
+      "makerSavedRmb": 0
     },
     {
-      "id": "fill-1796869610982-37g4",
-      "time": "2026-12-10T02:26:50.982Z",
-      "date": "2026-12-10",
+      "id": "fill-1796966336666-d923c1e3",
+      "time": "2026-12-11T05:18:56.665Z",
+      "date": "2026-12-11",
       "actor": "AI",
-      "strategyId": "breakout_momentum",
+      "strategyId": "mean_reversion",
       "orderType": "MARKET",
-      "slippageBps": 1.7,
+      "slippageBps": 1.56,
       "holdMinutes": null,
       "mfePct": null,
       "maePct": null,
       "side": "BUY",
       "marginMode": "CASH",
       "leverage": 1,
-      "tsCode": "159869.SZ",
-      "name": "游戏ETF华夏",
+      "tsCode": "560010.SH",
+      "name": "中证1000ETF广发",
       "assetType": "etf",
-      "shares": 56400,
-      "price": 0.925,
-      "amount": 52170,
-      "fee": 13.04,
+      "shares": 7800,
+      "price": 2.538,
+      "amount": 19796.4,
+      "fee": 5,
       "stampDuty": 0,
       "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·自主定仓5%] 宽基核心：量比2.36x (放量护盘警报) · 站稳均线 (MA5=0.905 / MA20=0.928 / 5日-0.22%) [分:96]",
+      "reason": "[均值回归做 T·S级强主干仓·SOR:MARKET·自主定仓2%] 宽基核心：量比3.51x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.72%) [分:82]",
       "entrySnapshot": {
         "trendScore": 0,
-        "momentumScore": 10,
+        "momentumScore": 0,
         "flowOrVolScore": 38,
-        "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 96,
-        "mlWinProbability": 0.514
-      }
-    },
-    {
-      "id": "fill-1796869610873-nj32",
-      "time": "2026-12-10T02:26:50.871Z",
-      "date": "2026-12-10",
-      "actor": "AI",
-      "strategyId": "breakout_momentum",
-      "orderType": "MARKET",
-      "slippageBps": 2.22,
-      "holdMinutes": null,
-      "mfePct": null,
-      "maePct": null,
-      "side": "BUY",
-      "marginMode": "CASH",
-      "leverage": 1,
-      "tsCode": "513070.SH",
-      "name": "港股通消费ETF易方达",
-      "assetType": "etf",
-      "shares": 251800,
-      "price": 1.119,
-      "amount": 281764.2,
-      "fee": 70.44,
-      "stampDuty": 0,
-      "realizedPnl": null,
-      "reason": "[动量突破·SS级重仓狙击·MVO定仓27%] 宽基核心：量比4.03x (放量护盘警报) · 站稳均线 (MA5=1.096 / MA20=1.1 / 5日+2.85%) [分:100]",
-      "entrySnapshot": {
-        "trendScore": 0,
-        "momentumScore": 10,
-        "flowOrVolScore": 38,
-        "macroOrNewsScore": 6,
-        "regimeLabel": "主升共振强攻（可满仓）",
-        "scoreTotal": 100,
-        "mlWinProbability": 0.43
-      }
-    },
-    {
-      "id": "fill-1796869608674-0cj2",
-      "time": "2026-12-10T02:26:48.673Z",
-      "date": "2026-12-10",
-      "actor": "AI",
-      "strategyId": "manual",
-      "orderType": "MARKET",
-      "slippageBps": 3.99,
-      "holdMinutes": 4157,
-      "mfePct": 5.51,
-      "maePct": -1.55,
-      "side": "SELL",
-      "marginMode": "CASH",
-      "leverage": 1,
-      "tsCode": "688169.SH",
-      "name": "石头科技",
-      "assetType": "stock",
-      "shares": 2500,
-      "price": 163.61,
-      "amount": 409025,
-      "fee": 106.35,
-      "stampDuty": 204.51,
-      "realizedPnl": 17087.34,
-      "initialRiskRmb": 23497.61,
-      "rMultiple": 0.73,
-      "reason": "[盘中正T·高抛落袋] 昨日底仓今日急拉 +4.92%（浮盈 +4.5%），先抛 40% 等回踩接回降成本"
-    },
-    {
-      "id": "fill-1796620184785-2m6c",
-      "time": "2026-12-07T05:09:44.785Z",
-      "date": "2026-12-07",
-      "actor": "MANUAL",
-      "strategyId": "manual",
-      "orderType": "MARKET",
-      "slippageBps": 2,
-      "holdMinutes": null,
-      "mfePct": null,
-      "maePct": null,
-      "side": "BUY",
-      "tsCode": "688169.SH",
-      "name": "石头科技",
-      "assetType": "stock",
-      "shares": 6300,
-      "price": 156.61,
-      "amount": 986643,
-      "fee": 256.53,
-      "stampDuty": 0,
-      "realizedPnl": null,
-      "reason": "人工市价委托"
+        "macroOrNewsScore": 0,
+        "regimeLabel": "震荡分化试探",
+        "scoreTotal": 82,
+        "mlWinProbability": 0.509
+      },
+      "arrivalPrice": 2.538,
+      "executionAlgo": "MARKET",
+      "implementationShortfallBps": 0,
+      "makerSavedRmb": 0
     }
   ],
   "decisionLogs": [
     {
-      "id": "log-1796896231220-klon",
-      "time": "2026-12-10T09:50:31.220Z",
-      "tag": "MACRO",
-      "title": "更新 A 股策略矩阵与组合风控阈值",
-      "detail": "回撤熔断 14% · 目标波动率 18% · 熔断状态 正常",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796885997553-7uks",
-      "time": "2026-12-10T06:59:57.553Z",
+      "id": "log-1796969073484-7e44a5f2",
+      "time": "2026-12-11T06:05:35.510Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(89分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "屹唐股份(88分) / 宁德时代(81分) / 光洋股份(75分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885997391-38ks",
-      "time": "2026-12-10T06:59:57.390Z",
+      "id": "log-1796969072184-d271043c",
+      "time": "2026-12-11T06:05:34.958Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 47% → 当前仓位 18.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885943141-pude",
-      "time": "2026-12-10T06:59:57.554Z",
+      "id": "log-1796969057207-a030e233",
+      "time": "2026-12-11T06:05:35.521Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "尾盘最后 5 分钟（14:55 后）波动失真，停止新开仓留现金过夜。",
+      "detail": "今日已完成 6 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885943140-piok",
-      "time": "2026-12-10T06:59:03.140Z",
+      "id": "log-1796969057206-f85ae263",
+      "time": "2026-12-11T06:04:17.206Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "中交发展(102分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "长春燃气(104分) / 亚宝药业(104分) / 道道全(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885943072-etbr",
-      "time": "2026-12-10T06:59:03.072Z",
+      "id": "log-1796969057124-f0ff5e93",
+      "time": "2026-12-11T06:04:17.124Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 12 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 26 · 上涨广度 50% → 当前仓位 18.9%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796885915443-nbxh",
-      "time": "2026-12-10T06:58:36.575Z",
+      "id": "log-1796968883127-3c7d38d5",
+      "time": "2026-12-11T06:03:47.422Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(89分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "屹唐股份(88分) / 宁德时代(81分) / 国际复材(78分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885915294-i1ma",
-      "time": "2026-12-10T06:58:36.433Z",
+      "id": "log-1796968882510-ea8a3bdd",
+      "time": "2026-12-11T06:03:47.019Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 48% → 当前仓位 18.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885886222-xwub",
-      "time": "2026-12-10T06:58:36.576Z",
+      "id": "log-1796968880894-d78c4e3e",
+      "time": "2026-12-11T06:03:47.424Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "尾盘最后 5 分钟（14:55 后）波动失真，停止新开仓留现金过夜。",
+      "detail": "今日已完成 6 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885886221-65j9",
-      "time": "2026-12-10T06:58:06.221Z",
+      "id": "log-1796968880893-94311434",
+      "time": "2026-12-11T06:01:20.893Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "中交发展(103分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "长春燃气(104分) / 亚宝药业(104分) / 胜利股份(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885886153-jvyk",
-      "time": "2026-12-10T06:58:06.153Z",
+      "id": "log-1796968880246-e40a5f1c",
+      "time": "2026-12-11T06:01:20.246Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 12 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 27 · 上涨广度 48% → 当前仓位 18.9%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796885826888-p4wy",
-      "time": "2026-12-10T06:57:06.888Z",
+      "id": "log-1796968713079-ed4447ae",
+      "time": "2026-12-11T06:00:19.291Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(89分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "屹唐股份(88分) / 宁德时代(81分) / 国际复材(78分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885826713-4ph9",
-      "time": "2026-12-10T06:57:06.713Z",
+      "id": "log-1796968712892-6cffa040",
+      "time": "2026-12-11T06:00:19.139Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 46% → 当前仓位 18.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885773535-5amy",
-      "time": "2026-12-10T06:57:06.889Z",
+      "id": "log-1796968696690-5ca9e217",
+      "time": "2026-12-11T06:00:19.292Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "尾盘最后 5 分钟（14:55 后）波动失真，停止新开仓留现金过夜。",
+      "detail": "今日已完成 6 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885773534-05mb",
-      "time": "2026-12-10T06:57:06.182Z",
+      "id": "log-1796968696690-ba2aba1d",
+      "time": "2026-12-11T05:58:16.690Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "中交发展(103分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "长春燃气(104分) / 胜利股份(104分) / 亚宝药业(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885773420-k8zg",
-      "time": "2026-12-10T06:57:06.178Z",
+      "id": "log-1796968696635-0c82329a",
+      "time": "2026-12-11T05:58:16.635Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 12 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 27 · 上涨广度 48% → 当前仓位 18.9%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796885735150-y7op",
-      "time": "2026-12-10T06:55:36.331Z",
+      "id": "log-1796968657399-8dd5ac11",
+      "time": "2026-12-11T05:57:50.146Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(89分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "屹唐股份(87分) / 宁德时代(81分) / 国际复材(78分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885735014-h4t7",
-      "time": "2026-12-10T06:55:36.191Z",
+      "id": "log-1796968657283-b18f2620",
+      "time": "2026-12-11T05:57:49.995Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 46% → 当前仓位 18.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885705861-kvyj",
-      "time": "2026-12-10T06:55:36.332Z",
+      "id": "log-1796968641265-e8b318bf",
+      "time": "2026-12-11T05:57:50.147Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "尾盘最后 5 分钟（14:55 后）波动失真，停止新开仓留现金过夜。",
+      "detail": "今日已完成 6 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885705860-0drz",
-      "time": "2026-12-10T06:55:05.860Z",
+      "id": "log-1796968641264-c74c6bcb",
+      "time": "2026-12-11T05:57:21.264Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "新易盛(98分) / 宁德时代(95分) / 国光连锁(93分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "达安基因(102分) / 游族网络(100分) / 拉芳家化(100分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885705786-wutm",
-      "time": "2026-12-10T06:55:05.786Z",
+      "id": "log-1796968641183-073044c2",
+      "time": "2026-12-11T05:57:21.183Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 12 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 27 · 上涨广度 49% → 当前仓位 18.9%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796885659814-gafg",
-      "time": "2026-12-10T06:54:19.814Z",
+      "id": "log-1796968575872-a638260a",
+      "time": "2026-12-11T05:56:47.188Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(88分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "宁德时代(81分) / 屹唐股份(77分) / 国际复材(77分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885659663-e4hc",
-      "time": "2026-12-10T06:54:19.663Z",
+      "id": "log-1796968575754-54e83201",
+      "time": "2026-12-11T05:56:47.058Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 85% → 当前仓位 56.4%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 47% → 当前仓位 18.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885656724-wn2e",
-      "time": "2026-12-10T06:54:19.815Z",
+      "id": "log-1796968575652-efaa3cb1",
+      "time": "2026-12-11T05:56:47.189Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
+      "detail": "今日已完成 6 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885656723-vf2m",
-      "time": "2026-12-10T06:54:16.723Z",
+      "id": "log-1796968575650-600f75e7",
+      "time": "2026-12-11T05:56:15.650Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "国光连锁(104分) / 中交发展(103分) / 方大特钢(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "达安基因(102分) / 游族网络(100分) / 拉芳家化(100分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885656649-sir8",
-      "time": "2026-12-10T06:54:16.649Z",
+      "id": "log-1796968575586-ad9e8c30",
+      "time": "2026-12-11T05:56:15.586Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 85% → 当前仓位 56.4%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 28 · 上涨广度 51% → 当前仓位 18.9%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796885576153-8b2i",
-      "time": "2026-12-10T06:52:56.153Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "科创半导体设备ETF华泰柏瑞(94分) / 科创半导体ETF华夏(93分) / 科创半导体设备ETF鹏华(92分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
+      "id": "log-1796967937603-b0e3676e",
+      "time": "2026-12-11T05:45:37.603Z",
+      "tag": "ORDER",
+      "title": "[A股顺势加仓] 中证1000ETF广发 23500股 (6%·SS级重仓狙击) @ ¥2.548",
+      "detail": "[顺势浮盈加仓] 底仓趋势延续强化 (86分) · 宽基核心：量比3.27x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.34%)（评分 86 ≥ 门槛 73，体制「标准趋势配置」自主分配约 6% 资金 ¥59,878），硬止损 -5.5% / 峰回撤 3.5% 止盈。",
+      "tone": "rose"
     },
     {
-      "id": "log-1796885576024-8pjj",
-      "time": "2026-12-10T06:52:56.024Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796885526192-awuv",
-      "time": "2026-12-10T06:52:56.863Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "中微公司 18因子行业中性化事前TCA净预期(6bps)偏薄，暂不追单",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885526189-gxn7",
-      "time": "2026-12-10T06:52:06.189Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "中交发展(103分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885526111-ne8g",
-      "time": "2026-12-10T06:52:06.111Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796885496467-mi0j",
-      "time": "2026-12-10T06:51:36.467Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF招商(89分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885496339-rnhb",
-      "time": "2026-12-10T06:51:36.339Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796885471256-fd7d",
-      "time": "2026-12-10T06:51:37.210Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "科创半导体设备ETF华泰柏瑞 18因子行业中性化事前TCA净预期(0bps)偏薄，暂不追单",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885471255-hm8t",
-      "time": "2026-12-10T06:51:11.255Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "国光连锁(104分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885471183-1k6w",
-      "time": "2026-12-10T06:51:11.183Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 85% → 当前仓位 56.4%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796885420910-r3zd",
-      "time": "2026-12-10T06:50:20.910Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF招商(89分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885420696-6mic",
-      "time": "2026-12-10T06:50:20.695Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796885377760-ag64",
-      "time": "2026-12-10T06:50:23.272Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "中微公司 18因子行业中性化事前TCA净预期(7bps)偏薄，暂不追单",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885377759-v9cn",
-      "time": "2026-12-10T06:50:19.839Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "国光连锁(104分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796885377634-qpaf",
-      "time": "2026-12-10T06:50:19.766Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796885341033-nf97",
-      "time": "2026-12-10T06:49:05.711Z",
+      "id": "log-1796967885998-a12782fc",
+      "time": "2026-12-11T05:55:48.879Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(88分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "宁德时代(81分) / 屹唐股份(77分) / 国际复材(77分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885340883-ereh",
-      "time": "2026-12-10T06:49:05.524Z",
+      "id": "log-1796967885919-494fe73b",
+      "time": "2026-12-11T05:55:48.548Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 48% → 当前仓位 18.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885317185-be57",
-      "time": "2026-12-10T06:49:05.712Z",
+      "id": "log-1796967839477-8a4b26d0",
+      "time": "2026-12-11T05:55:48.880Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
+      "detail": "今日已完成 6 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885317184-bli3",
-      "time": "2026-12-10T06:48:37.184Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "新易盛(98分) / 海德股份(94分) / 宁德时代(94分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
+      "id": "log-1796967832795-0fe8cbe1",
+      "time": "2026-12-11T05:43:52.795Z",
+      "tag": "ORDER",
+      "title": "[A股顺势加仓] 中证1000ETF广发 11700股 (3%·S级强主干仓) @ ¥2.543",
+      "detail": "[顺势浮盈加仓] 底仓趋势延续强化 (81分) · 宽基核心：量比3.12x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.53%)（评分 81 ≥ 门槛 73，体制「标准趋势配置」自主分配约 3% 资金 ¥29,753），硬止损 -5.5% / 峰回撤 3.5% 止盈。",
+      "tone": "rose"
     },
     {
-      "id": "log-1796885317103-l4gn",
-      "time": "2026-12-10T06:48:37.103Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
+      "id": "log-1796967581656-a6c248c7",
+      "time": "2026-12-11T05:39:41.656Z",
+      "tag": "ORDER",
+      "title": "AI 自主建仓 国际复材 2000股 (4%·A级趋势短攻) @ ¥19.770",
+      "detail": "主线强股：服务端直采池 · 主力+4.49亿 · 全市场活跃 · 站稳均线 (MA5=18.77 / MA20=18.164 / 5日-4.63%)（评分 75 ≥ 门槛 73，体制「标准趋势配置」自主分配约 4% 资金 ¥39,540），硬止损 -5.5% / 峰回撤 3.5% 止盈。",
+      "tone": "rose"
     },
     {
-      "id": "log-1796885273222-6ej3",
-      "time": "2026-12-10T06:47:53.222Z",
+      "id": "log-1796967576752-4417ab3d",
+      "time": "2026-12-11T05:43:59.469Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(87分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "宁德时代(79分) / 国际复材(77分) / 长江电力(71分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885273047-6wuf",
-      "time": "2026-12-10T06:47:53.047Z",
+      "id": "log-1796967576595-35e67fad",
+      "time": "2026-12-11T05:43:59.214Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 40% → 当前仓位 12.9%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796885229342-7xj9",
-      "time": "2026-12-10T06:47:53.223Z",
+      "id": "log-1796967568521-935cb48d",
+      "time": "2026-12-11T05:42:48.828Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
+      "detail": "宁德时代 18因子行业中性化事前TCA净预期(-7bps)偏薄，暂不追单",
       "tone": "slate"
     },
     {
-      "id": "log-1796885229340-v2hk",
-      "time": "2026-12-10T06:47:09.340Z",
+      "id": "log-1796967568520-304ccd71",
+      "time": "2026-12-11T05:39:28.520Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "国光连锁(104分) / 方大特钢(99分) / 渝 开 发(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "长春燃气(104分) / 亚宝药业(104分) / 华帝股份(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796885229262-uqkl",
-      "time": "2026-12-10T06:47:09.262Z",
+      "id": "log-1796967568467-2669fee8",
+      "time": "2026-12-11T05:39:28.467Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 86% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 48% → 当前仓位 6%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796884994200-dw92",
-      "time": "2026-12-10T06:44:31.893Z",
+      "id": "log-1796967534895-62324f4d",
+      "time": "2026-12-11T05:38:54.895Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 宁德时代(86分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "宁德时代(79分) / 屹唐股份(75分) / 中科飞测(73分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796884994072-u9d5",
-      "time": "2026-12-10T06:44:31.711Z",
+      "id": "log-1796967534746-0b80fc6f",
+      "time": "2026-12-11T05:38:54.746Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
-      "detail": "情绪「震荡期」· 共振分 57 · 上涨广度 84% → 当前仓位 56.5%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 45% → 当前仓位 6%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
       "tone": "indigo"
     },
     {
-      "id": "log-1796884904557-f5us",
-      "time": "2026-12-10T06:44:31.894Z",
+      "id": "log-1796967508571-605ae7e3",
+      "time": "2026-12-11T05:38:55.848Z",
       "tag": "HOLD",
       "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤6笔），保持纪律静待复利。",
+      "detail": "宁德时代 虽盘中评分达标(77分)，但日K处于均线空头压制 (现价204.22 弱于 MA20=219.019 / MA10=209.291)，已触发「不接飞刀」技术否决",
       "tone": "slate"
     },
     {
-      "id": "log-1796884904542-qywz",
-      "time": "2026-12-10T06:41:44.542Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF招商(90分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884904418-zs9x",
-      "time": "2026-12-10T06:41:44.418Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 83% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796884873602-kk68",
-      "time": "2026-12-10T06:41:13.602Z",
+      "id": "log-1796967508570-c44c0f7d",
+      "time": "2026-12-11T05:38:28.570Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "方大特钢(99分) / 渝 开 发(99分) / 吉林敖东(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "detail": "长春燃气(104分) / 华帝股份(104分) / 亚宝药业(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
       "tone": "slate"
     },
     {
-      "id": "log-1796884873504-h4cd",
-      "time": "2026-12-10T06:41:13.504Z",
+      "id": "log-1796967508513-14e6bd24",
+      "time": "2026-12-11T05:38:28.513Z",
       "tag": "MACRO",
       "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 82% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 46% → 当前仓位 6%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
       "tone": "amber"
     },
     {
-      "id": "log-1796884817398-k9fe",
-      "time": "2026-12-10T06:41:13.604Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤4笔），保持纪律静待复利。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884816296-p28c",
-      "time": "2026-12-10T06:40:16.296Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF招商(90分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884816114-8t3b",
-      "time": "2026-12-10T06:40:16.114Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 83% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796884808618-ngkq",
-      "time": "2026-12-10T06:40:08.618Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "方大特钢(99分) / 渝 开 发(99分) / 吉林敖东(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884808091-d69j",
-      "time": "2026-12-10T06:40:08.091Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 21 · 上涨广度 82% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796884742716-yax8",
-      "time": "2026-12-10T06:40:08.619Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤4笔），保持纪律静待复利。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884741816-bc4y",
-      "time": "2026-12-10T06:39:01.816Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF招商(90分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884741654-jpqt",
-      "time": "2026-12-10T06:39:01.654Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 82% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796884689900-4tw5",
-      "time": "2026-12-10T06:38:09.900Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "方大特钢(99分) / 渝 开 发(99分) / 佐力药业(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884689816-uvrc",
-      "time": "2026-12-10T06:38:09.816Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 83% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796884632487-clpj",
-      "time": "2026-12-10T06:38:09.901Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤4笔），保持纪律静待复利。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884631666-rp9w",
-      "time": "2026-12-10T06:37:11.666Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF国泰(86分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884631529-3jsa",
-      "time": "2026-12-10T06:37:11.529Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 83% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796884566578-j3g0",
-      "time": "2026-12-10T06:37:06.404Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "方大特钢(99分) / 渝 开 发(99分) / 佐力药业(99分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884566454-l9bl",
-      "time": "2026-12-10T06:37:06.321Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 84% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796884513930-8l6s",
-      "time": "2026-12-10T06:37:06.405Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤4笔），保持纪律静待复利。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884512005-bcq3",
-      "time": "2026-12-10T06:35:12.005Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 70分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 半导体设备ETF国泰(86分)；严格过滤追高（>8.5%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884511854-d486",
-      "time": "2026-12-10T06:35:11.854Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 主升共振强攻（可满仓）（目标总仓上限 100%）",
-      "detail": "情绪「震荡期」· 共振分 90 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 100% 上限间动态调仓。",
-      "tone": "indigo"
-    },
-    {
-      "id": "log-1796884506535-ghn5",
-      "time": "2026-12-10T06:35:06.535Z",
-      "tag": "SCAN",
-      "title": "严选雷达 Top3（开仓门槛 75分）",
-      "detail": "新易盛(98分) / 海德股份(96分) / 中材节能(92分)；严格过滤追高（>5.2%）与弱势分流品种。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884506452-o3yf",
-      "time": "2026-12-10T06:35:06.452Z",
-      "tag": "MACRO",
-      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
-      "detail": "情绪「观察中」· 共振分 15 · 上涨广度 85% → 当前仓位 56.5%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
-      "tone": "amber"
-    },
-    {
-      "id": "log-1796884421445-ziai",
-      "time": "2026-12-10T06:35:06.536Z",
-      "tag": "HOLD",
-      "title": "维持现有头寸静默观望",
-      "detail": "今日已完成 7 笔主动建仓，达到当前体制单日建仓节奏上限（≤4笔），保持纪律静待复利。",
-      "tone": "slate"
-    },
-    {
-      "id": "log-1796884421445-zkvo",
-      "time": "2026-12-10T06:33:41.445Z",
+      "id": "log-1796967469888-4088268e",
+      "time": "2026-12-11T05:37:49.888Z",
       "tag": "SCAN",
       "title": "严选雷达 Top3（开仓门槛 73分）",
-      "detail": "四川长虹(92分) / 新易盛(92分) / 中微公司(84分)；严格过滤追高（>6%）与弱势分流品种。",
+      "detail": "宁德时代(79分) / 长江电力(72分) / 国际复材(69分)；严格过滤追高（>6%）与弱势分流品种。",
       "tone": "slate"
+    },
+    {
+      "id": "log-1796967469750-09ce8a17",
+      "time": "2026-12-11T05:37:49.750Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 44% → 当前仓位 6%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "tone": "indigo"
+    },
+    {
+      "id": "log-1796967448241-990d42ae",
+      "time": "2026-12-11T05:37:49.894Z",
+      "tag": "HOLD",
+      "title": "维持现有头寸静默观望",
+      "detail": "宁德时代 18因子行业中性化事前TCA净预期(-20bps)偏薄，暂不追单",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967448240-a65245c7",
+      "time": "2026-12-11T05:37:28.240Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "长春燃气(104分) / 华帝股份(104分) / 亚宝药业(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967448234-617bdafc",
+      "time": "2026-12-11T05:37:28.234Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 45% → 当前仓位 6%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796967408207-1b22dc1a",
+      "time": "2026-12-11T05:36:48.207Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 73分）",
+      "detail": "宁德时代(79分) / 长江电力(72分) / 国际复材(69分)；严格过滤追高（>6%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967408041-6d9b3066",
+      "time": "2026-12-11T05:36:48.041Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 42% → 当前仓位 6%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "tone": "indigo"
+    },
+    {
+      "id": "log-1796967390120-7b5ccd90",
+      "time": "2026-12-11T05:36:48.217Z",
+      "tag": "HOLD",
+      "title": "维持现有头寸静默观望",
+      "detail": "宁德时代 18因子行业中性化事前TCA净预期(-20bps)偏薄，暂不追单",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967390119-d4575913",
+      "time": "2026-12-11T05:36:30.119Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "长春燃气(104分) / 华帝股份(104分) / 亚宝药业(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967390021-4e47814c",
+      "time": "2026-12-11T05:36:30.021Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 44% → 当前仓位 6%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796967330315-e20c9dc7",
+      "time": "2026-12-11T05:35:30.315Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 73分）",
+      "detail": "宁德时代(79分) / 国际复材(77分) / 长江电力(72分)；严格过滤追高（>6%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967330122-a7d149c9",
+      "time": "2026-12-11T05:35:30.122Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 41% → 当前仓位 6%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "tone": "indigo"
+    },
+    {
+      "id": "log-1796967328439-b3908e21",
+      "time": "2026-12-11T05:35:30.334Z",
+      "tag": "HOLD",
+      "title": "维持现有头寸静默观望",
+      "detail": "宁德时代 18因子行业中性化事前TCA净预期(-11bps)偏薄，暂不追单",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967328438-f08ec316",
+      "time": "2026-12-11T05:35:28.438Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "长春燃气(104分) / 华帝股份(104分) / 亚宝药业(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967328300-832f3af0",
+      "time": "2026-12-11T05:35:28.300Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「观察中」· 共振分 20 · 上涨广度 44% → 当前仓位 6%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796967264045-01d6698b",
+      "time": "2026-12-11T05:34:24.045Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 73分）",
+      "detail": "宁德时代(79分) / 国际复材(77分) / 屹唐股份(75分)；严格过滤追高（>6%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967263947-275bf216",
+      "time": "2026-12-11T05:34:23.947Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 41% → 当前仓位 6%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "tone": "indigo"
+    },
+    {
+      "id": "log-1796967211204-899a6a7f",
+      "time": "2026-12-11T05:34:28.279Z",
+      "tag": "HOLD",
+      "title": "维持现有头寸静默观望",
+      "detail": "屹唐股份 与现有持仓「中证1000ETF广发」日收益相关性高达 0.79，已由相关性风控矩阵拦截",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967211011-a5776275",
+      "time": "2026-12-11T05:33:31.011Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "宁德时代(71分) / 国际复材(69分) / 长江电力(64分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796967211006-110aa8d3",
+      "time": "2026-12-11T05:33:31.006Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「观察中」· 共振分 50 · 上涨广度 -- → 当前仓位 6%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796966980880-b1c73500",
+      "time": "2026-12-11T05:32:40.544Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 73分）",
+      "detail": "亚宝药业(104分) / 长春燃气(104分) / 英联股份(104分)；严格过滤追高（>6%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966980540-c7dda701",
+      "time": "2026-12-11T05:32:40.501Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 标准趋势配置（目标总仓上限 74%）",
+      "detail": "情绪「观察中」· 共振分 50 · 上涨广度 -- → 当前仓位 6%，AI 自主在 0% 空仓至 74% 上限间动态调仓。",
+      "tone": "indigo"
+    },
+    {
+      "id": "log-1796966525595-3cb3ae86",
+      "time": "2026-12-11T05:32:42.125Z",
+      "tag": "HOLD",
+      "title": "维持现有头寸静默观望",
+      "detail": "亚宝药业 已锁定冷门潜伏高分(100分)，按纪律等待 14:35 尾盘确认未破位后再重仓接入防 T+1 骗炮",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966507289-1c4cf661",
+      "time": "2026-12-11T05:21:47.289Z",
+      "tag": "ORDER",
+      "title": "[A股顺势加仓] 中证1000ETF广发 7800股 (2%·S级强主干仓) @ ¥2.535",
+      "detail": "[顺势浮盈加仓] 底仓趋势延续强化 (82分) · 宽基核心：量比3.46x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.83%)（评分 82 ≥ 门槛 75，体制「震荡分化试探」自主分配约 2% 资金 ¥19,773），硬止损 -4.8% / 峰回撤 2.8% 止盈。",
+      "tone": "rose"
+    },
+    {
+      "id": "log-1796966417849-4a1e2207",
+      "time": "2026-12-11T05:28:14.136Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "宁德时代(79分) / 国际复材(77分) / 长江电力(73分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966417672-7b7dcc38",
+      "time": "2026-12-11T05:28:13.790Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「震荡期」· 共振分 45 · 上涨广度 37% → 当前仓位 5.9%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796966387802-6bbb4d7e",
+      "time": "2026-12-11T05:19:47.802Z",
+      "tag": "ORDER",
+      "title": "[A股顺势加仓] 中证1000ETF广发 7800股 (2%·S级强主干仓) @ ¥2.537",
+      "detail": "[顺势浮盈加仓] 底仓趋势延续强化 (82分) · 宽基核心：量比3.49x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.76%)（评分 82 ≥ 门槛 75，体制「震荡分化试探」自主分配约 2% 资金 ¥19,789），硬止损 -4.8% / 峰回撤 2.8% 止盈。",
+      "tone": "rose"
+    },
+    {
+      "id": "log-1796966337102-26d39179",
+      "time": "2026-12-11T05:21:19.583Z",
+      "tag": "HOLD",
+      "title": "维持现有头寸静默观望",
+      "detail": "宁德时代 18因子行业中性化事前TCA净预期(-11bps)偏薄，暂不追单",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966336688-6dfeca49",
+      "time": "2026-12-11T05:18:56.687Z",
+      "tag": "ORDER",
+      "title": "AI 自主建仓 中证1000ETF广发 7800股 (2%·S级强主干仓) @ ¥2.538",
+      "detail": "宽基核心：量比3.51x (放量护盘警报) · 站稳均线 (MA5=2.546 / MA20=2.513 / 5日-3.72%)（评分 82 ≥ 门槛 75，体制「震荡分化试探」自主分配约 2% 资金 ¥19,796），硬止损 -4.8% / 峰回撤 2.8% 止盈。",
+      "tone": "rose"
+    },
+    {
+      "id": "log-1796966134306-6a84fd7b",
+      "time": "2026-12-11T05:19:47.351Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "华帝股份(109分) / 长春燃气(104分) / 亚宝药业(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966134168-904f72e6",
+      "time": "2026-12-11T05:19:47.243Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「观察中」· 共振分 22 · 上涨广度 38% → 当前仓位 2%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796966034299-76739cbe",
+      "time": "2026-12-11T05:17:57.914Z",
+      "tag": "HOLD",
+      "title": "策略空仓等待中（100% 现金安全）",
+      "detail": "宁德时代 18因子行业中性化事前TCA净预期(-11bps)偏薄，暂不追单",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966034299-32ea23a2",
+      "time": "2026-12-11T05:15:02.369Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 78分）",
+      "detail": "宁德时代(80分) / 国际复材(75分) / 长江电力(73分)；严格过滤追高（>4%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966034143-ded11361",
+      "time": "2026-12-11T05:15:02.217Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 空仓防御体制（上限 15%）",
+      "detail": "一票否决项：全市场上涨广度仅 31%（赚钱效应不足） → 当前仓位 0%，禁止新开高风险头寸。",
+      "tone": "emerald"
+    },
+    {
+      "id": "log-1796966027048-dbdfe08e",
+      "time": "2026-12-11T05:13:47.048Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 75分）",
+      "detail": "华帝股份(109分) / 长春燃气(104分) / 铁龙物流(104分)；严格过滤追高（>5.2%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796966026984-cae43524",
+      "time": "2026-12-11T05:13:46.984Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 震荡分化试探（目标总仓上限 48%）",
+      "detail": "情绪「观察中」· 共振分 23 · 上涨广度 32% → 当前仓位 0%，AI 自主在 0% 空仓至 48% 上限间动态调仓。",
+      "tone": "amber"
+    },
+    {
+      "id": "log-1796965367247-53e28965",
+      "time": "2026-12-11T05:13:49.315Z",
+      "tag": "HOLD",
+      "title": "策略空仓等待中（100% 现金安全）",
+      "detail": "华帝股份 已锁定冷门潜伏高分(100分)，按纪律等待 14:35 尾盘确认未破位后再重仓接入防 T+1 骗炮",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796965367246-012b1c2e",
+      "time": "2026-12-11T05:13:15.830Z",
+      "tag": "SCAN",
+      "title": "严选雷达 Top3（开仓门槛 78分）",
+      "detail": "宁德时代(80分) / 国际复材(75分) / 长江电力(73分)；严格过滤追高（>4%）与弱势分流品种。",
+      "tone": "slate"
+    },
+    {
+      "id": "log-1796965367102-253f24f9",
+      "time": "2026-12-11T05:13:15.678Z",
+      "tag": "MACRO",
+      "title": "AI 自适应 · 空仓防御体制（上限 15%）",
+      "detail": "一票否决项：全市场上涨广度仅 31%（赚钱效应不足） → 当前仓位 0%，禁止新开高风险头寸。",
+      "tone": "emerald"
     }
   ],
   "equityCurve": [
     {
-      "date": "2026-12-07",
-      "time": "2026-12-07T15:49:34.300Z",
-      "totalAssets": 1006673.47,
-      "cash": 13100.47,
-      "marketValue": 993573,
-      "returnPct": 0.67
-    },
-    {
-      "date": "2026-12-08",
-      "time": "2026-12-08T15:16:52.662Z",
-      "totalAssets": 1004594.47,
-      "cash": 13100.47,
-      "marketValue": 991494,
-      "returnPct": 0.46
-    },
-    {
-      "date": "2026-12-09",
-      "time": "2026-12-09T15:40:22.003Z",
-      "totalAssets": 995900.47,
-      "cash": 13100.47,
-      "marketValue": 982800,
-      "returnPct": -0.41
-    },
-    {
-      "date": "2026-12-10",
-      "time": "2026-12-10T09:50:31.560Z",
-      "totalAssets": 1040414.25,
-      "cash": 452689.65,
-      "marketValue": 587724.6,
-      "returnPct": 4.04
+      "date": "2026-12-11",
+      "time": "2026-12-11T06:06:07.080Z",
+      "totalAssets": 1000823.41,
+      "cash": 811423.21,
+      "marketValue": 189400.2,
+      "returnPct": 0.08
     }
   ],
   "intradayEquityTrail": [
     {
-      "time": "2026-12-10T05:14:15.936Z",
-      "date": "2026-12-10",
-      "totalAssets": 1051189.49
+      "time": "2026-12-11T02:29:08.393Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:15:16.903Z",
-      "date": "2026-12-10",
-      "totalAssets": 1050252.99
+      "time": "2026-12-11T02:30:56.578Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:16:27.690Z",
-      "date": "2026-12-10",
-      "totalAssets": 1047041.09
+      "time": "2026-12-11T02:32:08.642Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:17:50.400Z",
-      "date": "2026-12-10",
-      "totalAssets": 1046674.59
+      "time": "2026-12-11T02:33:36.059Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:18:51.089Z",
-      "date": "2026-12-10",
-      "totalAssets": 1045742.59
+      "time": "2026-12-11T02:34:46.910Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:19:55.882Z",
-      "date": "2026-12-10",
-      "totalAssets": 1044330.19
+      "time": "2026-12-11T02:35:49.223Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:20:57.751Z",
-      "date": "2026-12-10",
-      "totalAssets": 1045307.49
+      "time": "2026-12-11T02:37:09.191Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:21:58.131Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043256.69
+      "time": "2026-12-11T02:38:14.613Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:23:04.556Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042215.09
+      "time": "2026-12-11T02:39:17.599Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:24:07.200Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042752.59
+      "time": "2026-12-11T02:40:17.733Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:25:08.237Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043349.09
+      "time": "2026-12-11T02:41:31.808Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:26:18.882Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043653.09
+      "time": "2026-12-11T02:42:43.665Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:27:52.406Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042281.09
+      "time": "2026-12-11T02:45:53.786Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:28:58.070Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043449.79
+      "time": "2026-12-11T02:47:49.467Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:30:00.360Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043279.79
+      "time": "2026-12-11T02:48:51.200Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:31:14.131Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043065.89
+      "time": "2026-12-11T02:50:54.750Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:32:21.990Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042517.89
+      "time": "2026-12-11T02:52:51.075Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:33:22.358Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042872.99
+      "time": "2026-12-11T02:55:05.168Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:34:35.520Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043418.99
+      "time": "2026-12-11T02:56:53.294Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:35:47.279Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042566.99
+      "time": "2026-12-11T02:58:40.477Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:36:47.888Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042212.49
+      "time": "2026-12-11T02:59:53.391Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:37:51.124Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042365.79
+      "time": "2026-12-11T03:01:50.085Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:39:01.091Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042433.79
+      "time": "2026-12-11T03:03:36.586Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:40:16.974Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041888.49
+      "time": "2026-12-11T03:04:43.376Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:41:20.739Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041817.99
+      "time": "2026-12-11T03:06:39.884Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:42:55.598Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041734.89
+      "time": "2026-12-11T03:09:16.135Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:44:08.091Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041750.49
+      "time": "2026-12-11T03:10:31.590Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:45:18.914Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043395.99
+      "time": "2026-12-11T03:11:48.567Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:46:19.332Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043351.29
+      "time": "2026-12-11T03:12:59.376Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:47:49.095Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043873.29
+      "time": "2026-12-11T03:14:41.627Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:49:10.256Z",
-      "date": "2026-12-10",
-      "totalAssets": 1044099.39
+      "time": "2026-12-11T03:15:43.416Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:50:45.193Z",
-      "date": "2026-12-10",
-      "totalAssets": 1044113.79
+      "time": "2026-12-11T03:18:02.387Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:51:48.391Z",
-      "date": "2026-12-10",
-      "totalAssets": 1044023.39
+      "time": "2026-12-11T03:19:50.708Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:52:49.301Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043772.19
+      "time": "2026-12-11T03:21:46.854Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:53:54.584Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042454.19
+      "time": "2026-12-11T03:24:09.967Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:55:00.824Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042279.79
+      "time": "2026-12-11T03:25:57.341Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:56:03.751Z",
-      "date": "2026-12-10",
-      "totalAssets": 1043006.79
+      "time": "2026-12-11T03:27:46.022Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:57:16.691Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042846.79
+      "time": "2026-12-11T03:29:50.887Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T05:58:44.391Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042989.29
+      "time": "2026-12-11T03:31:31.371Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:00:07.031Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042811.29
+      "time": "2026-12-11T03:32:43.436Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:01:08.946Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040533.06
+      "time": "2026-12-11T03:34:33.984Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:02:13.045Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040607.56
+      "time": "2026-12-11T04:55:14.333Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:03:44.666Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040174.76
+      "time": "2026-12-11T04:56:39.801Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:05:09.947Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040186.76
+      "time": "2026-12-11T04:58:45.645Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:06:14.554Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040877.66
+      "time": "2026-12-11T05:00:34.410Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:07:43.340Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040601.26
+      "time": "2026-12-11T05:02:47.100Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:08:48.830Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039739.86
+      "time": "2026-12-11T05:04:37.462Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:10:08.786Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039806.26
+      "time": "2026-12-11T05:06:48.192Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:11:20.442Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040074.76
+      "time": "2026-12-11T05:08:25.203Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:12:50.253Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039884.26
+      "time": "2026-12-11T05:09:35.636Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:14:07.447Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040035.85
+      "time": "2026-12-11T05:10:38.974Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:15:11.407Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040817.75
+      "time": "2026-12-11T05:11:43.171Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:16:20.773Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040638.25
+      "time": "2026-12-11T05:12:44.064Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:17:38.664Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040544.25
+      "time": "2026-12-11T05:13:44.522Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:18:49.403Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040733.85
+      "time": "2026-12-11T05:14:46.972Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:20:12.127Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040868.85
+      "time": "2026-12-11T05:15:50.976Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:21:21.307Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041414.25
+      "time": "2026-12-11T05:16:54.408Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000000
     },
     {
-      "time": "2026-12-10T06:22:41.003Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041538.65
+      "time": "2026-12-11T05:17:57.782Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000002.8
     },
     {
-      "time": "2026-12-10T06:24:06.153Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041592.25
+      "time": "2026-12-11T05:19:03.009Z",
+      "date": "2026-12-11",
+      "totalAssets": 999982.2
     },
     {
-      "time": "2026-12-10T06:25:15.321Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041798.15
+      "time": "2026-12-11T05:20:07.213Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000013.4
     },
     {
-      "time": "2026-12-10T06:26:16.317Z",
-      "date": "2026-12-10",
-      "totalAssets": 1042093.15
+      "time": "2026-12-11T05:21:11.071Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000016.2
     },
     {
-      "time": "2026-12-10T06:27:16.518Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041106.25
+      "time": "2026-12-11T05:22:13.648Z",
+      "date": "2026-12-11",
+      "totalAssets": 999969.4
     },
     {
-      "time": "2026-12-10T06:28:26.797Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041328.65
+      "time": "2026-12-11T05:23:19.184Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000039.6
     },
     {
-      "time": "2026-12-10T06:29:42.420Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041638.15
+      "time": "2026-12-11T05:24:20.020Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000086.4
     },
     {
-      "time": "2026-12-10T06:31:01.825Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040540.35
+      "time": "2026-12-11T05:25:27.154Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000133.2
     },
     {
-      "time": "2026-12-10T06:32:06.829Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040811.85
+      "time": "2026-12-11T05:27:47.969Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000086.4
     },
     {
-      "time": "2026-12-10T06:33:10.367Z",
-      "date": "2026-12-10",
-      "totalAssets": 1041009.35
+      "time": "2026-12-11T05:29:40.538Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000133.2
     },
     {
-      "time": "2026-12-10T06:35:06.449Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040922.35
+      "time": "2026-12-11T05:32:32.522Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000180
     },
     {
-      "time": "2026-12-10T06:36:06.449Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039988.45
+      "time": "2026-12-11T05:33:33.135Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000273.6
     },
     {
-      "time": "2026-12-10T06:37:11.527Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039768.05
+      "time": "2026-12-11T05:34:38.429Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000226.8
     },
     {
-      "time": "2026-12-10T06:39:01.651Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039798.45
+      "time": "2026-12-11T05:35:39.485Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000297
     },
     {
-      "time": "2026-12-10T06:40:08.086Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040141.95
+      "time": "2026-12-11T05:36:44.886Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000367.2
     },
     {
-      "time": "2026-12-10T06:41:13.499Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039514.35
+      "time": "2026-12-11T05:37:45.789Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000437.4
     },
     {
-      "time": "2026-12-10T06:43:14.070Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039780.85
+      "time": "2026-12-11T05:38:51.449Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000393.52
     },
     {
-      "time": "2026-12-10T06:44:31.708Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039953.85
+      "time": "2026-12-11T05:39:55.474Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000370.12
     },
     {
-      "time": "2026-12-10T06:46:56.969Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040272.75
+      "time": "2026-12-11T05:41:47.980Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000206.72
     },
     {
-      "time": "2026-12-10T06:48:21.091Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039838.85
+      "time": "2026-12-11T05:42:48.592Z",
+      "date": "2026-12-11",
+      "totalAssets": 999902.92
     },
     {
-      "time": "2026-12-10T06:49:37.631Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039817.25
+      "time": "2026-12-11T05:43:50.844Z",
+      "date": "2026-12-11",
+      "totalAssets": 999780.38
     },
     {
-      "time": "2026-12-10T06:51:11.180Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039517.25
+      "time": "2026-12-11T05:44:57.569Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000329.01
     },
     {
-      "time": "2026-12-10T06:52:56.021Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039742.75
+      "time": "2026-12-11T05:45:58.082Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000290.41
     },
     {
-      "time": "2026-12-10T06:54:16.647Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039561.85
+      "time": "2026-12-11T05:46:58.917Z",
+      "date": "2026-12-11",
+      "totalAssets": 999938.81
     },
     {
-      "time": "2026-12-10T06:55:35.012Z",
-      "date": "2026-12-10",
-      "totalAssets": 1039584.25
+      "time": "2026-12-11T05:48:01.777Z",
+      "date": "2026-12-11",
+      "totalAssets": 999977.41
     },
     {
-      "time": "2026-12-10T06:57:06.176Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040267.25
+      "time": "2026-12-11T05:49:05.862Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000153.21
     },
     {
-      "time": "2026-12-10T06:58:06.223Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040267.25
+      "time": "2026-12-11T05:50:11.224Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000210.41
     },
     {
-      "time": "2026-12-10T06:59:26.087Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040267.25
+      "time": "2026-12-11T05:54:05.591Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000604.81
     },
     {
-      "time": "2026-12-10T07:00:46.739Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T05:55:13.851Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000486.21
     },
     {
-      "time": "2026-12-10T07:01:59.456Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T05:56:15.436Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000153.21
     },
     {
-      "time": "2026-12-10T07:03:07.634Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T05:57:20.114Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000016.01
     },
     {
-      "time": "2026-12-10T07:04:25.001Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T05:58:23.696Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000036.01
     },
     {
-      "time": "2026-12-10T07:05:25.458Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T05:59:27.100Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000211.81
     },
     {
-      "time": "2026-12-10T07:21:27.697Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T06:00:33.101Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000333.21
     },
     {
-      "time": "2026-12-10T07:54:10.178Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T06:01:34.745Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000884.81
     },
     {
-      "time": "2026-12-10T09:19:28.175Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T06:02:39.342Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000923.41
     },
     {
-      "time": "2026-12-10T09:28:50.240Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T06:03:41.308Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000646.21
     },
     {
-      "time": "2026-12-10T09:39:23.529Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T06:04:42.778Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000764.81
     },
     {
-      "time": "2026-12-10T09:50:09.257Z",
-      "date": "2026-12-10",
-      "totalAssets": 1040414.25
+      "time": "2026-12-11T06:05:43.174Z",
+      "date": "2026-12-11",
+      "totalAssets": 1000823.41
     }
   ],
   "strategySleeves": {
@@ -1647,21 +1452,21 @@
       "label": "趋势跟踪 CTA",
       "desc": "均线多空排列、主浪顺势推进与移动回撤止盈",
       "enabled": true,
-      "weightPct": 35
+      "weightPct": 30
     },
     "breakout_momentum": {
       "id": "breakout_momentum",
       "label": "动量突破",
       "desc": "高量比放量突破、热点异动脉冲与 SS 级集中狙击",
       "enabled": true,
-      "weightPct": 30
+      "weightPct": 35
     },
     "mean_reversion": {
       "id": "mean_reversion",
       "label": "均值回归做 T",
       "desc": "RSI 偏离修复、MA20 回踩低吸与日内正 T 降本",
       "enabled": true,
-      "weightPct": 20
+      "weightPct": 10
     },
     "stealth_event": {
       "id": "stealth_event",
@@ -1674,15 +1479,15 @@
       "id": "carry_basis",
       "label": "资金费率 / 基差 Carry",
       "desc": "震荡期捕获极值资金费率贴水与期现基差套利收益",
-      "enabled": true,
-      "weightPct": 9
+      "enabled": false,
+      "weightPct": 10
     },
     "stat_arb_pairs": {
       "id": "stat_arb_pairs",
       "label": "协整配对统计套利",
       "desc": "对强相关跨品种对执行等Beta价差偏离多空回归对冲",
       "enabled": true,
-      "weightPct": 9
+      "weightPct": 10
     },
     "manual": {
       "id": "manual",
@@ -1699,42 +1504,13 @@
     "killSwitchActive": false,
     "killSwitchReason": null
   },
-  "accountabilityScore": 106,
+  "accountabilityScore": 100,
   "consecutiveLosses": 0,
-  "consecutiveWins": 2,
-  "kellyMultiplier": 1.05,
-  "postMortems": [
-    {
-      "id": "pm-A-1796882471806-s8my",
-      "time": "2026-12-10T06:01:11.805Z",
-      "market": "A",
-      "symbol": "688169.SH",
-      "name": "石头科技",
-      "sideLabel": "现货做多",
-      "leverage": 1,
-      "pnlRmb": 23732.47,
-      "roePct": 4,
-      "verdict": "TRAILING_WIN",
-      "thesis": "人工市价委托",
-      "reflection": "判断兑现，实现盈亏 +¥23,732 (+4%)；当前连胜 2 笔，凯利权重 1.05x。"
-    },
-    {
-      "id": "pm-A-1796869608675-jlxu",
-      "time": "2026-12-10T02:26:48.673Z",
-      "market": "A",
-      "symbol": "688169.SH",
-      "name": "石头科技",
-      "sideLabel": "现货做多",
-      "leverage": 1,
-      "pnlRmb": 17087.34,
-      "roePct": 4.4,
-      "verdict": "TRAILING_WIN",
-      "thesis": "人工市价委托",
-      "reflection": "判断兑现，实现盈亏 +¥17,087 (+4.4%)；当前连胜 1 笔，凯利权重 1x。"
-    }
-  ],
+  "consecutiveWins": 0,
+  "kellyMultiplier": 1,
+  "postMortems": [],
   "archivedRealizedPnl": 0,
   "archivedWinTrades": 0,
   "archivedClosedTrades": 0,
-  "updatedAt": "2026-12-10T09:50:31.560Z"
+  "updatedAt": "2026-12-11T06:06:07.080Z"
 }

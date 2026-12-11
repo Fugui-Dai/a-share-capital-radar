@@ -75,7 +75,7 @@ export default function MarketHeatmapCard({
     let cancelled = false;
     const raf = requestAnimationFrame(() => {
       setLoadingStocks(true);
-      fetch('/api/market/quant-pool', { cache: 'no-store' })
+      fetch('/api/market/quant-pool', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
           if (!cancelled && Array.isArray(json?.stocks)) {

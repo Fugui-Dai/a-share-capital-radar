@@ -237,6 +237,7 @@ function StockDeepModalInner({
           cachedDetail
             ? Promise.resolve(cachedDetail)
             : fetch(`/api/holdings/history?tsCode=${encodeURIComponent(tsCode)}`, {
+                signal: AbortSignal.timeout(8_000),
                 cache: 'no-store',
               })
                 .then(async (res) => {
@@ -269,6 +270,7 @@ function StockDeepModalInner({
           cachedTrace
             ? Promise.resolve(cachedTrace)
             : fetch(`/api/trace/stock?tsCode=${encodeURIComponent(tsCode)}`, {
+                signal: AbortSignal.timeout(8_000),
                 cache: 'no-store',
               })
                 .then(async (res) => {

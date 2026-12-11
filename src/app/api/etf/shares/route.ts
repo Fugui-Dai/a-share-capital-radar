@@ -176,6 +176,7 @@ async function fetchSseSharesForDate(
         Referer: 'https://www.sse.com.cn/',
         'User-Agent': 'Mozilla/5.0',
       },
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return map;
     const json = await res.json();
@@ -198,7 +199,7 @@ async function fetchSzseFallbackShare(
   try {
     const res = await fetch(
       `https://fundmobapi.eastmoney.com/FundMNewApi/FundMNBasicInformation?FCODE=${code}&deviceid=123&plat=Android&product=EFund&version=6.5.5`,
-      { cache: 'no-store' }
+      { cache: 'no-store', signal: AbortSignal.timeout(8_000) }
     );
     if (!res.ok) return { sharesYi: 0, date: '' };
     const json = await res.json();
@@ -221,7 +222,7 @@ async function fetchPingzhongMeta(code: string): Promise<{
   try {
     const res = await fetch(
       `https://fund.eastmoney.com/pingzhongdata/${code}.js`,
-      { cache: 'no-store' }
+      { cache: 'no-store', signal: AbortSignal.timeout(8_000) }
     );
     if (!res.ok) {
       return {

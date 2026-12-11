@@ -98,7 +98,13 @@ export function LiveFlashNumber({
     };
 
     rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      // 动画被中途取消（React StrictMode 开发态的二次挂载、或数值快速连续变化）时，
+      // 把基准回退到当前已显示的值，保证下一次 effect 会继续滚动到真实值，
+      // 否则首屏 96% 起点会永久停留（如 ¥100万 显示成 96.0万）。
+      if (displayRef.current !== value) prevValRef.current = displayRef.current;
+    };
   }, [value, roll, flash, durationMs, animateOnMount]);
 
   const flashCls =

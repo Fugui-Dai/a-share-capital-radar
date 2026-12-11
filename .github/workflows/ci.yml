@@ -1,0 +1,58 @@
+name: CI
+
+# 每次 push / pull_request 都跑一遍全量质量门禁：
+# 单测 -> TypeScript 严格类型检查 -> ESLint -> 生产构建 (next build)。
+on:
+  push:
+  pull_request:
+
+# 同一分支的新提交会取消上一次仍在跑的构建，避免排队浪费额度。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    name: Quality Gate (test / typecheck / lint / build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # 关闭 Next.js 匿名遥测，并让构建按 CI 模式输出（非交互、完整日志）。
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+      # 桌面端依赖 electron，但 CI 只跑网页端门禁，不下载 ~120MB 的 Chromium 二进制。
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        # 优先严格按 package-lock.json 安装；lockfile 与 package.json 不同步时回退到 npm install。
+        run: npm ci || npm install
+
+      - name: Unit tests (vitest)
+        run: npx vitest run
+
+      - name: TypeScript check (tsc --noEmit)
+        # --incremental false：避免 CI 上复用陈旧 tsbuildinfo 掩盖真实类型错误。
+        run: npx tsc --noEmit --incremental false
+
+      - name: Lint (eslint)
+        run: npm run lint
+
+      - name: Production build (next build)
+        # 项目启用了 cacheComponents，构建需要可写的 .next 目录；GitHub 托管的 runner 满足该条件。
+        # 不要引入 --turbo 等未经验证的构建参数。
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          CI: "true"

@@ -1,6 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
 import { getTenantDataDir, tenantScopedKey } from './tenant-context';
+import { atomicReplaceFile, quarantineCorruptLedger } from './ledger-file-io';
+import { withFileLock, isLockHeldByCurrentContext, FileLockReentrancyError } from './file-lock';
 import { isEtfTsCode, type LiveQuoteSnapshot } from './live-quotes';
 import {
   calcTradeRMultiple,
@@ -40,10 +43,17 @@ const paperBakFile = () => path.join(getTenantDataDir(), 'paper-account.bak.json
 const globalLockKey = '__paperAccountWriteQueue__' as const;
 
 export function withPaperAccountLock<T>(task: () => Promise<T>): Promise<T> {
+  // 同上下文重入会永久自锁（Promise 链在等自己），直接拒绝而不是挂死
+  if (isLockHeldByCurrentContext('paper-account')) {
+    return Promise.reject(new FileLockReentrancyError('paper-account'));
+  }
   const g = globalThis as unknown as Record<string, Promise<unknown> | undefined>;
   const key = tenantScopedKey(globalLockKey);
   const prev = g[key] ?? Promise.resolve();
-  const next = prev.catch(() => undefined).then(() => task());
+  // 进程内队列 + 跨进程文件锁：防止 dev 与 start 两进程并行时互相覆盖账本。
+  // 锁目录在此处同步解析，避免依赖异步链上的租户上下文丢失。
+  const lockDir = getTenantDataDir();
+  const next = prev.catch(() => undefined).then(() => withFileLock('paper-account', task, lockDir));
   g[key] = next;
   next.finally(() => {
     if (g[key] === next) delete g[key];
@@ -64,15 +74,19 @@ export function getShanghaiDateStr(now: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-export function createDefaultPaperAccount(initialCapital = 1_000_000): PaperAccountState {
+export function createDefaultPaperAccount(
+  initialCapital = 1_000_000,
+  options?: { autoPilotEnabled?: boolean }
+): PaperAccountState {
   const nowIso = new Date().toISOString();
   const today = getShanghaiDateStr();
+  const autoPilotEnabled = options?.autoPilotEnabled ?? true;
   return {
     version: 2,
     initialCapital,
     cash: initialCapital,
     peakAssets: initialCapital,
-    autoPilotEnabled: true,
+    autoPilotEnabled,
     riskProfile: 'balanced',
     lastAutopilotAt: null,
     positions: [],
@@ -84,8 +98,12 @@ export function createDefaultPaperAccount(initialCapital = 1_000_000): PaperAcco
         id: `log-init-${Date.now()}`,
         time: nowIso,
         tag: 'MACRO',
-        title: '华尔街 AI 操盘手已接管待命（4大策略簇 · 混合凯利 · OMS风控）',
-        detail: `初始本金 ¥${initialCapital.toLocaleString('zh-CN')} 已落盘；AI 4 大策略簇协同人工限价/条件单执行全市场交易，并对每笔成交计算滑点与 MAE/MFE 归因。`,
+        title: autoPilotEnabled
+          ? '华尔街 AI 操盘手已接管待命（4大策略簇 · 混合凯利 · OMS风控）'
+          : '账户已重建 · AI 托管处于暂停态（需人工确认后再接管）',
+        detail: autoPilotEnabled
+          ? `初始本金 ¥${initialCapital.toLocaleString('zh-CN')} 已落盘；AI 4 大策略簇协同人工限价/条件单执行全市场交易，并对每笔成交计算滑点与 MAE/MFE 归因。`
+          : `初始本金 ¥${initialCapital.toLocaleString('zh-CN')} 已落盘；托管默认暂停，防止初始化后立即被自动开仓覆盖。人工可在顶栏开关恢复 AI 巡检。`,
         tone: 'indigo',
       },
     ],
@@ -241,6 +259,8 @@ export function readPaperAccount(): PaperAccountState {
     return fresh;
   }
 
+  // 主文件与备份都无法解析：先把损坏现场隔离留档，避免后续写盘把唯一的原始账本覆盖掉。
+  quarantineCorruptLedger([paperFile(), paperBakFile()]);
   return createDefaultPaperAccount(1_000_000);
 }
 
@@ -314,16 +334,7 @@ export function writePaperAccount(state: PaperAccountState): PaperAccountState {
     .toString(36)
     .slice(2, 6)}.tmp`;
   fs.writeFileSync(tmpFile, payload, 'utf-8');
-  try {
-    fs.renameSync(tmpFile, paperFile());
-  } catch {
-    fs.copyFileSync(tmpFile, paperFile());
-    try {
-      fs.unlinkSync(tmpFile);
-    } catch {
-      // ignore cleanup error
-    }
-  }
+  atomicReplaceFile(tmpFile, paperFile());
   return next;
 }
 
@@ -395,7 +406,7 @@ export function appendDecisionLog(
   }
 
   const log: PaperDecisionLog = {
-    id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `log-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: nowIso,
     ...entry,
   };
@@ -878,7 +889,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     }
 
     const fill: PaperTradeFill = {
-      id: `fill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `fill-${Date.now()}-${randomUUID().slice(0, 8)}`,
       time: nowIso,
       date: today,
       actor,
@@ -1107,7 +1118,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     }
 
     const fill: PaperTradeFill = {
-      id: `fill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `fill-${Date.now()}-${randomUUID().slice(0, 8)}`,
       time: nowIso,
       date: today,
       actor,
@@ -1233,7 +1244,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     });
     const roePct = releaseMargin > 0 ? Number(((realizedPnl / releaseMargin) * 100).toFixed(1)) : 0;
     const fill: PaperTradeFill = {
-      id: `fill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `fill-${Date.now()}-${randomUUID().slice(0, 8)}`,
       time: nowIso,
       date: today,
       actor,
@@ -1263,7 +1274,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
     };
 
     const pm: AccountabilityPostMortem = {
-      id: `pm-A-short-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `pm-A-short-${Date.now()}-${randomUUID().slice(0, 8)}`,
       time: nowIso,
       market: 'A',
       symbol: tsCode,
@@ -1384,7 +1395,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
   });
 
   const fill: PaperTradeFill = {
-    id: `fill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `fill-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: nowIso,
     date: today,
     actor,
@@ -1458,7 +1469,7 @@ export function executePaperOrder(params: ExecuteOrderParams): ExecuteOrderResul
   }
 
   const pm: AccountabilityPostMortem = {
-    id: `pm-A-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `pm-A-${Date.now()}-${randomUUID().slice(0, 8)}`,
     time: nowIso,
     market: 'A',
     symbol: tsCode,

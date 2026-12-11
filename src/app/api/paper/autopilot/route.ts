@@ -1,6 +1,7 @@
 import { withTenantRoute } from '@/lib/tenant-route';
 import { NextRequest, NextResponse } from 'next/server';
-import { isAShareTradingSession } from '@/lib/ashare-time';
+import { isAShareAutoTradingSession, isAShareTradingSession } from '@/lib/ashare-time';
+import { getAShareCalendarStatus, uncoveredCalendarReason } from '@/lib/trading-calendar';
 import { fetchAShareQuantPool } from '@/lib/eastmoney-etf';
 import { fetchBatchLiveQuotes } from '@/lib/live-quotes';
 import {
@@ -25,8 +26,21 @@ async function handlePOST(req: NextRequest) {
     }
     const force = Boolean(body?.force);
     const account = readPaperAccount();
+    // 交易日历 + 盘中时段是硬约束：force 只允许绕过 25s 冷却与 autoPilotEnabled，
+    // **不得**绕过休市日 / 未覆盖年份 / 午休盘前盘后——否则「立即执行一次」会按陈旧价开仓。
+    const calendar = getAShareCalendarStatus();
+    const calendarPaused = !calendar.yearCovered;
+    const calendarBlocked = calendarPaused || !calendar.isTradingDay;
+    const sessionBlocked = !isAShareTradingSession();
+    const skipReason = calendarBlocked
+      ? calendarPaused
+        ? uncoveredCalendarReason()
+        : `今日休市（${calendar.holidayName ?? '非交易日'}），AI 不得开仓`
+      : sessionBlocked
+        ? '当前非 A 股连续交易时段（盘前 / 午休 / 盘后），AI 不得开仓'
+        : null;
 
-    if (!force && (!account.autoPilotEnabled || !isAShareTradingSession())) {
+    if (calendarBlocked || sessionBlocked || (!force && !account.autoPilotEnabled)) {
       const targetCodes = Array.from(
         new Set([
           ...account.positions.map((p) => p.tsCode),
@@ -34,7 +48,7 @@ async function handlePOST(req: NextRequest) {
         ])
       );
       const heldQuotes = await fetchBatchLiveQuotes(targetCodes);
-      if (isAShareTradingSession()) {
+      if (!calendarBlocked && isAShareAutoTradingSession()) {
         const omsOutcome = await withPaperAccountLock(async () => {
           const latest = readPaperAccount();
           const matched = matchPendingPaperOrders(latest, heldQuotes);
@@ -55,10 +69,19 @@ async function handlePOST(req: NextRequest) {
           skipped: true,
           executedCount: omsOutcome.filledCount,
           summary: omsOutcome.summary,
+          calendarPaused,
+          skipReason,
         });
       }
       const summary = repricePaperAccount(account, heldQuotes);
-      return NextResponse.json({ ok: true, skipped: true, executedCount: 0, summary });
+      return NextResponse.json({
+        ok: true,
+        skipped: true,
+        executedCount: 0,
+        summary,
+        calendarPaused,
+        skipReason,
+      });
     }
 
     // Enforce anti-churn cooldown (25s) for 30s background auto ticks
@@ -67,7 +90,14 @@ async function handlePOST(req: NextRequest) {
       if (elapsedMs < 25_000) {
         const heldQuotes = await fetchBatchLiveQuotes(account.positions.map((p) => p.tsCode));
         const summary = repricePaperAccount(account, heldQuotes);
-        return NextResponse.json({ ok: true, skipped: true, executedCount: 0, summary });
+        return NextResponse.json({
+          ok: true,
+          skipped: true,
+          executedCount: 0,
+          summary,
+          calendarPaused,
+          skipReason,
+        });
       }
     }
 
@@ -132,29 +162,49 @@ async function handlePOST(req: NextRequest) {
     ];
     const quotesMap = await fetchBatchLiveQuotes(allCodes);
 
-    const hydratedEtfs = etfCandidates.map((e) => {
+    // 客户端提交的价格不可信：服务端拿不到实时报价的客户端候选直接剔除，绝不回落到 body 内的 price。
+    // 无实时报价时，仅允许使用服务端漏斗快照自带的价格。
+    const clientCodes = new Set<string>([...clientEtfs, ...clientStocks].map((c) => c.tsCode));
+    const serverPoolPx = new Map<string, { price: number; changePct: number }>();
+    for (const pe of [...poolSnap.etfs, ...poolSnap.stocks]) {
+      if (Number.isFinite(pe.price) && pe.price > 0) {
+        serverPoolPx.set(pe.tsCode, { price: pe.price, changePct: pe.changePct });
+      }
+    }
+
+    const hydratedEtfs = etfCandidates.flatMap((e) => {
       const live = quotesMap.get(e.tsCode);
-      return live && live.price > 0
-        ? { ...e, price: live.price, changePct: live.changePct, name: live.name || e.name }
-        : e;
+      if (live && live.price > 0) {
+        return [{ ...e, price: live.price, changePct: live.changePct, name: live.name || e.name }];
+      }
+      if (!clientCodes.has(e.tsCode)) return [e];
+      const srv = serverPoolPx.get(e.tsCode);
+      return srv ? [{ ...e, price: srv.price, changePct: srv.changePct }] : [];
     });
 
-    const hydratedStocks = stockCandidates.map((s) => {
+    const hydratedStocks = stockCandidates.flatMap((s) => {
       const live = quotesMap.get(s.tsCode);
-      return live && live.price > 0
-        ? {
+      if (live && live.price > 0) {
+        return [
+          {
             ...s,
             price: live.price,
             changePct: live.changePct,
             name: live.name || s.name,
             mainNetYi: live.mainNetYi ?? s.mainNetYi,
             superLargeYi: live.superLargeYi ?? s.superLargeYi,
-          }
-        : s;
+          },
+        ];
+      }
+      if (!clientCodes.has(s.tsCode)) return [s];
+      const srv = serverPoolPx.get(s.tsCode);
+      return srv ? [{ ...s, price: srv.price, changePct: srv.changePct }] : [];
     });
 
     const telemetry: TraderTelemetryInput = {
-      force,
+      // 风险门控（数据新鲜度 / 噪声窗口 / 时段）不得被「立即执行一次」绕过，
+      // force 仅用于路由层的冷却与托管开关。
+      force: false,
       cautionLevel:
         body?.cautionLevel === 'evacuate' || body?.cautionLevel === 'caution'
           ? body.cautionLevel
@@ -198,7 +248,7 @@ async function handlePOST(req: NextRequest) {
 
     const result = await withPaperAccountLock(async () => {
       const latestAccount = readPaperAccount();
-      if (!force && (!latestAccount.autoPilotEnabled || !isAShareTradingSession())) {
+      if (calendarBlocked || sessionBlocked || (!force && !latestAccount.autoPilotEnabled)) {
         const heldQuotes = await fetchBatchLiveQuotes(latestAccount.positions.map((p) => p.tsCode));
         return { skipped: true as const, executedCount: 0, summary: repricePaperAccount(latestAccount, heldQuotes) };
       }
@@ -240,6 +290,8 @@ async function handlePOST(req: NextRequest) {
       skipped: result.skipped,
       executedCount: result.executedCount,
       summary: result.summary,
+      calendarPaused,
+      skipReason,
     });
   } catch (err) {
     return NextResponse.json(

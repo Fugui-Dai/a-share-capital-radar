@@ -89,7 +89,7 @@ export default function StrategyLabWorkspace({
   useEffect(() => {
     if (!isA) return;
     let cancelled = false;
-    fetch('/api/market/quant-pool')
+    fetch('/api/market/quant-pool', { signal: AbortSignal.timeout(8_000) })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (!cancelled && json && Array.isArray(json.stocks)) {
@@ -250,6 +250,7 @@ export default function StrategyLabWorkspace({
     try {
       if (isA && !applyToAllGlobal) {
         const res = await fetch('/api/paper/trade', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -262,6 +263,7 @@ export default function StrategyLabWorkspace({
         await onRefreshA();
       } else {
         const res = await fetch('/api/paper/global', {
+          signal: AbortSignal.timeout(30_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -331,6 +333,7 @@ export default function StrategyLabWorkspace({
         };
         const hasAnyRule = Object.values(screeningRules).some((v) => v !== null);
         const res = await fetch('/api/paper/backtest', {
+          signal: AbortSignal.timeout(60_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -362,7 +365,7 @@ export default function StrategyLabWorkspace({
 
   const loadTrainedModels = useCallback(async () => {
     try {
-      const res = await fetch('/api/paper/train', { cache: 'no-store' });
+      const res = await fetch('/api/paper/train', { signal: AbortSignal.timeout(60_000), cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json?.ok) {
         setTrainedModels(json.models ?? {});
@@ -387,6 +390,7 @@ export default function StrategyLabWorkspace({
     setTrainBatchSummary(null);
     try {
       const res = await fetch('/api/paper/train', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ market: mkt }),
@@ -421,7 +425,7 @@ export default function StrategyLabWorkspace({
 
   const loadEvolution = useCallback(async () => {
     try {
-      const res = await fetch('/api/paper/evolution', { cache: 'no-store' });
+      const res = await fetch('/api/paper/evolution', { signal: AbortSignal.timeout(60_000), cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json?.ok) {
         setEvoProfiles(json.profiles);
@@ -453,6 +457,7 @@ export default function StrategyLabWorkspace({
     setSweepError(null);
     try {
       const res = await fetch('/api/paper/param-sweep', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ market: mkt }),
@@ -470,7 +475,7 @@ export default function StrategyLabWorkspace({
   const loadCorrelation = useCallback(async (mkt: AllMarketTabId | 'ALL') => {
     setCorrLoading(true);
     try {
-      const res = await fetch(`/api/paper/correlation?market=${encodeURIComponent(mkt)}`, { cache: 'no-store' });
+      const res = await fetch(`/api/paper/correlation?market=${encodeURIComponent(mkt)}`, { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json?.ok) {
         setCorrData({
@@ -502,6 +507,7 @@ export default function StrategyLabWorkspace({
     setEvoNote(null);
     try {
       const res = await fetch('/api/paper/evolution', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'SHADOW_PROMOTE', market: activeMarket }),
@@ -522,6 +528,7 @@ export default function StrategyLabWorkspace({
     setEvoNote(null);
     try {
       const res = await fetch('/api/paper/evolution', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'ROLLBACK', market: activeMarket }),
@@ -547,10 +554,10 @@ export default function StrategyLabWorkspace({
       <div className="relative overflow-hidden rounded-2xl border border-sky-400/25 bg-[#070c16] shadow-[0_18px_50px_-24px_rgba(56,189,248,0.4)]">
         {/* Top 1px Specular Rim Highlight matching generated artwork */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/70 to-transparent" />
-        {/* Ambient Nano Banana Artwork Background */}
+        {/* Ambient Nano Banana Artwork Background（WebP 38KB，原 JPEG 477KB） */}
         <div
           className="pointer-events-none absolute inset-0 bg-cover bg-right bg-no-repeat opacity-45"
-          style={{ backgroundImage: "url('/images/strategy-cockpit-hero.jpg')" }}
+          style={{ backgroundImage: "url('/images/strategy-cockpit-hero.webp')" }}
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060a13]/96 via-[#080f1d]/84 to-[#070c16]/55" />
 
@@ -1680,8 +1687,9 @@ export default function StrategyLabWorkspace({
             {sweepData && (
               <span className="rounded bg-white/[0.06] px-2 py-0.5 font-mono text-xs text-sky-200">
                 {sweepData.symbol} · {sweepData.barCount}根日K ·{' '}
-                {sweepData.engine === 'python-vectorbt-sidecar'
-                  ? 'Python VectorBT Sidecar'
+                {sweepData.engine === 'python-vectorbt-sidecar' ||
+                sweepData.engine === 'builtin-numpy-sweep'
+                  ? 'Python 研究 Sidecar'
                   : 'Native TS 向量引擎'}
               </span>
             )}
@@ -1785,7 +1793,7 @@ export default function StrategyLabWorkspace({
           </div>
         ) : (
           <div className="flex h-20 items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#090d14] text-xs text-slate-400">
-            点击右上角「运行 25 组参数高原扫描」，检验当前市场策略是否处于稳健参数高原（配置 QUANT_ENGINE_URL 时自动桥接 Python VectorBT Sidecar）
+            点击右上角「运行 25 组参数高原扫描」，检验当前市场策略是否处于稳健参数高原（配置 QUANT_ENGINE_URL 时自动桥接 Python 研究 Sidecar）
           </div>
         )}
       </div>

@@ -338,6 +338,7 @@ export default function CapitalTraceCenter({
     const t = setTimeout(async () => {
       try {
         const r = await fetch(`/api/market/search?q=${encodeURIComponent(q)}`, {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         if (r.ok && !cancelled) {
@@ -363,7 +364,7 @@ export default function CapitalTraceCenter({
       try {
         const r = await fetch(
           `/api/trace/stock?tsCode=${encodeURIComponent(activeTsCode)}`,
-          { cache: 'no-store' }
+          { signal: AbortSignal.timeout(8_000), cache: 'no-store' }
         );
         const body = await r.json().catch(() => null);
         if (!cancelled) {
@@ -402,6 +403,7 @@ export default function CapitalTraceCenter({
         const qs = new URLSearchParams({ range: sectorRange });
         if (activeSectorCode) qs.set('bankuai', activeSectorCode);
         const r = await fetch(`/api/trace/sector?${qs.toString()}`, {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         const body = await r.json().catch(() => null);

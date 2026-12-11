@@ -1,3 +1,4 @@
+import { getDataRoot } from './tenant-context';
 import fs from 'fs';
 import path from 'path';
 import type { AllMarketTabId } from './global-markets';
@@ -109,7 +110,7 @@ export interface QuantModelStore {
   models: Partial<Record<AllMarketTabId, QuantTrainedMarketModel>>;
 }
 
-const MODELS_FILE = path.join(process.cwd(), 'data', 'quant-models.json');
+const MODELS_FILE = path.join(getDataRoot(), 'quant-models.json');
 
 function writeModelsAtomic(store: QuantModelStore): void {
   const dir = path.dirname(MODELS_FILE);

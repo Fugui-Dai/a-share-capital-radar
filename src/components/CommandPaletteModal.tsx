@@ -104,6 +104,7 @@ export default function CommandPaletteModal({
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/market/search?q=${encodeURIComponent(q)}`, {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         if (!cancelled && res.ok) {

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { isAShareTradingSession } from './ashare-time';
+import { isAShareAutoTradingSession } from './ashare-time';
 import { fetchAShareQuantPool } from './eastmoney-etf';
 import { getGlobalMarketFeedBundle } from './global-market-feeds';
 import { GLOBAL_MARKET_IDS } from './global-markets';
@@ -19,7 +19,7 @@ import {
 import { fetchMarketUnlockAlerts } from './market-unlocks';
 import { maybeRunScheduledAutoLearning } from './auto-learning-orchestrator';
 import { getCachedNewsHeadlines } from './news-catalyst';
-import { OWNER_TENANT_ID, runWithTenant } from './tenant-context';
+import { OWNER_TENANT_ID, runWithTenant, getDataRoot } from './tenant-context';
 import type { CautionLevel } from './caution-signal';
 import {
   readPaperAccount,
@@ -49,7 +49,7 @@ interface DaemonState extends ServerAutopilotDaemonStatus {
 }
 
 const daemonKey = '__quantServerAutopilotDaemon__' as const;
-const DAEMON_STATE_FILE = path.join(process.cwd(), 'data', 'server-daemon-state.json');
+const DAEMON_STATE_FILE = path.join(getDataRoot(), 'server-daemon-state.json');
 
 export function loadPersistedDaemonState(filePath = DAEMON_STATE_FILE): Partial<ServerAutopilotDaemonStatus> | null {
   try {
@@ -223,7 +223,7 @@ async function runAuthoritativeServerTickForOwner(): Promise<{
     totalExecuted += globalRes;
 
     // 2. A-Share authoritative server tick when CST session is active
-    if (isAShareTradingSession()) {
+    if (isAShareAutoTradingSession()) {
       const [poolSnap, wholeBreadth, sentimentPool, fourTier, unlocksPayload] = await Promise.all([
         fetchAShareQuantPool().catch(() => ({ etfs: [], stocks: [] })),
         fetchAShareMarketBreadth().catch(() => undefined),
@@ -326,6 +326,8 @@ async function runAuthoritativeServerTickForOwner(): Promise<{
 
       const aExec = await withPaperAccountLock(async () => {
         const latest = readPaperAccount();
+        // 托管暂停时守护进程不得越权开仓（与 /api/paper/autopilot 的守卫保持一致）
+        if (!latest.autoPilotEnabled) return 0;
         const cycleRes = await runWallStreetQuantCycle(latest, quotesMap, telemetry);
         writePaperAccount({
           ...cycleRes.summary,

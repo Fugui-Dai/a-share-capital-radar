@@ -1,3 +1,4 @@
+import { getDataRoot } from './tenant-context';
 /**
  * Autonomous & One-Click Full-Market Quant Learning Orchestrator.
  * Connects:
@@ -46,13 +47,13 @@ export interface AutoLearningState {
   intervalHours: number;
   inProgress: boolean;
   lastRunAt: string | null;
-  lastSource: 'AUTO' | 'ONE_CLICK' | null;
+  lastSource: 'AUTO' | 'ONE_CLICK' | 'RESET' | null;
   nextScheduledAt: string | null;
   lastSummary: string;
   outcomes: AutoLearnMarketOutcome[];
 }
 
-const AUTO_LEARN_STATE_FILE = path.join(process.cwd(), 'data', 'auto-learning-state.json');
+const AUTO_LEARN_STATE_FILE = path.join(getDataRoot(), 'auto-learning-state.json');
 const DEFAULT_INTERVAL_HOURS = 6;
 
 const globalKey = '__autoLearningInFlight__' as const;
@@ -127,6 +128,31 @@ function writeAutoLearningState(state: AutoLearningState): void {
   } catch {
     // ignore persistence errors
   }
+}
+
+/**
+ * 全盘初始化后重启自动学习计时：
+ * 状态文件被清空时 `lastRunAt` 为 null，调度器会把 `lastMs` 当作 0 而立刻跑一轮，
+ * 结果刚清空的学习日志与模型会在 1 分钟内被重新写回。这里把计时起点设为当前时刻，
+ * 保证「出厂态」能维持完整的 6 小时窗口，同时不改变用户对自动学习开关的选择。
+ */
+export function restartAutoLearningClock(reason = '系统全盘初始化'): AutoLearningState {
+  const prev = readAutoLearningState();
+  const intervalHours = prev.intervalHours || DEFAULT_INTERVAL_HOURS;
+  const nowIso = new Date().toISOString();
+  const next: AutoLearningState = {
+    version: 1,
+    enabled: prev.enabled,
+    intervalHours,
+    inProgress: false,
+    lastRunAt: nowIso,
+    lastSource: 'RESET',
+    nextScheduledAt: new Date(Date.now() + intervalHours * 3600_000).toISOString(),
+    lastSummary: `${reason}：自动学习计时已重置，下一轮将在 ${intervalHours} 小时后触发`,
+    outcomes: [],
+  };
+  writeAutoLearningState(next);
+  return next;
 }
 
 /**

@@ -285,6 +285,7 @@ async function callTushare(
       params,
       fields: fields || '',
     }),
+    signal: AbortSignal.timeout(8_000),
   });
 
   if (!res.ok) {

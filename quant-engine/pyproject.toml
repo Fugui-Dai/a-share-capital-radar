@@ -1,7 +1,7 @@
 [project]
 name = "a-share-quant-engine"
-version = "0.1.0"
-description = "Institutional Python sidecar for a-share-capital-radar: VectorBT parameter sweep, Qlib alpha research, and NautilusTrader live/paper execution bridge."
+version = "0.2.0"
+description = "Research-only FastAPI sidecar for a-share-capital-radar: causal parameter sweeps with an explicit A-share cost model. No broker connectivity."
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115.0",
@@ -11,11 +11,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-research = [
-  "pandas>=2.2.0",
-  "vectorbt>=0.26.2",
-  "pyqlib>=0.9.5",
-]
-engine = [
-  "nautilus_trader>=1.205.0",
+dev = [
+  "pytest>=8.0.0",
+  "httpx>=0.27.0",
 ]

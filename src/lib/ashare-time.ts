@@ -1,3 +1,5 @@
+import { getAShareCalendarStatus } from './trading-calendar';
+
 /**
  * Maps an A-share intraday HH:mm or HHmm timestamp onto [0, 1] across the
  * fixed 240-minute trading session (09:30-11:30 = 0..0.5, 13:00-15:00 = 0.5..1).
@@ -48,12 +50,11 @@ export function formatHHMM(rawTime: string): string {
 }
 
 /**
- * Checks whether Beijing date is a weekday (Mon-Fri, potential A-share trading day).
+ * Checks whether the Beijing date is an actual A-share trading day
+ * (weekday AND not an exchange holiday). Holiday data lives in `trading-calendar.ts`.
  */
 export function isAShareTradingDay(now: Date = new Date()): boolean {
-  const bj = new Date(now.getTime() + 8 * 3600 * 1000);
-  const day = bj.getUTCDay();
-  return day !== 0 && day !== 6;
+  return getAShareCalendarStatus(now).isTradingDay;
 }
 
 /**
@@ -99,6 +100,17 @@ export function isAShareTradingSession(now: Date = new Date()): boolean {
   const bj = new Date(now.getTime() + 8 * 3600 * 1000);
   const mins = bj.getUTCHours() * 60 + bj.getUTCMinutes();
   return (mins >= 9 * 60 + 15 && mins <= 11 * 60 + 35) || (mins >= 12 * 60 + 55 && mins <= 15 * 60 + 5);
+}
+
+/**
+ * 自动交易门控：在 `isAShareTradingSession` 之上叠加「交易日历必须已覆盖当年」的硬约束。
+ *
+ * 未覆盖年份（官方休市安排尚未入库）时 fail-closed：宁可暂停 AI 开仓，也不能在
+ * 未知假期按陈旧收盘价撮合。人工委托不受此函数影响（走限价挂单）。
+ */
+export function isAShareAutoTradingSession(now: Date = new Date()): boolean {
+  if (!getAShareCalendarStatus(now).yearCovered) return false;
+  return isAShareTradingSession(now);
 }
 
 /**

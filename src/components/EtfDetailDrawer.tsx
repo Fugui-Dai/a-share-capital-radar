@@ -61,6 +61,7 @@ export default function EtfDetailDrawer({
       setDetailError(null);
       try {
         const res = await fetch(`/api/etf/detail?symbol=${symbol}`, {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         if (res.ok) {

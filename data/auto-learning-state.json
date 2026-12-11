@@ -3,82 +3,82 @@
   "enabled": true,
   "intervalHours": 6,
   "inProgress": false,
-  "lastRunAt": "2026-12-10T09:51:25.027Z",
+  "lastRunAt": "2026-12-11T02:14:12.201Z",
   "lastSource": "ONE_CLICK",
-  "nextScheduledAt": "2026-12-10T15:51:25.027Z",
-  "lastSummary": "一键全市场学习完成：8/8 市场训练成功，3 个进入灰度/冠军晋级，日度复盘已归档",
+  "nextScheduledAt": "2026-12-11T08:14:12.201Z",
+  "lastSummary": "一键全市场学习完成：3/8 市场训练成功，0 个进入灰度/冠军晋级，日度复盘已归档",
   "outcomes": [
     {
       "market": "A",
       "ok": true,
-      "sampleCount": 3021,
-      "oosIC": 0.057,
-      "fdrSignificantCount": 5,
-      "governanceAction": "CANARY_ACTIVE",
-      "note": "15% 灰度赛马跟踪中 · OOS IC 0.057"
+      "sampleCount": 2100,
+      "oosIC": -0.024,
+      "fdrSignificantCount": 0,
+      "governanceAction": "KEEP_CHAMPION",
+      "note": "OOS IC -0.024 · 真因子 0"
     },
     {
       "market": "HK",
-      "ok": true,
-      "sampleCount": 1638,
-      "oosIC": -0.17,
-      "fdrSignificantCount": 1,
-      "governanceAction": "KEEP_CHAMPION",
-      "note": "OOS IC -0.170 · 真因子 1"
+      "ok": false,
+      "sampleCount": 0,
+      "oosIC": null,
+      "fdrSignificantCount": 0,
+      "governanceAction": "SKIPPED",
+      "note": "样本仅 0 条，暂跳过"
     },
     {
       "market": "US",
-      "ok": true,
-      "sampleCount": 1651,
-      "oosIC": 0.018,
-      "fdrSignificantCount": 3,
-      "governanceAction": "KEEP_CHAMPION",
-      "note": "OOS IC 0.018 · 真因子 3"
+      "ok": false,
+      "sampleCount": 0,
+      "oosIC": null,
+      "fdrSignificantCount": 0,
+      "governanceAction": "SKIPPED",
+      "note": "样本仅 0 条，暂跳过"
     },
     {
       "market": "JP",
-      "ok": true,
-      "sampleCount": 1676,
-      "oosIC": -0.07,
-      "fdrSignificantCount": 2,
-      "governanceAction": "KEEP_CHAMPION",
-      "note": "OOS IC -0.070 · 真因子 2"
+      "ok": false,
+      "sampleCount": 0,
+      "oosIC": null,
+      "fdrSignificantCount": 0,
+      "governanceAction": "SKIPPED",
+      "note": "样本仅 0 条，暂跳过"
     },
     {
       "market": "KR",
-      "ok": true,
-      "sampleCount": 1578,
-      "oosIC": -0.042,
-      "fdrSignificantCount": 2,
-      "governanceAction": "CANARY_ACTIVE",
-      "note": "15% 灰度赛马跟踪中 · OOS IC -0.042"
+      "ok": false,
+      "sampleCount": 0,
+      "oosIC": null,
+      "fdrSignificantCount": 0,
+      "governanceAction": "SKIPPED",
+      "note": "样本仅 0 条，暂跳过"
     },
     {
       "market": "TW",
-      "ok": true,
-      "sampleCount": 1505,
-      "oosIC": 0.044,
-      "fdrSignificantCount": 3,
-      "governanceAction": "CANARY_ACTIVE",
-      "note": "15% 灰度赛马跟踪中 · OOS IC 0.044"
+      "ok": false,
+      "sampleCount": 0,
+      "oosIC": null,
+      "fdrSignificantCount": 0,
+      "governanceAction": "SKIPPED",
+      "note": "样本仅 0 条，暂跳过"
     },
     {
       "market": "FUT",
       "ok": true,
-      "sampleCount": 1242,
-      "oosIC": -0.093,
-      "fdrSignificantCount": 5,
+      "sampleCount": 62,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
       "governanceAction": "KEEP_CHAMPION",
-      "note": "OOS IC -0.093 · 真因子 5"
+      "note": "OOS IC 0.000 · 真因子 0"
     },
     {
       "market": "CRYPTO",
       "ok": true,
-      "sampleCount": 1591,
-      "oosIC": -0.119,
-      "fdrSignificantCount": 1,
+      "sampleCount": 249,
+      "oosIC": 0,
+      "fdrSignificantCount": 0,
       "governanceAction": "KEEP_CHAMPION",
-      "note": "OOS IC -0.119 · 真因子 1"
+      "note": "OOS IC 0.000 · 真因子 0"
     }
   ]
 }

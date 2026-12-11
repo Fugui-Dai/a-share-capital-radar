@@ -83,13 +83,15 @@ export function verifyTradeDeltaInvariant(input: TradeDeltaInvariantInput): Trad
 }
 
 /**
- * Reconciles the A-Share account (Cash + Long MV - Financing Debt - Short Liability).
+ * Reconciles the A-Share account (Cash + Long MV - Financing Debt + Short margin & PnL).
  */
 export function reconcileAShareAccount(summary: PaperAccountSummary): MarketReconcileRow {
   const diagnostics: string[] = [];
   let positionAnomalyCount = 0;
 
   let longMv = 0;
+  // 融券空头对权益的贡献 = 锁定保证金 + (开仓成本 - 当前市值)，与 repricePaperAccount 记账口径一致
+  let shortEquityContrib = 0;
   let calcUnrealized = 0;
   for (const p of summary.positions) {
     if (!Number.isFinite(p.shares) || p.shares <= 0 || !Number.isFinite(p.lastPrice) || p.lastPrice <= 0 || !Number.isFinite(p.avgCost) || p.avgCost <= 0) {
@@ -100,6 +102,10 @@ export function reconcileAShareAccount(summary: PaperAccountSummary): MarketReco
     const mv = roundMoney(p.shares * p.lastPrice);
     if (p.positionSide !== 'SHORT') {
       longMv = addMoneyExact(longMv, mv);
+    } else {
+      const cost = roundMoney(p.avgCost * p.shares);
+      const locked = assertFinite(p.marginUsedRmb, cost);
+      shortEquityContrib = addMoneyExact(shortEquityContrib, addMoneyExact(locked, subMoneyExact(cost, mv)));
     }
     const dir = p.positionSide === 'SHORT' ? -1 : 1;
     const expectedU = roundMoney(dir * (p.lastPrice - p.avgCost) * p.shares);
@@ -107,10 +113,9 @@ export function reconcileAShareAccount(summary: PaperAccountSummary): MarketReco
   }
 
   const financingDebt = assertFinite(summary.financingDebtRmb, 0);
-  const shortLiability = assertFinite(summary.shortLiabilityRmb, 0);
   const recomputedAssets = subMoneyExact(
-    addMoneyExact(summary.cash, longMv),
-    addMoneyExact(financingDebt, shortLiability)
+    sumMoneyExact([summary.cash, longMv, shortEquityContrib]),
+    financingDebt
   );
   const reportedAssets = roundMoney(summary.totalAssets);
   const structuralDiffRmb = subMoneyExact(reportedAssets, recomputedAssets);

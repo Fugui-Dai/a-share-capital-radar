@@ -7,7 +7,7 @@ import {
   checkEarningsBlackout,
   fetchUpcomingEarningsSchedule,
   type EarningsScheduleItem,
-} from './market-calendar';
+} from './earnings-calendar';
 import {
   checkCatalystToxicVeto,
   fetchEarningsCatalystDigest,
@@ -1288,6 +1288,10 @@ export async function runWallStreetQuantCycle(
         const sleeveCfg = sleeves[effSleeveId];
         if (sleeveCfg && !sleeveCfg.enabled) continue;
 
+        // 人工单受保护：AI 不得向人工持仓加仓（加仓会改变人工仓成本与规模）
+        if (runningSummary.positions.some((p) => p.tsCode === cand.tsCode && isManualOwnedPosition(p))) {
+          continue;
+        }
         const hasExisting = runningSummary.positions.some((p) => p.tsCode === cand.tsCode);
         const canAddSlot = runningSummary.positions.length < effectiveMaxPositions;
         if (!canAddSlot && !hasExisting) continue;

@@ -1,5 +1,7 @@
+import { getDataRoot } from './tenant-context';
 import fs from 'fs';
 import path from 'path';
+import { atomicReplaceFile } from './ledger-file-io';
 import {
   HoldingRecord,
   HoldingsSummary,
@@ -7,7 +9,7 @@ import {
   InstitutionCategory,
 } from './types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = getDataRoot();
 const QUARTERS_DIR = path.join(DATA_DIR, 'quarters');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const CACHE_FILE = path.join(DATA_DIR, 'quarterly-cache.json');
@@ -53,7 +55,11 @@ export function writeConfig(partial: Partial<AppConfig>): AppConfig {
     ...current,
     ...partial,
   };
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(next, null, 2), 'utf-8');
+  // config.json 存 Tushare Token 与阈值：直接 writeFileSync 在进程中断时会留下半截 JSON，
+  // 随后 readConfig 静默回退默认值等于把 Token 清空。tmp → rename 保证整文件替换。
+  const tmpFile = `${CONFIG_FILE}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(next, null, 2), 'utf-8');
+  atomicReplaceFile(tmpFile, CONFIG_FILE);
   return next;
 }
 

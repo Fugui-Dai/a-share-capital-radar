@@ -1,3 +1,7 @@
+/**
+ * 财报预约披露日程（原文件名 market-calendar.ts 已更名，避免与真正的交易所交易日历
+ * `trading-calendar.ts` 混淆）。用于财报窗口隔离与「事件窗口禁买」判定。
+ */
 import { registerServerCacheClearer } from './server-cache-registry';
 
 interface EmAppointRow {

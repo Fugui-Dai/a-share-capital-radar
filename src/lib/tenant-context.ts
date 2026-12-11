@@ -71,10 +71,34 @@ function isOwnerSourceAddress(addr: string, locals: Set<string>): boolean {
   return isLoopbackAddress(a) || locals.has(a);
 }
 
-/** 主机本机访问判定：Host 必须为回环；若存在转发来源头，其每一跳都必须是回环或本机网卡地址。 */
+export const OWNER_KEY_COOKIE_NAME = 'qr_owner' as const;
+
+/** 可选主机密钥（.env.local 中 QR_OWNER_KEY，≥16 位）。未配置时保持原有回环判定行为。 */
+export function getConfiguredOwnerKey(): string | null {
+  const k = (process.env.QR_OWNER_KEY ?? '').trim();
+  return k.length >= 16 ? k : null;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/**
+ * 主机本机访问判定：Host 必须为回环；若存在转发来源头，其每一跳都必须是回环或本机网卡地址。
+ * 注意 Host / X-Forwarded-For 均可被局域网客户端伪造；配置 QR_OWNER_KEY 后额外要求
+ * HttpOnly Cookie `qr_owner` 与密钥一致，伪造请求头无法再冒充主机。
+ */
 export function isLoopbackOwnerRequest(req: Request): boolean {
   const host = req.headers.get('host') ?? '';
   if (!host || !isLoopbackAddress(host)) return false;
+  const ownerKey = getConfiguredOwnerKey();
+  if (ownerKey) {
+    const presented = readCookie(req, OWNER_KEY_COOKIE_NAME) ?? '';
+    if (!constantTimeEqual(presented, ownerKey)) return false;
+  }
   const forwarded = [req.headers.get('x-forwarded-for'), req.headers.get('x-real-ip')]
     .filter((v): v is string => Boolean(v))
     .flatMap((v) => v.split(','))
@@ -132,9 +156,20 @@ export function isCurrentTenantOwner(): boolean {
   return getCurrentTenantId() === OWNER_TENANT_ID;
 }
 
+/**
+ * 数据根目录。默认 `<cwd>/data`；`QR_DATA_DIR` 可整体重定向（测试 / 只读副本）。
+ * 所有「主机共享状态」文件都应经此解析，不要各自 `path.join(process.cwd(), 'data')`。
+ */
+export function getDataRoot(): string {
+  const override = process.env.QR_DATA_DIR?.trim();
+  const base = override ? path.resolve(override) : path.join(process.cwd(), 'data');
+  if (!fs.existsSync(base)) fs.mkdirSync(base, { recursive: true });
+  return base;
+}
+
 /** 当前租户的数据目录：owner → data/；访客 → data/users/<id>/（自动创建）。 */
 export function getTenantDataDir(): string {
-  const base = path.join(process.cwd(), 'data');
+  const base = getDataRoot();
   const tenantId = getCurrentTenantId();
   const dir = tenantId === OWNER_TENANT_ID ? base : path.join(base, 'users', tenantId);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

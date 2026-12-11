@@ -669,6 +669,7 @@ export default function CapitalTrajectoryCard({
       setLongLoading(true);
       try {
         const res = await fetch('/api/market/long-trajectory', {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         if (res.ok && !cancelled) {
@@ -701,6 +702,7 @@ export default function CapitalTrajectoryCard({
     const loadAggRange = async () => {
       try {
         const res = await fetch(`/api/etf/aggregate?range=${mode}&onlyAgg=1`, {
+          signal: AbortSignal.timeout(8_000),
           cache: 'no-store',
         });
         if (res.ok && !cancelled) {

@@ -74,6 +74,7 @@ export default function InstitutionalCockpitCard({
     setLoading(true);
     try {
       const res = await fetch(`/api/paper/institutional-diagnostics?market=${activeMarket}`, {
+        signal: AbortSignal.timeout(60_000),
         cache: 'no-store',
       });
       if (res.ok) {
@@ -91,13 +92,16 @@ export default function InstitutionalCockpitCard({
   }, [activeMarket]);
 
   useEffect(() => {
-    const cached = readClientSwrCache<DiagnosticsPayload>(`inst-diag:${activeMarket}`, 20 * 60_000);
-    if (cached?.data?.ok) {
-      const raf = requestAnimationFrame(() => setData(cached.data));
+    // 延迟一帧再触发，避免在 effect 体内同步 setState（react-hooks/set-state-in-effect）
+    const raf = requestAnimationFrame(() => {
+      const cached = readClientSwrCache<DiagnosticsPayload>(
+        `inst-diag:${activeMarket}`,
+        20 * 60_000
+      );
+      if (cached?.data?.ok) setData(cached.data);
       void loadDiagnostics();
-      return () => cancelAnimationFrame(raf);
-    }
-    void loadDiagnostics();
+    });
+    return () => cancelAnimationFrame(raf);
   }, [activeMarket, loadDiagnostics]);
 
   const runAction = async (
@@ -108,6 +112,7 @@ export default function InstitutionalCockpitCard({
     setToast(null);
     try {
       const res = await fetch('/api/paper/institutional-diagnostics', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ market: activeMarket, action, forceOverride }),
@@ -127,6 +132,7 @@ export default function InstitutionalCockpitCard({
     setToast('正在全自动采集 8 大市场历史 K 线、训练模型、推进灰度赛马并生成今日复盘，请稍候...');
     try {
       const res = await fetch('/api/paper/auto-learn', {
+        signal: AbortSignal.timeout(60_000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),

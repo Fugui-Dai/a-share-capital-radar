@@ -33,7 +33,7 @@ flowchart TD
     Nav --> S["策略实验室 (StrategyLabWorkspace)<br/>6策略簇 & 模板 · 12因子神经激活热力矩阵 · Walk-Forward ML训练 · 条件回测 · 参数高原扫描"]
     Nav --> B["OMS 账单 (OmsBlotterWorkspace)<br/>Round-Trip回合复盘 · 84日盈亏热力日历 · 交互式K线B/S复盘弹窗 · 黑天鹅压测 & VaR审计"]
     Nav -.后台守护.-> D["服务端 24h 守护引擎 (server-autopilot.ts)<br/>/api/paper/server-daemon 定时巡检与风控"]
-    S -.可选高速计算桥接.-> Py["quant-engine/ (可选 Python FastAPI Sidecar)<br/>VectorBT 扫描 · NautilusTrader / MiniQMT 适配器骨架"]
+    S -.可选高速计算桥接.-> Py["quant-engine/ (可选 Python FastAPI Sidecar)<br/>研究级参数扫描 · 仅纸面，无券商连接"]
 ```
 
 ---
@@ -76,6 +76,9 @@ Windows 用户可直接双击根目录对应的 `.bat` 脚本（纯 7-bit ASCII 
 复制 [`.env.example`](./.env.example) 为 `.env.local`（已被 `.gitignore` 忽略，绝不会泄露到 Git）：
 - `QUANT_ENGINE_URL`：可选指向本地运行的 Python [`quant-engine/`](./quant-engine/README.md) FastAPI Sidecar（不配置时自动使用内置 TypeScript 量化与参数扫描引擎）。
 - `TUSHARE_TOKEN`：可选，仅在需要额外同步历史季报数据时配置；日常看盘与模拟交易**完全不需要**。
+- `QR_OWNER_KEY`：**无需手工配置**——首次执行 `npm run dev` / `npm run start` / 任一 `.bat` 时，[`scripts/dev-banner.mjs`](./scripts/dev-banner.mjs) 会自动生成 24 位随机密钥写入 `.env.local`，并在启动横幅打印一次性认领链接（形如 `http://localhost:3000/?ownerKey=...`）。用**本机浏览器打开该链接一次**即写入 HttpOnly Cookie（有效期 1 年），此后本机即为主机身份；未认领时本机也会降级为独立访客沙箱。
+
+> **为什么必须有主机密钥**：服务端无法直接读取 TCP 对端地址，未配置密钥时只能依据 `Host` / `X-Forwarded-For` 判定请求是否来自本机，而同网段任意设备都可伪造这两个请求头冒充主机（清空账本、改写策略参数）。配置密钥后，凡未携带合法 `qr_owner` Cookie 的请求**一律按访客沙箱处理**，伪造请求头不再有效。**严禁手工置空该变量或改成固定弱口令**；若需轮换，删除 `.env.local` 后重启重新生成并重新认领即可。
 
 ---
 
@@ -142,11 +145,47 @@ src/
 scripts/dev-banner.mjs                  # 终端 TrueColor ASCII 横幅 + 生产构建新鲜度检查 + 虚拟网卡过滤
 启动A股资金雷达-生产极速版.bat           # Windows 一键生产启动脚本（自动增量构建 + next start）
 启动A股资金雷达-开发热更新版.bat         # Windows 一键开发启动脚本（热更新 next dev）
-quant-engine/                           # 可选 Python FastAPI / VectorBT / NautilusTrader / MiniQMT 桥接骨架
+quant-engine/                           # 可选 Python FastAPI 研究 sidecar（参数扫描，无券商连接）
 design-system/a-share-capital-radar/MASTER.md  # QUANTUM RADAR v6.0 视觉与交互设计规范主文档
 docs/STRATEGY_FACTORS.md                # 策略因子字典与进化审计日志（由 playbook/evolution JSON 自动同步）
 AGENTS.md                               # 项目架构与工程开发铁律
 ```
+
+---
+
+## 桌面客户端（Windows PC）
+
+机构做法是双轨：**执行/盯盘台用厚客户端**（Bloomberg Terminal、FlexTRADER、国内 QMT 均为本地客户端），
+**研究与报表用 Web**。本项目因此保留网页端，同时提供 Electron 桌面壳，二者共用同一套本地数据与风控。
+
+```powershell
+npm run build      # 桌面端默认走 next start，需要生产构建
+npm run desktop    # 打开常驻桌面窗口（127.0.0.1:3123，不抢 3000 端口）
+npm run desktop:dev     # 改代码时用：next dev + DevTools
+npm run desktop:smoke   # 无窗口自检：起服务 → /api/health → 退出码 0
+```
+
+- 能力：单实例、托盘常驻、窗口置顶盯盘、`Ctrl+Alt+R` 全局唤起、开机启动、后台不节流、崩溃自愈。
+- 安全：桌面端只监听 `127.0.0.1`，主机身份仍靠 `.env.local` 的 `QR_OWNER_KEY` 认领，**没有跳过鉴权的旁路**。
+- 详见 [docs/DESKTOP_APP.md](docs/DESKTOP_APP.md)，实施计划见 [docs/DESKTOP_APP_PLAN.md](docs/DESKTOP_APP_PLAN.md)。
+
+## 工程与运维
+
+**提交前全检**（Windows PowerShell 5.1 语法，`&&` / `||` 不可用，统一用 `; if ($?) { ... }` 串联；`npm run build` 前须先停掉占用 `.next` 与 `3000` 端口的 `next start` / `next dev` 进程）：
+
+```powershell
+npm test; if ($?) { npx tsc --noEmit }; if ($?) { npm run lint }; if ($?) { npm run build }
+```
+
+**CI（[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)）**：每次 `push` / `pull_request` 在 `ubuntu-latest`（Node 22）上按同一顺序执行「单测 → `tsc --noEmit` → ESLint → `next build`」，任一步失败即拦截，作为合入前的自动化质量门禁（与本地全检双保险）。
+
+**Docker（[`Dockerfile`](./Dockerfile) / [`.dockerignore`](./.dockerignore)）**：多阶段构建（deps → build → runner），最终以 `next start -p 3000 -H 0.0.0.0` 暴露 `3000` 端口，用于在任意装好 Docker 的机器上复现与本地一致的生产运行环境。注意本项目 `next.config.ts` **未启用** `output: 'standalone'`，镜像采用「`.next` + 生产依赖」的常规方案；`data/` 不入镜像，需持久化时以卷挂载（`-v radar-data:/app/data`）。
+
+**数据分层（入库 / 不入库）**：跨机同步的核心状态（`data/paper-account.json`、`data/global-paper-accounts.json`、`data/strategy-playbook.json`、`data/strategy-evolution.json`、`data/quant-models.json`、`data/auto-learning-state.json`、`data/quant-learning-log.json`）继续入库；而 `data/cache/`（如 3.5MB 的 `data/cache/a-share-daily-l2.json` 日线 L2 缓存）、`data/trade-audit*.jsonl`、`data/*.lock`、`data/.locks/`、`data/industry-map.json`、`data/sse-shares-history.json` 属**运行时可再生文件**，已被 `.gitignore` 排除并移出 Git 索引（磁盘文件保留），避免大文件与逐次变动的状态污染仓库历史。
+
+**审计日志分片**：交易审计日志按自然月分片写入 `data/trade-audit-YYYYMM.jsonl`，每行带 `seq` + `prevHash` + `sha256` 哈希链，**永不截断**；链头锚点写在 `data/audit-head.json`，使「删除末尾若干行 / 删除整个最新分片」也能被发现。`GET /api/paper/audit?verify=1` 可校验链完整性（返回 `integrity.ok` / `anchored` / 首个断链位置）。忽略规则 `data/trade-audit*.jsonl`、`data/audit-head.json` 已覆盖，均不入库。
+
+更多日常运维细则（数据分层、日志位置、重置与依赖升级）见 [`docs/OPERATIONS.md`](./docs/OPERATIONS.md)。
 
 ---
 

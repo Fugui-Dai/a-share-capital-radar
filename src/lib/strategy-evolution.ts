@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getCurrentTenantId, getTenantDataDir, isCurrentTenantOwner } from './tenant-context';
+import { withFileLock, isLockHeldByCurrentContext, FileLockReentrancyError } from './file-lock';
 import type { GlobalMarketId } from './global-markets';
 import type { GlobalPaperTradeFill, GlobalSubAccountState } from './global-paper-types';
 import type { PaperAccountState, PaperTradeFill, TradeFactorSnapshot } from './paper-types';
@@ -210,6 +211,10 @@ const gEvo = globalThis as unknown as {
 };
 
 export async function withEvolutionLock<T>(fn: () => Promise<T> | T): Promise<T> {
+  // 同上下文重入会在 await prev 处永久自锁，直接拒绝
+  if (isLockHeldByCurrentContext('strategy-evolution')) {
+    throw new FileLockReentrancyError('strategy-evolution');
+  }
   const tenantId = getCurrentTenantId();
   const queues = (gEvo.__evoLockQueues ??= new Map());
   const prev = queues.get(tenantId) ?? Promise.resolve();
@@ -220,8 +225,9 @@ export async function withEvolutionLock<T>(fn: () => Promise<T> | T): Promise<T>
   const chained = prev.then(() => barrier);
   queues.set(tenantId, chained);
   await prev;
+  const lockDir = getTenantDataDir();
   try {
-    return await fn();
+    return await withFileLock('strategy-evolution', fn, lockDir);
   } finally {
     resolveNext();
   }

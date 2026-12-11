@@ -93,6 +93,8 @@ interface AuditLogEntry {
   gateVerdict?: string;
   lossAtStopRmb?: number;
   reason?: string;
+  /** 旧版 `trade-audit.jsonl` 的归档记录（无哈希链） */
+  legacy?: boolean;
 }
 
 const SLEEVE_LABELS: Record<StrategySleeveId, string> = {
@@ -164,7 +166,8 @@ export default function OmsBlotterWorkspace({
       setReplayBars([]);
     });
     fetch(
-      `/api/market/kline?market=${encodeURIComponent(replayTrade.market)}&symbol=${encodeURIComponent(replayTrade.symbol)}&tf=1d`
+      `/api/market/kline?market=${encodeURIComponent(replayTrade.market)}&symbol=${encodeURIComponent(replayTrade.symbol)}&tf=1d`,
+      { signal: AbortSignal.timeout(8_000) }
     )
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
@@ -186,7 +189,7 @@ export default function OmsBlotterWorkspace({
     if (viewTab !== 'risk') return;
     let cancelled = false;
     const raf = requestAnimationFrame(() => setAuditLoading(true));
-    fetch('/api/paper/audit?limit=80')
+    fetch('/api/paper/audit?limit=80', { signal: AbortSignal.timeout(8_000) })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (!cancelled && json && Array.isArray(json.logs)) {
@@ -469,6 +472,7 @@ export default function OmsBlotterWorkspace({
     fetch('/api/paper/cleared-track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(8_000),
       body: JSON.stringify({
         market: focusedMarket,
         symbolForChart: selectedSymbol || undefined,
@@ -543,7 +547,7 @@ export default function OmsBlotterWorkspace({
       groups.set(key, existing);
     }
     return Array.from(groups.values()).sort((a, b) => b.monthKey.localeCompare(a.monthKey));
-  }, [attribution.clearedItems]);
+  }, [attribution]);
 
   const [collapsedMonths, setCollapsedMonths] = useState<Record<string, boolean>>({});
   const isMonthCollapsed = (monthKey: string, idx: number): boolean => {
@@ -1844,7 +1848,7 @@ export default function OmsBlotterWorkspace({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-white">
                 <ScrollText className="h-3.5 w-3.5 text-sky-300" />
-                <span>不可变订单审计日志 (data/trade-audit.jsonl)</span>
+                <span>不可变订单审计日志 (data/trade-audit-YYYYMM.jsonl · SHA-256 哈希链)</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <select
@@ -1890,6 +1894,14 @@ export default function OmsBlotterWorkspace({
                       <span className="text-slate-300">{entry.market}</span>
                       {entry.symbol && <span className="font-bold text-white">{entry.symbol}</span>}
                       {entry.side && <span className="text-sky-300">{entry.side}</span>}
+                      {entry.legacy && (
+                        <span
+                          className="rounded bg-slate-500/20 px-1 text-[10px] font-normal text-slate-300"
+                          title="旧版单文件流水：无哈希链，不可校验完整性"
+                        >
+                          历史·无链
+                        </span>
+                      )}
                     </div>
                     <span className="text-xs text-slate-500">{fmtClock(entry.timestamp)}</span>
                   </div>
@@ -1905,7 +1917,7 @@ export default function OmsBlotterWorkspace({
               ))}
               {!auditLoading && auditLogs.length === 0 && (
                 <div className="py-16 text-center text-xs text-slate-400">
-                  暂无审计日志，新发生委托或风控拦截后将自动追加至 data/trade-audit.jsonl
+                  暂无审计日志，新发生委托或风控拦截后将自动追加至 data/trade-audit-YYYYMM.jsonl
                 </div>
               )}
             </div>

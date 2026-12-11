@@ -150,7 +150,7 @@ export default function FourCampWarRoomView({
   // Fetch live A-share restricted-share lock-up expiry schedule
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/market/unlocks', { cache: 'no-store' })
+    fetch('/api/market/unlocks', { signal: AbortSignal.timeout(8_000), cache: 'no-store' })
       .then((r) => (r.ok ? (r.json() as Promise<MarketUnlocksPayload>) : null))
       .then((json) => {
         if (!cancelled && json?.items) {

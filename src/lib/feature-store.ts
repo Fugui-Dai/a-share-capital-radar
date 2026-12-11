@@ -1,3 +1,4 @@
+import { getDataRoot } from './tenant-context';
 import fs from 'fs';
 import path from 'path';
 import type { AllMarketTabId } from './global-markets';
@@ -30,7 +31,7 @@ interface MarketFeatureStoreFile {
   records: FeatureSnapshotRecord[];
 }
 
-const SNAPSHOT_DIR = path.join(process.cwd(), 'data', 'feature-snapshots');
+const SNAPSHOT_DIR = path.join(getDataRoot(), 'feature-snapshots');
 const MAX_RECORDS_PER_MARKET = 4500;
 
 function marketFile(market: AllMarketTabId): string {
