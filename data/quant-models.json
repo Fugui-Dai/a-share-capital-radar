@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T02:14:12.188Z",
+  "updatedAt": "2026-12-11T06:09:37.402Z",
   "models": {
     "A": {
       "market": "A",
-      "trainedAt": "2026-12-11T02:13:53.358Z",
-      "sampleCount": 2100,
+      "trainedAt": "2026-12-11T06:09:26.138Z",
+      "sampleCount": 2580,
       "dateCount": 60,
       "targetNeutralized": true,
       "selectedLambda": 72,
@@ -14,169 +14,169 @@
           "fold": 1,
           "trainEndDate": "2026-10-15",
           "oosStartDate": "2026-10-23",
-          "oosSamples": 280,
-          "oosIC": 0.173
+          "oosSamples": 344,
+          "oosIC": 0.187
         },
         {
           "fold": 2,
           "trainEndDate": "2026-10-27",
           "oosStartDate": "2026-11-04",
-          "oosSamples": 245,
-          "oosIC": 0.057
+          "oosSamples": 301,
+          "oosIC": 0.081
         },
         {
           "fold": 3,
           "trainEndDate": "2026-11-05",
           "oosStartDate": "2026-11-13",
-          "oosSamples": 525,
-          "oosIC": -0.021
+          "oosSamples": 645,
+          "oosIC": 0.035
         }
       ],
-      "psiDriftScore": 0.022,
+      "psiDriftScore": 0.034,
       "driftWarning": false,
       "factorDecayTable": [
         {
           "key": "amihudLiq",
           "label": "流动性",
-          "ic1d": -0.048,
-          "ic3d": -0.078,
-          "ic5d": -0.117,
-          "icir": -1.62,
+          "ic1d": -0.022,
+          "ic3d": -0.041,
+          "ic5d": -0.084,
+          "icir": -0.98,
           "halfLifeDays": null,
           "status": "RETIRED",
           "pValue": 0,
-          "qValue": 0,
+          "qValue": 0.0002,
           "fdrSignificant": false
         },
         {
           "key": "betaAdjMom",
           "label": "纯α动量",
-          "ic1d": -0.014,
-          "ic3d": -0.071,
-          "ic5d": -0.098,
-          "icir": -1.22,
+          "ic1d": -0.011,
+          "ic3d": -0.06,
+          "ic5d": -0.083,
+          "icir": -1.03,
           "halfLifeDays": null,
           "status": "RETIRED",
           "pValue": 0,
-          "qValue": 0.0001,
+          "qValue": 0.0002,
           "fdrSignificant": false
         },
         {
           "key": "revIntraday",
           "label": "反转修正",
-          "ic1d": -0.04,
-          "ic3d": -0.104,
-          "ic5d": -0.037,
-          "icir": -1.21,
-          "halfLifeDays": 30,
+          "ic1d": -0.038,
+          "ic3d": -0.107,
+          "ic5d": -0.046,
+          "icir": -1.27,
+          "halfLifeDays": null,
           "status": "RETIRED",
-          "pValue": 0.0667,
-          "qValue": 0.2402,
-          "fdrSignificant": false
-        },
-        {
-          "key": "volSkew",
-          "label": "波动偏度",
-          "ic1d": 0.018,
-          "ic3d": -0.001,
-          "ic5d": -0.035,
-          "icir": -0.12,
-          "halfLifeDays": null,
-          "status": "ACTIVE",
-          "pValue": 0.1087,
-          "qValue": 0.2681,
-          "fdrSignificant": false
-        },
-        {
-          "key": "resMom5d",
-          "label": "残差5D",
-          "ic1d": 0.044,
-          "ic3d": 0.016,
-          "ic5d": -0.027,
-          "icir": 0.22,
-          "halfLifeDays": 5.7,
-          "status": "ACTIVE",
-          "pValue": 0.0437,
-          "qValue": 0.1965,
-          "fdrSignificant": false
-        },
-        {
-          "key": "bbZ",
-          "label": "布林Z",
-          "ic1d": 0.022,
-          "ic3d": 0.015,
-          "ic5d": -0.026,
-          "icir": 0.07,
-          "halfLifeDays": null,
-          "status": "ACTIVE",
-          "pValue": 0.2335,
-          "qValue": 0.4204,
-          "fdrSignificant": false
-        },
-        {
-          "key": "atrBreakout",
-          "label": "ATR突破",
-          "ic1d": 0.034,
-          "ic3d": 0.013,
-          "ic5d": -0.02,
-          "icir": 0.18,
-          "halfLifeDays": 5.2,
-          "status": "ACTIVE",
-          "pValue": 0.1192,
-          "qValue": 0.2681,
-          "fdrSignificant": false
-        },
-        {
-          "key": "idioVol",
-          "label": "低波异象",
-          "ic1d": 0.027,
-          "ic3d": 0.052,
-          "ic5d": 0.01,
-          "icir": 0.59,
-          "halfLifeDays": null,
-          "status": "ACTIVE",
-          "pValue": 0.216,
-          "qValue": 0.4204,
-          "fdrSignificant": false
-        },
-        {
-          "key": "pvCorr",
-          "label": "量价相关",
-          "ic1d": 0.021,
-          "ic3d": 0.014,
-          "ic5d": 0.007,
-          "icir": 0.28,
-          "halfLifeDays": null,
-          "status": "ACTIVE",
-          "pValue": 0.336,
-          "qValue": 0.5498,
-          "fdrSignificant": false
-        },
-        {
-          "key": "resMom20d",
-          "label": "动量20D",
-          "ic1d": 0.047,
-          "ic3d": 0.049,
-          "ic5d": -0.001,
-          "icir": 0.63,
-          "halfLifeDays": null,
-          "status": "DECAYING",
-          "pValue": 0.0311,
-          "qValue": 0.1869,
+          "pValue": 0.0194,
+          "qValue": 0.0498,
           "fdrSignificant": false
         },
         {
           "key": "maDispersion",
           "label": "均线结构",
-          "ic1d": 0.037,
-          "ic3d": 0.04,
-          "ic5d": 0.001,
-          "icir": 0.52,
+          "ic1d": 0.052,
+          "ic3d": 0.066,
+          "ic5d": 0.036,
+          "icir": 1.03,
+          "halfLifeDays": 7.5,
+          "status": "ACTIVE",
+          "pValue": 0.0082,
+          "qValue": 0.0295,
+          "fdrSignificant": true
+        },
+        {
+          "key": "resMom20d",
+          "label": "动量20D",
+          "ic1d": 0.055,
+          "ic3d": 0.066,
+          "ic5d": 0.027,
+          "icir": 0.99,
+          "halfLifeDays": 3.9,
+          "status": "ACTIVE",
+          "pValue": 0.0052,
+          "qValue": 0.0232,
+          "fdrSignificant": true
+        },
+        {
+          "key": "volSkew",
+          "label": "波动偏度",
+          "ic1d": 0.021,
+          "ic3d": 0.009,
+          "ic5d": -0.018,
+          "icir": 0.08,
           "halfLifeDays": null,
           "status": "ACTIVE",
-          "pValue": 0.0899,
-          "qValue": 0.2681,
+          "pValue": 0.2862,
+          "qValue": 0.5152,
           "fdrSignificant": false
+        },
+        {
+          "key": "idioVol",
+          "label": "低波异象",
+          "ic1d": 0.041,
+          "ic3d": 0.068,
+          "ic5d": 0.018,
+          "icir": 0.85,
+          "halfLifeDays": 3.4,
+          "status": "DECAYING",
+          "pValue": 0.0372,
+          "qValue": 0.0837,
+          "fdrSignificant": true
+        },
+        {
+          "key": "resMom5d",
+          "label": "残差5D",
+          "ic1d": 0.055,
+          "ic3d": 0.035,
+          "ic5d": -0.01,
+          "icir": 0.53,
+          "halfLifeDays": 1.6,
+          "status": "DECAYING",
+          "pValue": 0.0052,
+          "qValue": 0.0232,
+          "fdrSignificant": true
+        },
+        {
+          "key": "bbZ",
+          "label": "布林Z",
+          "ic1d": 0.037,
+          "ic3d": 0.041,
+          "ic5d": 0.008,
+          "icir": 0.57,
+          "halfLifeDays": 1.8,
+          "status": "ACTIVE",
+          "pValue": 0.0601,
+          "qValue": 0.1202,
+          "fdrSignificant": false
+        },
+        {
+          "key": "pvCorr",
+          "label": "量价相关",
+          "ic1d": 0.005,
+          "ic3d": -0.004,
+          "ic5d": -0.003,
+          "icir": -0.01,
+          "halfLifeDays": null,
+          "status": "RETIRED",
+          "pValue": 0.7996,
+          "qValue": 1,
+          "fdrSignificant": false
+        },
+        {
+          "key": "atrBreakout",
+          "label": "ATR突破",
+          "ic1d": 0.046,
+          "ic3d": 0.033,
+          "ic5d": -0.001,
+          "icir": 0.52,
+          "halfLifeDays": null,
+          "status": "DECAYING",
+          "pValue": 0.0194,
+          "qValue": 0.0498,
+          "fdrSignificant": true
         },
         {
           "key": "flowContrarian",
@@ -272,34 +272,34 @@
       ],
       "ridge": {
         "weights": {
-          "resMom5d": -1.36,
-          "resMom20d": 2.2,
-          "revIntraday": -0.87,
-          "volSkew": 1.76,
-          "pvCorr": -0.04,
+          "resMom5d": -0.48,
+          "resMom20d": 0.39,
+          "revIntraday": -0.84,
+          "volSkew": 1.5,
+          "pvCorr": 0.26,
           "amihudLiq": -2.2,
-          "maDispersion": 0.97,
-          "bbZ": -0.24,
-          "atrBreakout": 0.73,
+          "maDispersion": 2.2,
+          "bbZ": -0.4,
+          "atrBreakout": 1.27,
           "flowContrarian": 0,
           "valYield": 0,
           "qualityRoe": 0,
           "idioVol": 2.2,
-          "betaAdjMom": -1.22,
+          "betaAdjMom": -1.97,
           "obiMicro": 0,
           "oiCrowding": 0,
           "carryBasis": 0,
           "eventSentiment": 0
         },
-        "intercept": 0,
+        "intercept": 0.0001,
         "lambda": 72,
-        "sampleCount": 2100,
-        "inSampleIC": 0.296,
-        "oosIC": -0.024,
+        "sampleCount": 2580,
+        "inSampleIC": 0.239,
+        "oosIC": 0.041,
         "icDecay": {
-          "horizon1d": 0.103,
-          "horizon3d": 0.062,
-          "horizon5d": 0.014
+          "horizon1d": 0.099,
+          "horizon3d": 0.1,
+          "horizon5d": 0.041
         }
       },
       "gbdt": {
@@ -310,271 +310,235 @@
             "rootFeature": 5,
             "rootThreshold": -0.85,
             "leftChild": {
-              "featureIdx": 13,
+              "featureIdx": 6,
               "threshold": 0.85,
-              "leftVal": 1.91981,
-              "rightVal": 6.84348
+              "leftVal": 1.9687,
+              "rightVal": 6.17613
             },
             "rightChild": {
               "featureIdx": 12,
               "threshold": 0.85,
-              "leftVal": -1.34573,
-              "rightVal": 1.90222
+              "leftVal": -1.46203,
+              "rightVal": 2.17038
             },
-            "leftLeaf": 2.92322,
-            "rightLeaf": -0.70436
+            "leftLeaf": 3.10907,
+            "rightLeaf": -0.6917
           },
           {
             "rootFeature": 5,
             "rootThreshold": -0.85,
             "leftChild": {
-              "featureIdx": 13,
+              "featureIdx": 6,
               "threshold": 0.85,
-              "leftVal": 1.69389,
-              "rightVal": 6.08796
+              "leftVal": 1.73679,
+              "rightVal": 5.47349
             },
             "rightChild": {
               "featureIdx": 12,
               "threshold": 0.85,
-              "leftVal": -1.185,
-              "rightVal": 1.67832
+              "leftVal": -1.28727,
+              "rightVal": 1.91367
             },
-            "leftLeaf": 2.58906,
-            "rightLeaf": -0.61958
+            "leftLeaf": 2.74942,
+            "rightLeaf": -0.60843
           },
           {
-            "rootFeature": 4,
-            "rootThreshold": 0,
+            "rootFeature": 5,
+            "rootThreshold": -0.85,
             "leftChild": {
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 1.5322,
+              "rightVal": 4.85079
+            },
+            "rightChild": {
               "featureIdx": 12,
+              "threshold": 0.85,
+              "leftVal": -1.13339,
+              "rightVal": 1.68732
+            },
+            "leftLeaf": 2.43138,
+            "rightLeaf": -0.53519
+          },
+          {
+            "rootFeature": 5,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 1.35171,
+              "rightVal": 4.29894
+            },
+            "rightChild": {
+              "featureIdx": 12,
+              "threshold": 0.85,
+              "leftVal": -0.99791,
+              "rightVal": 1.48775
+            },
+            "leftLeaf": 2.15014,
+            "rightLeaf": -0.47076
+          },
+          {
+            "rootFeature": 12,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 4,
               "threshold": 0,
-              "leftVal": -5.09126,
-              "rightVal": 0.53193
+              "leftVal": -4.87772,
+              "rightVal": -0.20414
             },
             "rightChild": {
               "featureIdx": 5,
               "threshold": -0.85,
-              "leftVal": 2.27292,
-              "rightVal": 0.50399
+              "leftVal": 2.24082,
+              "rightVal": 0.05285
             },
-            "leftLeaf": -1.24372,
-            "rightLeaf": 1.04346
+            "leftLeaf": -1.86075,
+            "rightLeaf": 0.45298
           },
           {
-            "rootFeature": 5,
+            "rootFeature": 12,
             "rootThreshold": -0.85,
             "leftChild": {
-              "featureIdx": 13,
-              "threshold": 0.85,
-              "leftVal": 1.28544,
-              "rightVal": 5.25329
-            },
-            "rightChild": {
-              "featureIdx": 12,
-              "threshold": 0.85,
-              "leftVal": -0.96952,
-              "rightVal": 1.41911
-            },
-            "leftLeaf": 2.08993,
-            "rightLeaf": -0.49776
-          },
-          {
-            "rootFeature": 4,
-            "rootThreshold": 0,
-            "leftChild": {
-              "featureIdx": 12,
+              "featureIdx": 4,
               "threshold": 0,
-              "leftVal": -4.41106,
-              "rightVal": 0.46544
+              "leftVal": -4.31387,
+              "rightVal": -0.18012
             },
             "rightChild": {
               "featureIdx": 6,
               "threshold": 0.85,
-              "leftVal": 0.56712,
-              "rightVal": 2.27674
+              "leftVal": 0.18642,
+              "rightVal": 3.61535
             },
-            "leftLeaf": -1.0744,
-            "rightLeaf": 0.90407
+            "leftLeaf": -1.64538,
+            "rightLeaf": 0.39948
           },
           {
             "rootFeature": 5,
-            "rootThreshold": 0,
+            "rootThreshold": -0.85,
             "leftChild": {
-              "featureIdx": 5,
-              "threshold": -0.85,
-              "leftVal": 1.78074,
-              "rightVal": 0.33511
-            },
-            "rightChild": {
-              "featureIdx": 0,
-              "threshold": -0.85,
-              "leftVal": -4.39657,
-              "rightVal": -0.17573
-            },
-            "leftLeaf": 0.84495,
-            "rightLeaf": -1.03124
-          },
-          {
-            "rootFeature": 5,
-            "rootThreshold": 0,
-            "leftChild": {
-              "featureIdx": 5,
-              "threshold": -0.85,
-              "leftVal": 1.57042,
-              "rightVal": 0.29524
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 0.91739,
+              "rightVal": 3.65162
             },
             "rightChild": {
               "featureIdx": 12,
-              "threshold": 0,
-              "leftVal": -3.33297,
-              "rightVal": 0.1516
+              "threshold": 0.85,
+              "leftVal": -0.79877,
+              "rightVal": 1.25988
             },
-            "leftLeaf": 0.74497,
-            "rightLeaf": -0.91126
+            "leftLeaf": 1.65349,
+            "rightLeaf": -0.3621
+          },
+          {
+            "rootFeature": 12,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 4,
+              "threshold": 0,
+              "leftVal": -3.73757,
+              "rightVal": -0.19046
+            },
+            "rightChild": {
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 0.17191,
+              "rightVal": 3.07797
+            },
+            "leftLeaf": -1.44824,
+            "rightLeaf": 0.35252
           },
           {
             "rootFeature": 1,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 4,
+              "threshold": 0,
+              "leftVal": -3.84127,
+              "rightVal": 0.81079
+            },
+            "rightChild": {
+              "featureIdx": 5,
+              "threshold": -0.85,
+              "leftVal": 1.5051,
+              "rightVal": -0.00763
+            },
+            "leftLeaf": -1.486,
+            "rightLeaf": 0.30764
+          },
+          {
+            "rootFeature": 12,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 4,
+              "threshold": 0,
+              "leftVal": -3.07329,
+              "rightVal": -0.22478
+            },
+            "rightChild": {
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 0.14231,
+              "rightVal": 2.67122
+            },
+            "leftLeaf": -1.23578,
+            "rightLeaf": 0.29946
+          },
+          {
+            "rootFeature": 5,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 3,
+              "threshold": -0.85,
+              "leftVal": -1.44755,
+              "rightVal": 1.60919
+            },
+            "rightChild": {
+              "featureIdx": 12,
+              "threshold": 0.85,
+              "leftVal": -0.6194,
+              "rightVal": 1.0372
+            },
+            "leftLeaf": 1.22165,
+            "rightLeaf": -0.26794
+          },
+          {
+            "rootFeature": 8,
             "rootThreshold": -0.85,
             "leftChild": {
               "featureIdx": 2,
-              "threshold": 0.85,
-              "leftVal": -0.67408,
-              "rightVal": -3.75829
-            },
-            "rightChild": {
-              "featureIdx": 8,
-              "threshold": -0.85,
-              "leftVal": -1.18705,
-              "rightVal": 0.634
-            },
-            "leftLeaf": -1.68141,
-            "rightLeaf": 0.33953
-          },
-          {
-            "rootFeature": 4,
-            "rootThreshold": 0,
-            "leftChild": {
-              "featureIdx": 12,
               "threshold": 0,
-              "leftVal": -3.40635,
-              "rightVal": 0.41728
+              "leftVal": 0.61998,
+              "rightVal": -1.70396
             },
             "rightChild": {
-              "featureIdx": 6,
-              "threshold": 0.85,
-              "leftVal": 0.38007,
-              "rightVal": 1.78738
-            },
-            "leftLeaf": -0.78974,
-            "rightLeaf": 0.65695
-          },
-          {
-            "rootFeature": 5,
-            "rootThreshold": 0,
-            "leftChild": {
-              "featureIdx": 0,
-              "threshold": -0.85,
-              "leftVal": 1.82514,
-              "rightVal": 0.36551
-            },
-            "rightChild": {
-              "featureIdx": 12,
-              "threshold": -0.85,
-              "leftVal": -4.23289,
-              "rightVal": -0.26891
-            },
-            "leftLeaf": 0.61082,
-            "rightLeaf": -0.7535
-          },
-          {
-            "rootFeature": 7,
-            "rootThreshold": 0.85,
-            "leftChild": {
-              "featureIdx": 5,
-              "threshold": 0,
-              "leftVal": 0.33304,
-              "rightVal": -1.14754
-            },
-            "rightChild": {
-              "featureIdx": 8,
-              "threshold": 0,
-              "leftVal": 7.40525,
-              "rightVal": 0.61807
-            },
-            "leftLeaf": -0.33227,
-            "rightLeaf": 1.16869
-          },
-          {
-            "rootFeature": 12,
-            "rootThreshold": -0.85,
-            "leftChild": {
-              "featureIdx": 4,
-              "threshold": 0,
-              "leftVal": -3.17489,
-              "rightVal": 0.0899
-            },
-            "rightChild": {
-              "featureIdx": 7,
-              "threshold": 0.85,
-              "leftVal": 0.02393,
-              "rightVal": 1.42559
-            },
-            "leftLeaf": -1.29818,
-            "rightLeaf": 0.2988
-          },
-          {
-            "rootFeature": 5,
-            "rootThreshold": -0.85,
-            "leftChild": {
               "featureIdx": 13,
-              "threshold": 0.85,
-              "leftVal": 0.46179,
-              "rightVal": 3.77936
+              "threshold": -0.85,
+              "leftVal": 1.93758,
+              "rightVal": 0.06145
             },
-            "rightChild": {
-              "featureIdx": 12,
-              "threshold": 0.85,
-              "leftVal": -0.58587,
-              "rightVal": 1.0155
-            },
-            "leftLeaf": 1.12473,
-            "rightLeaf": -0.26935
-          },
-          {
-            "rootFeature": 12,
-            "rootThreshold": -0.85,
-            "leftChild": {
-              "featureIdx": 5,
-              "threshold": 0,
-              "leftVal": -0.20395,
-              "rightVal": -3.31767
-            },
-            "rightChild": {
-              "featureIdx": 4,
-              "threshold": 0.85,
-              "leftVal": -0.00491,
-              "rightVal": 1.29855
-            },
-            "leftLeaf": -1.12085,
-            "rightLeaf": 0.25921
+            "leftLeaf": -1.10588,
+            "rightLeaf": 0.27497
           },
           {
             "rootFeature": 1,
             "rootThreshold": -0.85,
             "leftChild": {
-              "featureIdx": 7,
-              "threshold": -0.85,
-              "leftVal": 0.58163,
-              "rightVal": -2.13387
+              "featureIdx": 4,
+              "threshold": 0,
+              "leftVal": -3.16273,
+              "rightVal": 0.73801
             },
             "rightChild": {
-              "featureIdx": 8,
+              "featureIdx": 13,
               "threshold": -0.85,
-              "leftVal": -0.97472,
-              "rightVal": 0.45811
+              "leftVal": 1.70818,
+              "rightVal": 0.08966
             },
-            "leftLeaf": -1.12204,
-            "rightLeaf": 0.22627
+            "leftLeaf": -1.18697,
+            "rightLeaf": 0.24459
           },
           {
             "rootFeature": 12,
@@ -582,58 +546,94 @@
             "leftChild": {
               "featureIdx": 4,
               "threshold": 0,
-              "leftVal": -2.45474,
-              "rightVal": 0.11373
+              "leftVal": -2.4752,
+              "rightVal": -0.26907
             },
             "rightChild": {
-              "featureIdx": 4,
-              "threshold": 0.85,
-              "leftVal": -0.01083,
-              "rightVal": 1.14776
+              "featureIdx": 5,
+              "threshold": 0,
+              "leftVal": 0.76945,
+              "rightVal": -0.27312
             },
-            "leftLeaf": -0.97758,
-            "rightLeaf": 0.22391
+            "leftLeaf": -1.05331,
+            "rightLeaf": 0.25418
+          },
+          {
+            "rootFeature": 5,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 0.37355,
+              "rightVal": 2.7042
+            },
+            "rightChild": {
+              "featureIdx": 12,
+              "threshold": 0.85,
+              "leftVal": -0.5263,
+              "rightVal": 0.91835
+            },
+            "leftLeaf": 0.99539,
+            "rightLeaf": -0.21977
+          },
+          {
+            "rootFeature": 12,
+            "rootThreshold": -0.85,
+            "leftChild": {
+              "featureIdx": 5,
+              "threshold": 0,
+              "leftVal": -0.44532,
+              "rightVal": -2.99754
+            },
+            "rightChild": {
+              "featureIdx": 6,
+              "threshold": 0.85,
+              "leftVal": 0.09858,
+              "rightVal": 2.13505
+            },
+            "leftLeaf": -0.93172,
+            "rightLeaf": 0.22508
           }
         ],
-        "oosIC": 0.042,
-        "ensembleOosIC": 0.014,
-        "ensembleActive": true
+        "oosIC": 0.033,
+        "ensembleOosIC": 0.025,
+        "ensembleActive": false
       },
       "metaLabeler": {
         "weights": [
-          -0.3938,
-          -0.186,
-          0.0308,
-          0.0308,
-          -0.214,
+          -0.3442,
+          -0.2738,
+          0.056,
+          0.056,
+          -0.0536,
           0
         ],
         "featureMeans": [
-          0.1703,
-          1.4282,
-          1.4282,
-          0.1813,
+          0.5006,
+          1.3804,
+          1.3804,
+          0.0917,
           0
         ],
         "featureStds": [
-          0.1493,
-          0.8146,
-          0.8146,
-          0.9848,
+          0.436,
+          0.8504,
+          0.8504,
+          0.9969,
           0.1
         ],
-        "aucProxy": 0.51,
-        "brierScore": 0.2711,
-        "sampleCount": 560
+        "aucProxy": 0.517,
+        "brierScore": 0.2566,
+        "sampleCount": 688
       },
-      "deflatedSharpe": -0.47,
-      "pboProxy": 0.71,
-      "validationPassed": false,
-      "validationSummary": "样本外检验偏弱(Ridge+GBDT集成·中性化 λ=72 · OOS IC 0.014 · PBO 71%)，维持基线保守权重"
+      "deflatedSharpe": -0.43,
+      "pboProxy": 0.55,
+      "validationPassed": true,
+      "validationSummary": "Purged WF通过(Ridge·中性化 λ=72)：OOS RankIC 0.041 · DSR -0.43 · OOF AUC 0.517 · PSI 0.034"
     },
     "FUT": {
       "market": "FUT",
-      "trainedAt": "2026-12-11T02:14:12.091Z",
+      "trainedAt": "2026-12-11T06:09:37.213Z",
       "sampleCount": 60,
       "dateCount": 60,
       "targetNeutralized": true,
@@ -669,12 +669,12 @@
           "label": "布林Z",
           "ic1d": -0.276,
           "ic3d": -0.435,
-          "ic5d": -0.498,
-          "icir": -4.31,
+          "ic5d": -0.473,
+          "icir": -4.63,
           "halfLifeDays": null,
           "status": "RETIRED",
           "pValue": 0,
-          "qValue": 0.0002,
+          "qValue": 0.0008,
           "fdrSignificant": false
         },
         {
@@ -682,12 +682,12 @@
           "label": "均线结构",
           "ic1d": -0.232,
           "ic3d": -0.344,
-          "ic5d": -0.437,
-          "icir": -4.03,
+          "ic5d": -0.413,
+          "icir": -4.42,
           "halfLifeDays": null,
           "status": "RETIRED",
-          "pValue": 0.0002,
-          "qValue": 0.0019,
+          "pValue": 0.0006,
+          "qValue": 0.005,
           "fdrSignificant": false
         },
         {
@@ -695,38 +695,12 @@
           "label": "残差5D",
           "ic1d": -0.129,
           "ic3d": -0.282,
-          "ic5d": -0.285,
-          "icir": -3.18,
+          "ic5d": -0.304,
+          "icir": -3.06,
           "halfLifeDays": null,
           "status": "RETIRED",
-          "pValue": 0.0235,
-          "qValue": 0.0881,
-          "fdrSignificant": false
-        },
-        {
-          "key": "pvCorr",
-          "label": "量价相关",
-          "ic1d": -0.202,
-          "ic3d": -0.274,
-          "ic5d": -0.278,
-          "icir": -5.03,
-          "halfLifeDays": null,
-          "status": "RETIRED",
-          "pValue": 0.0275,
-          "qValue": 0.0881,
-          "fdrSignificant": false
-        },
-        {
-          "key": "betaAdjMom",
-          "label": "纯α动量",
-          "ic1d": -0.208,
-          "ic3d": -0.36,
-          "ic5d": -0.277,
-          "icir": -4.53,
-          "halfLifeDays": null,
-          "status": "RETIRED",
-          "pValue": 0.0281,
-          "qValue": 0.0881,
+          "pValue": 0.0151,
+          "qValue": 0.0905,
           "fdrSignificant": false
         },
         {
@@ -734,12 +708,38 @@
           "label": "ATR突破",
           "ic1d": -0.11,
           "ic3d": -0.287,
-          "ic5d": -0.275,
-          "icir": -2.77,
+          "ic5d": -0.289,
+          "icir": -2.73,
           "halfLifeDays": null,
           "status": "RETIRED",
-          "pValue": 0.0294,
-          "qValue": 0.0881,
+          "pValue": 0.0215,
+          "qValue": 0.0968,
+          "fdrSignificant": false
+        },
+        {
+          "key": "pvCorr",
+          "label": "量价相关",
+          "ic1d": -0.202,
+          "ic3d": -0.274,
+          "ic5d": -0.243,
+          "icir": -4.79,
+          "halfLifeDays": null,
+          "status": "RETIRED",
+          "pValue": 0.0564,
+          "qValue": 0.1692,
+          "fdrSignificant": false
+        },
+        {
+          "key": "betaAdjMom",
+          "label": "纯α动量",
+          "ic1d": -0.208,
+          "ic3d": -0.36,
+          "ic5d": -0.243,
+          "icir": -4.16,
+          "halfLifeDays": null,
+          "status": "RETIRED",
+          "pValue": 0.0564,
+          "qValue": 0.1692,
           "fdrSignificant": false
         },
         {
@@ -747,12 +747,12 @@
           "label": "动量20D",
           "ic1d": -0.175,
           "ic3d": -0.232,
-          "ic5d": -0.242,
-          "icir": -4.33,
+          "ic5d": -0.204,
+          "icir": -4.07,
           "halfLifeDays": null,
           "status": "RETIRED",
-          "pValue": 0.0575,
-          "qValue": 0.1479,
+          "pValue": 0.1125,
+          "qValue": 0.2893,
           "fdrSignificant": false
         },
         {
@@ -760,25 +760,12 @@
           "label": "低波异象",
           "ic1d": -0.1,
           "ic3d": -0.099,
-          "ic5d": -0.119,
-          "icir": -2.12,
+          "ic5d": -0.145,
+          "icir": -2.29,
           "halfLifeDays": null,
           "status": "RETIRED",
-          "pValue": 0.3614,
-          "qValue": 0.7227,
-          "fdrSignificant": false
-        },
-        {
-          "key": "volSkew",
-          "label": "波动偏度",
-          "ic1d": -0.067,
-          "ic3d": -0.084,
-          "ic5d": -0.099,
-          "icir": -1.67,
-          "halfLifeDays": null,
-          "status": "RETIRED",
-          "pValue": 0.4486,
-          "qValue": 0.8076,
+          "pValue": 0.2644,
+          "qValue": 0.5288,
           "fdrSignificant": false
         },
         {
@@ -786,9 +773,9 @@
           "label": "流动性",
           "ic1d": -0.163,
           "ic3d": -0.139,
-          "ic5d": -0.076,
-          "icir": -2.52,
-          "halfLifeDays": 3.6,
+          "ic5d": -0.094,
+          "icir": -2.64,
+          "halfLifeDays": 5,
           "status": "RETIRED",
           "pValue": 0.2083,
           "qValue": 0.4687,
@@ -799,12 +786,25 @@
           "label": "反转修正",
           "ic1d": -0.026,
           "ic3d": 0.031,
-          "ic5d": 0.053,
-          "icir": 0.39,
+          "ic5d": 0.081,
+          "icir": 0.57,
           "halfLifeDays": null,
           "status": "ACTIVE",
-          "pValue": 0.6861,
-          "qValue": 1,
+          "pValue": 0.536,
+          "qValue": 0.9648,
+          "fdrSignificant": false
+        },
+        {
+          "key": "volSkew",
+          "label": "波动偏度",
+          "ic1d": -0.067,
+          "ic3d": -0.084,
+          "ic5d": -0.057,
+          "icir": -1.39,
+          "halfLifeDays": 17.2,
+          "status": "RETIRED",
+          "pValue": 0.6091,
+          "qValue": 0.9967,
           "fdrSignificant": false
         },
         {
@@ -973,7 +973,7 @@
     },
     "CRYPTO": {
       "market": "CRYPTO",
-      "trainedAt": "2026-12-11T02:14:12.187Z",
+      "trainedAt": "2026-12-11T06:09:37.273Z",
       "sampleCount": 0,
       "dateCount": 0,
       "selectedLambda": 18,

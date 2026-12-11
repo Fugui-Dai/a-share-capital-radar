@@ -3,19 +3,19 @@
   "enabled": true,
   "intervalHours": 6,
   "inProgress": false,
-  "lastRunAt": "2026-12-11T02:14:12.201Z",
+  "lastRunAt": "2026-12-11T06:09:37.424Z",
   "lastSource": "ONE_CLICK",
-  "nextScheduledAt": "2026-12-11T08:14:12.201Z",
-  "lastSummary": "一键全市场学习完成：3/8 市场训练成功，0 个进入灰度/冠军晋级，日度复盘已归档",
+  "nextScheduledAt": "2026-12-11T12:09:37.424Z",
+  "lastSummary": "一键全市场学习完成：3/8 市场训练成功，1 个进入灰度/冠军晋级，日度复盘已归档",
   "outcomes": [
     {
       "market": "A",
       "ok": true,
-      "sampleCount": 2100,
-      "oosIC": -0.024,
-      "fdrSignificantCount": 0,
-      "governanceAction": "KEEP_CHAMPION",
-      "note": "OOS IC -0.024 · 真因子 0"
+      "sampleCount": 2633,
+      "oosIC": 0.041,
+      "fdrSignificantCount": 5,
+      "governanceAction": "REGISTERED_CANARY",
+      "note": "已自动注册并启动 15% 灰度 · OOS IC 0.041"
     },
     {
       "market": "HK",
@@ -74,7 +74,7 @@
     {
       "market": "CRYPTO",
       "ok": true,
-      "sampleCount": 249,
+      "sampleCount": 254,
       "oosIC": 0,
       "fdrSignificantCount": 0,
       "governanceAction": "KEEP_CHAMPION",

@@ -47,7 +47,7 @@ async function handleGET(req: NextRequest) {
     const allowTwap = req.nextUrl.searchParams.get('runTick') === '1';
     // 只读展示路径允许「超时降级到上一份快照」，否则海外行情长尾会让右侧 8 市场面板长时间不刷新
     const { bundle: feeds, degraded } = await getGlobalMarketFeedBundleWithFallback(
-      force ? 20_000 : 8_000
+      force ? 20_000 : 5_000
     );
     const summaries = await withGlobalPaperLock(async () => {
       const store = readGlobalPaperStore();

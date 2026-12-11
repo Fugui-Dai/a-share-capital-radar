@@ -17,7 +17,9 @@ import {
 } from './global-paper-types';
 import { readGlobalPaperStore } from './global-paper-trading';
 import { getGlobalKlineDiskCache } from './disk-cache';
-import { isCurrentTenantOwner, OWNER_TENANT_ID, runWithTenant } from './tenant-context';
+import { getDataRoot, isCurrentTenantOwner, OWNER_TENANT_ID, runWithTenant } from './tenant-context';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ALPHA_FACTOR_KEYS,
   computeRawFactorVector,
@@ -83,6 +85,7 @@ function getBundleCache(): CachedBundle | null {
 function setBundleCache(data: GlobalMarketFeedBundle) {
   const g = globalThis as unknown as Record<string, CachedBundle | undefined>;
   g[globalFeedCacheKey] = { expiresAt: Date.now() + BUNDLE_TTL_MS, data };
+  persistBundleSnapshot(data);
 }
 
 function getKlineMap(): Map<string, CachedKlines> {
@@ -2700,10 +2703,54 @@ export function buildAssetFactor(
  */
 const bundleInflightKey = '__globalMarketFeedInflight__' as const;
 
-/** 读取任意已有快照（过期也返回），供「超时降级」使用。 */
+/** 读取任意已有快照（过期也返回），供「超时降级」使用。内存没有时回退到磁盘快照。 */
 function getAnyBundleCache(): CachedBundle | null {
   const g = globalThis as unknown as Record<string, CachedBundle | undefined>;
-  return g[globalFeedCacheKey] ?? null;
+  const mem = g[globalFeedCacheKey];
+  if (mem) return mem;
+  const disk = loadBundleSnapshot();
+  if (disk) {
+    // 只作展示兜底（expiresAt=0 表示已过期），调用方会拿到 degraded=true
+    g[globalFeedCacheKey] = disk;
+    return disk;
+  }
+  return null;
+}
+
+const DISK_BUNDLE_MIN_INTERVAL_MS = 60_000;
+const diskPersistAtKey = '__globalFeedDiskPersistAt__' as const;
+
+function bundleDiskPath(): string {
+  return path.join(getDataRoot(), 'cache', 'global-feed-bundle.json');
+}
+
+/** 把最近一次行情快照落盘：进程重启后首屏可立即拿到（标记为降级），不用等 30s+ 冷启动。 */
+function persistBundleSnapshot(data: GlobalMarketFeedBundle): void {
+  if (!isCurrentTenantOwner()) return;
+  const g = globalThis as unknown as Record<string, number | undefined>;
+  const last = g[diskPersistAtKey] ?? 0;
+  if (Date.now() - last < DISK_BUNDLE_MIN_INTERVAL_MS) return;
+  g[diskPersistAtKey] = Date.now();
+  try {
+    const target = bundleDiskPath();
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const tmp = `${target}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ savedAt: Date.now(), data }), 'utf8');
+    fs.renameSync(tmp, target);
+  } catch {
+    // 落盘失败不影响行情主链路
+  }
+}
+
+function loadBundleSnapshot(): CachedBundle | null {
+  try {
+    const raw = fs.readFileSync(bundleDiskPath(), 'utf8');
+    const parsed = JSON.parse(raw) as { savedAt?: number; data?: GlobalMarketFeedBundle };
+    if (!parsed?.data || typeof parsed.savedAt !== 'number') return null;
+    return { expiresAt: 0, data: parsed.data };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -2714,7 +2761,7 @@ function getAnyBundleCache(): CachedBundle | null {
  * 调用方必须在 `degraded=true` 时**跳过撮合**，只用快照做展示/重估，避免用陈旧报价成交。
  */
 export async function getGlobalMarketFeedBundleWithFallback(
-  maxWaitMs = 8_000
+  maxWaitMs = 5_000
 ): Promise<{ bundle: GlobalMarketFeedBundle; degraded: boolean }> {
   const task = getGlobalMarketFeedBundle(false);
   const settled = task.then(
